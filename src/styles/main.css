@@ -817,3 +817,16 @@ body.photo #clog {
   margin: 0;
   text-transform: uppercase;
 }
+
+/* Кнопка шейдера для сенсорного керування: на ПК є клавіша B. */
+#bFx {
+  position: fixed;
+  right: calc(var(--sr) + 8px);
+  top: calc(var(--st) + 58px);
+  z-index: 2;
+}
+body.pc #bFx,
+body.photo #bFx,
+body:has(.sheet.on) #bFx {
+  display: none;
+}

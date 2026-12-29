@@ -1,6 +1,5 @@
 // Шейдери екрана: стилі, що накладаються на готовий кадр.
 import * as THREE from 'three';
-import { pc } from '../core/device.js';
 import { $, toast } from '../core/dom.js';
 import { SET, saveSet } from '../core/settings.js';
 import { renderFx } from '../ui/menu.js';
@@ -8,9 +7,17 @@ import { cam, scene } from './renderer.js';
 
 export const FX = ['Вимкнено', 'Кіно', 'Комікс', 'Пікселі', 'Нічне бачення', 'Стара плівка', 'Неон'];
 
-export const fxMode = () => (FX[SET.fx] ? SET.fx : pc() ? 1 : 0);
+// Рідкісний пристрій може не вміти копіювати кадр: тоді лишаємо звичайну картинку, а не чорний екран.
+let broken = false,
+  checked = false;
+
+export const fxMode = () => (broken ? 0 : FX[SET.fx] ? SET.fx : 1);
 
 export function setFx(i) {
+  if (broken) {
+    toast('Цей пристрій не підтримує шейдери екрана');
+    return;
+  }
   SET.fx = i;
   saveSet();
   if ($('#menuSheet').classList.contains('on')) renderFx();
@@ -115,7 +122,16 @@ scene.onAfterRender = (R, sc, camera) => {
     U.uT.value = tex;
     U.uR.value.copy(size);
   }
+  const gl = R.getContext();
+  if (!checked) for (let i = 0; i < 20 && gl.getError(); i++);
   R.copyFramebufferToTexture(tex);
+  if (!checked) {
+    checked = true;
+    if (gl.getError()) {
+      broken = true;
+      return;
+    }
+  }
   U.uMode.value = mode;
   U.uTime.value = (performance.now() / 1000) % 1000;
   const clear = R.autoClear;

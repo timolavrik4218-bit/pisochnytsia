@@ -13,7 +13,7 @@ import { setFlash } from '../render/flashlight.js';
 import { livingOn, setLiving } from '../render/living.js';
 import { hiQ, setQ } from '../render/quality.js';
 import { cam } from '../render/renderer.js';
-import { FX, fxMode, setFx } from '../render/screen-fx.js';
+import { FX, fxMode, nextFx, setFx } from '../render/screen-fx.js';
 import { WXN, setWeather } from '../render/weather.js';
 import { closeSheets, pillRow, toggle } from './panels.js';
 import { refreshPointer } from './pointer.js';
@@ -196,6 +196,7 @@ export function renderQ() {
 }
 
 export function init() {
+  $('#bFx').onclick = nextFx;
   $('#bPhoto').onclick = () => {
     closeSheets();
     document.body.classList.add('photo');
