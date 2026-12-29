@@ -9,6 +9,8 @@ import { rgtV } from '../game/loop.js';
 import { puff } from '../render/particles.js';
 import { cam, scene } from '../render/renderer.js';
 import { awaken, nudge } from '../world/forest.js';
+import { shove } from '../world/snow-fly.js';
+import { pile, snowRay } from '../world/snow.js';
 
 export const lz = new THREE.Group();
 
@@ -42,7 +44,17 @@ lz.traverse((o) => {
 scene.add(lz);
 
 export function holdTick(p, dt) {
-  const h = hitAt(p.x, p.y);
+  const h = hitAt(p.x, p.y),
+    water = S.hold.tool !== 'laser',
+    t = snowRay(h.origin, h.dir, Math.min(water ? 14 : 40, h.distance || 99));
+  if (t > 0) {
+    const q = h.origin.clone().addScaledVector(h.dir, t);
+    if (water) shove(q, h.dir, 0.6, 1.6 * dt, 7, 2);
+    else {
+      pile(q.x, q.z, 0.35, -1.8 * dt);
+      if (Math.random() < 0.4) puff(q.x, q.y + 0.1, q.z, 0xf2f6fb, 0.08, 0.8, 1.4);
+    }
+  }
   rgtV.set(1, 0, 0).applyQuaternion(cam.quaternion);
   const st = cam.position
       .clone()

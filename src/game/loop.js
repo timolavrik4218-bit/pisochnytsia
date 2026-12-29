@@ -22,7 +22,7 @@ import { applyEnv, cycEnv, skyDome, stars, sunOff } from '../render/environment.
 import { lightsTick } from '../render/lights.js';
 import { livingTick } from '../render/living.js';
 import { paceTick } from '../render/pace.js';
-import { fx, puff, puffs, scorches } from '../render/particles.js';
+import { fx, puff, puffTick, scorches } from '../render/particles.js';
 import { R, cam, scene, sun } from '../render/renderer.js';
 import { WX } from '../render/weather.js';
 import { holdTick, lz } from '../tools/beams.js';
@@ -397,35 +397,7 @@ export function frame(now) {
       p.mesh.position.copy(p.body.position);
       p.mesh.quaternion.copy(p.body.quaternion);
     }
-  for (let i = puffs.length - 1; i >= 0; i--) {
-    const q = puffs[i];
-    q.t += dt;
-    for (const a of attractors) {
-      const P = q.m.position,
-        dx = a.x - P.x,
-        dy = a.y - P.y,
-        dz = a.z - P.z,
-        d2 = dx * dx + dy * dy + dz * dz;
-      if (d2 < a.r * a.r) {
-        const k = (a.k / (d2 + 6)) * dt * 0.5;
-        q.vx += dx * k - dz * k * 0.5;
-        q.vy += dy * k;
-        q.vz += dz * k + dx * k * 0.5;
-      }
-    }
-    const k = q.t / q.life;
-    if (k >= 1) {
-      scene.remove(q.m);
-      q.m.material.dispose();
-      puffs.splice(i, 1);
-      continue;
-    }
-    q.m.position.y += q.vy * dt;
-    q.m.position.x += q.vx * dt;
-    q.m.position.z += q.vz * dt;
-    q.m.scale.setScalar(q.s * (1 + k * 1.6));
-    q.m.material.opacity = 0.75 * (1 - k);
-  }
+  puffTick(dt, attractors);
   for (let i = fx.length - 1; i >= 0; i--) {
     const f = fx[i];
     f.t += dt;

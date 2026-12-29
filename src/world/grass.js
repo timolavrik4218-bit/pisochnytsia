@@ -11,7 +11,8 @@ import { pace } from '../render/pace.js';
 import { hiQ } from '../render/quality.js';
 import { cam, scene } from '../render/renderer.js';
 import { mapSolids } from './map.js';
-import { DRIFT, drift, melt, press, snowAmount, snowBlock, snowCell, snowDrift, snowTick, snowTop, snowWindow, trample, uSA, uSD } from './snow.js';
+import { blastSnow, bodySnow, flyTick, pullSnow } from './snow-fly.js';
+import { DRIFT, cellSnow, drift, melt, press, snowAmount, snowBlock, snowCell, snowDrift, snowTick, snowTop, snowWindow, trample, uSA, uSD } from './snow.js';
 import { LAND, ground, isFlat } from './terrain.js';
 
 const N = 256, // клітинок на сторону
@@ -322,13 +323,15 @@ export function grassBlast(p, power) {
   const y = p.y - ground(p.x, p.z);
   if (ox === null || y > 5 * power) return;
   const r = 6 * power;
+  blastSnow(p, power);
   waves.push({ x: p.x, z: p.z, r: 0, R: r * 2, a: 16 * Math.min(2, power) });
   if (y > 2.5) return;
   blow(p.x, p.z, r * 0.6, (i, x, z, k) => {
+    // Товстий сніг, що лишився, вберіг траву під собою.
+    if (cellSnow(i) > 0.08) return;
     const s = Math.min(1, k * (1.4 + Math.random() * 0.8));
     ht[i] = Math.min(ht[i], full[i] * Math.max(0.08, 1 - s * 1.1));
     burn[i] = Math.max(burn[i], s);
-    melt(i, s * 0.9);
     touch(i);
   });
 }
@@ -687,6 +690,8 @@ export function setGrassVal(k, v) {
 
 const fwd = new THREE.Vector3();
 
+let turn = 0;
+
 export function grassTick(dt) {
   scroll();
   time += dt;
@@ -695,15 +700,21 @@ export function grassTick(dt) {
   U.uSnow.value += (Math.min(1, snowAmount() * 8) - U.uSnow.value) * Math.min(1, dt * 2);
   HH = Math.max(H, snowTop());
   const near = (p, r) => Math.abs(p.x - U.uMid.value.x) < L / 2 + r && Math.abs(p.z - U.uMid.value.y) < L / 2 + r;
+  const snowy = snowTop() > 0;
+  turn++;
   for (const e of ents) {
     if (e.dead) continue;
     if (e.plant && e.parts[0].frozen) continue; // дерево чи кущ росте, траву не мне
     for (const p of e.parts) {
       const b = p.body;
+      // Те, що лежить нерухомо, тисне рідше: слід уже є.
+      const still = b.sleepState === 2 || p.frozen || b.mass <= 0;
+      if (still && (turn + b.id) % 8) continue;
       if (b.collisionFilterGroup === 0 || !near(b.position, 4)) continue;
       const y = b.position.y - ground(b.position.x, b.position.z);
       if (y > 6) continue;
-      pressBody(e, b, dt);
+      if (snowy && !still) bodySnow(e, b, dt);
+      pressBody(e, b, still ? dt * 8 : dt);
       // М'ячі й кулі в траві котяться важче.
       const s = b.shapes[0];
       if (!e.remote && !e.vehicle && p.mass > 0 && !p.frozen && s.radius && !s.height && y < s.radius + 0.15) {
@@ -720,17 +731,20 @@ export function grassTick(dt) {
     if (a.g.visible) feet(id, a.g.position.x, a.g.position.y, a.g.position.z, a.g.rotation.y, dt);
   waveTick(dt);
   springs(dt);
+  pullSnow(ents, dt);
+  flyTick(dt);
   snowTick(dt);
   if (dirty) {
     tex.needsUpdate = true;
     dirty = false;
   }
-  const g = Math.max(grassMode(), hiQ ? 0 : 1);
+  const g = Math.max(grassMode(), hiQ ? 0 : 1),
+    hid = snowAmount() > 0.3 ? 0.6 : 1; // під глибоким снігом стебла видно лише у вирвах
   cam.getWorldDirection(fwd);
   for (const l of layers) {
     l.m.visible = g < 2 && cam.position.y - ground(cam.position.x, cam.position.z) < 45;
     // Висока трава сама густіше закриває землю, тож стебел треба менше.
-    l.m.geometry.instanceCount = Math.round((l.density[g] || 0) * (grassVal('gd') / 100) * pace.grass * Math.min(1, Math.sqrt(0.6 / H)));
+    l.m.geometry.instanceCount = Math.round((l.density[g] || 0) * (grassVal('gd') / 100) * hid * pace.grass * Math.min(1, Math.sqrt(0.6 / H)));
     // Зсуваємо латку вперед, щоб не малювати траву за спиною.
     l.at.set(cam.position.x + fwd.x * l.R * 0.55, cam.position.z + fwd.z * l.R * 0.55);
   }

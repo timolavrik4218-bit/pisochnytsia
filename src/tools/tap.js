@@ -22,6 +22,8 @@ import { cur } from '../ui/hotbar.js';
 import { findE } from '../ui/icons.js';
 import { topple } from '../entities/plants.js';
 import { awaken, nudge } from '../world/forest.js';
+import { shove } from '../world/snow-fly.js';
+import { snowRay } from '../world/snow.js';
 import { ground } from '../world/terrain.js';
 import { makeAxle, tryRig } from '../vehicles/rig.js';
 
@@ -276,6 +278,15 @@ export function tap(x, y) {
       }
     toast(n ? 'Підірвано: ' + n : 'На мапі немає вибухівки');
     return;
+  }
+  if (tool === 'push' || tool === 'gravgun') {
+    // Сніг ближчий за предмет: здуваємо кучугуру.
+    const t = snowRay(h.origin, h.dir, Math.min(25, h.distance || 99));
+    if (t > 0 && !h.ent) {
+      const big = tool === 'gravgun';
+      shove(h.origin.clone().addScaledVector(h.dir, t + 0.3), h.dir, big ? 2.2 : 1.3, big ? 1.2 : 0.6, big ? 16 : 8, big ? 180 : 80);
+      return;
+    }
   }
   if (!h.ent) {
     if (tool !== 'grab') toast('Тут немає предмета');

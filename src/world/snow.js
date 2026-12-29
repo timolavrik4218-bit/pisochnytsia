@@ -175,7 +175,7 @@ export function press(i, y, dx, dz, sink = 0) {
     was = b + D[i];
   if (was < 0.012 || y > was + 0.03) return;
   // Кожен новий прохід збиває сніг міцніше, а хто стоїть на місці, лише трохи втоптує.
-  if (now - T[i] > 0.35) K[i] = Math.min(1, K[i] + 0.27);
+  if (now - T[i] > 0.6) K[i] = Math.min(1, K[i] + 0.27);
   else if (K[i] < 0.5) K[i] += step * 0.12;
   T[i] = now;
   mark(i);
@@ -237,18 +237,61 @@ export function pile(x, z, r, h) {
   let got = 0;
   for (let a = -r; a <= r; a += C)
     for (let b = -r; b <= r; b += C) {
-      const k = 1 - Math.hypot(a, b) / r,
-        c = k > 0 ? at(x + a, z + b) : -1;
+      const u = 1 - Math.hypot(a, b) / r,
+        k = u * u * (3 - 2 * u),
+        c = u > 0 ? at(x + a, z + b) : -1;
       if (c < 0 || D[c] === SOLID) continue;
       const was = D[c],
         lim = base(V[c]);
-      D[c] = h > 0 ? Math.min(0.8, was + h * k) : Math.max(-lim * 0.8, was + h * k);
+      D[c] = h > 0 ? Math.max(was, Math.min(0.8, Math.max(was, -lim) + h * k)) : Math.max(-lim * 0.8, was + h * k);
       if (h < 0 && D[c] > was) D[c] = was;
       if (h > 0) K[c] = Math.max(0, K[c] - h * k * 4);
       got += was - D[c];
       mark(c);
     }
   return got;
+}
+
+// Зняти сніг у колі: take(k, глибина) — скільки метрів; give отримує клітинку й об'єм. Збитий тримається міцніше.
+export function tear(x, z, R, take, give) {
+  for (let j = Math.floor((z - R) / C); j * C <= z + R; j++)
+    for (let i = Math.floor((x - R) / C); i * C <= x + R; i++) {
+      const cx = (i + 0.5) * C,
+        cz = (j + 0.5) * C,
+        k = 1 - Math.hypot(cx - x, cz - z) / R,
+        c = k > 0 ? at(cx, cz) : -1;
+      if (c < 0 || D[c] === SOLID) continue;
+      const deep = base(V[c]) + D[c];
+      if (deep < 0.01) continue;
+      const t = Math.min(deep, take(k, deep) * (1 - 0.55 * K[c]));
+      if (t < 0.004) continue;
+      D[c] -= t;
+      // Знизу відкривається пухкіший сніг.
+      K[c] = Math.max(0, K[c] - t * 2);
+      mark(c);
+      give(cx, cz, deep, k, t * C * C);
+    }
+}
+
+// Грудка впала: її об'єм лягає пологою купкою, більший — ширшою.
+export function settle(x, z, vol) {
+  const r = Math.max(0.32, Math.cbrt(vol) * 2.4);
+  pile(x, z, r, vol / (0.94 * r * r));
+}
+
+// Глибина в клітинці сітки.
+export const cellSnow = (c) => (D[c] === SOLID ? 0 : Math.max(0, base(V[c]) + D[c]));
+
+// Де промінь входить у сніг (відстань) або -1.
+export function snowRay(o, d, max) {
+  if (!A && !marks) return -1;
+  for (let t = 0.3; t < max; t += 0.15 + t * 0.012) {
+    const x = o.x + d.x * t,
+      z = o.z + d.z * t,
+      deep = snowAt(x, z);
+    if (deep > 0.02 && o.y + d.y * t < ground(x, z) + deep) return t;
+  }
+  return -1;
 }
 
 // Глибина перед тілом, що рухається: під ним самим сніг уже прим'ято.
@@ -275,8 +318,10 @@ function upload() {
     if (!rows[j]) continue;
     rows[j] = 0;
     for (let i = j * N, e = i + N; i < e; i++) {
-      const solid = D[i] === SOLID;
-      DK[i * 4] = solid || !D[i] ? 0 : half(Math.max(D[i], -base(V[i]) - 0.02));
+      const solid = D[i] === SOLID,
+        low = -base(V[i]);
+      // Де снігу не лишилося, поверхню ховаємо глибше: край виходить рівний, без клаптиків.
+      DK[i * 4] = solid || !D[i] ? 0 : half(D[i] < low + 0.006 ? low - 0.07 : D[i]);
       DK[i * 4 + 1] = K[i] ? half(K[i]) : 0;
       DK[i * 4 + 2] = solid ? one : 0;
     }
@@ -344,7 +389,7 @@ vec2 soft(vec2 p) {
         '#include <beginnormal_vertex>',
         `vec2 sc = position.xz + uO, sp = sc * ${C};
 vec3 sl = land(sp);
-float sb = snowBase(sp), low = -sb;
+float sb = snowBase(sp), low = -sb - 0.09;
 vec2 sk = soft(sc);
 float sd = max(sk.x, low);
 vec2 sg = vec2(max(soft(sc + vec2(0.5, 0.0)).x, low) - max(soft(sc - vec2(0.5, 0.0)).x, low), max(soft(sc + vec2(0.0, 0.5)).x, low) - max(soft(sc - vec2(0.0, 0.5)).x, low)) / ${C};
