@@ -56,7 +56,7 @@ export function removeEnt(e) {
   e.dead = true;
   if (e.mid) {
     MP.byMid.delete(e.mid);
-    if (MP.on && !MP.applying) mpEmit('del', { id: e.mid });
+    if (MP.on && !MP.applying) mpEmit('del', { id: e.mid, w: e.shatter ? 1 : e.pop ? 2 : 0 });
   }
   for (const c of e.cons) world.removeConstraint(c);
   for (const p of e.parts) {
@@ -107,7 +107,8 @@ export function cylBody(r, h, mass) {
 
 export function bodiesFor(fn) {
   for (const t of ents.slice()) {
-    if (t.dead) continue;
+    // Чужі предмети рухає їхній власник.
+    if (t.dead || t.remote) continue;
     for (const pt of t.parts) {
       if (pt.frozen || pt.mass <= 0) continue;
       fn(pt.body, pt.mass, t);

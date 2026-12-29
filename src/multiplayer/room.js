@@ -14,8 +14,13 @@ import { MT, std } from '../render/materials.js';
 import { cam, scene } from '../render/renderer.js';
 import { dropGrab } from '../tools/grab.js';
 import { exitCtl } from '../vehicles/control.js';
+import { popEnt, shatterEnt } from '../entities/props.js';
+import { quake } from '../world/events.js';
 import { chatLine, initChat, openChat } from './chat.js';
 import { openRoom } from './net.js';
+import { cluster, syncFrame, syncHello, syncOn, syncStart, syncStop, syncTick } from './sync.js';
+
+const EVENTS = ['ents', 'st', 'own', 'del', 'boom', 'hello', 'chat', 'world', 'link', 'unlink', 'mod', 'ev'];
 
 export const MP = {
   room: null,
@@ -65,7 +70,7 @@ function mpParts(e) {
 }
 
 function mpEnc(e) {
-  return [e.mid, e.sid, e.paint || 0, mpParts(e)];
+  return [e.mid, e.sid || e.nsid, e.paint || 0, mpParts(e)];
 }
 
 function mpChunks(items) {
@@ -125,15 +130,47 @@ function makeLocal(e) {
           : CANNON.Body.STATIC;
     b.updateMassProperties();
     b.wakeUp();
-    p.tgt = null;
+    p.tgt = p.tv = null;
+  }
+  // Дрон і гелікоптер тримають курс у e.yaw: беремо справжній.
+  if (e.yaw !== undefined && !e.getYaw) {
+    const f = e.parts[0].body.quaternion.vmult(new CANNON.Vec3(0, 0, -1));
+    e.yaw = Math.atan2(-f.x, -f.z);
   }
 }
 
-export function mpClaim(e) {
-  if (!MP.on || !e || !e.mid || e.own === MP.me || e.dead) return;
-  e.own = MP.me;
-  makeLocal(e);
-  mpEmit('own', { id: e.mid });
+// Чи тримає предмет або керує ним інший гравець.
+const taken = (e) =>
+  MP.room.peers().some((p) => !(p.isMe && p.sameTab) && p.presence && (p.presence.v === e.mid || p.presence.h === e.mid));
+
+// Забирає предмет і все, що до нього жорстко прикріплено. soft — не відбирати в того, хто тримає чи їде.
+export function mpClaim(e, soft) {
+  if (!MP.on || !e || e.dead) return;
+  for (const q of cluster(e)) {
+    if (!q.mid || q.own === MP.me || q.dead || ((soft || q !== e) && taken(q))) continue;
+    q.own = q.claimBy = MP.me;
+    q.claimAt = performance.now();
+    makeLocal(q);
+    mpEmit('own', { id: q.mid });
+  }
+}
+
+// Твоє тіло, техніка чи кинутий предмет торкнулися чужого: далі його рух рахуєш ти.
+export function mpContacts(contacts) {
+  if (!MP.on) return;
+  const now = performance.now();
+  for (const c of contacts)
+    for (const [a, b] of [
+      [c.bi, c.bj],
+      [c.bj, c.bi],
+    ]) {
+      const e = b.ent;
+      if (!e || !e.remote || e.dead || now - (e.claimAt || 0) < 600) continue;
+      const mine = walk && a === walk.b;
+      if (!mine && !(a.ent && !a.ent.remote && a.type === CANNON.Body.DYNAMIC)) continue;
+      if (!mine && a.ent !== S.ctl && a.velocity.lengthSquared() < 4) continue;
+      if (e.parts.some((p) => p.mass > 0 && !p.frozen)) mpClaim(e, true);
+    }
 }
 
 function mpValid(ps) {
@@ -149,6 +186,11 @@ function mpApply(e, ps, snap) {
     const p = e.parts[i];
     if (!p) return;
     if (!!q[7] !== p.frozen) setFrozen(p, !!q[7], e.block);
+    // Швидкість між двома повідомленнями, щоб рух був плавним.
+    const now = performance.now(),
+      dt = (now - (p.tt || 0)) / 1000;
+    p.tv = p.tgt && dt > 0.04 && dt < 0.4 ? [0, 1, 2].map((k) => (q[k] - p.tgt[k]) / Math.max(dt, 0.12)) : [0, 0, 0];
+    p.tt = now;
     p.tgt = q;
     if (snap) {
       p.body.position.set(q[0], q[1], q[2]);
@@ -188,11 +230,12 @@ function mpCreate(it, owner) {
     applyPaint(e);
   }
   makeRemote(e);
+  if (e.armT) e.armT = 0;
 }
 
 // Дає номери ще не спільним предметам і повертає їх.
 function mpShare() {
-  const fresh = ents.filter((e) => e.sid && !e.mid && !e.ms && !e.dead);
+  const fresh = ents.filter((e) => (e.sid || e.nsid) && !e.mid && !e.ms && !e.dead);
   for (const e of fresh) {
     e.mid = MP.me + '.' + ++MP.seq;
     e.own = MP.me;
@@ -210,7 +253,18 @@ function mpOn(t, d, msg) {
     for (const it of d.s) {
       if (!Array.isArray(it)) continue;
       const e = MP.byMid.get(it[0]);
-      if (!e || e.dead || e.own !== msg.peer) continue;
+      if (!e || e.dead) continue;
+      if (e.own !== msg.peer) {
+        // Двоє вважають предмет своїм або власник загубився: на повному знімку домовляємося.
+        if (!d.full || performance.now() - (e.claimAt || 0) < 1500) continue;
+        if (e.own === MP.me && MP.me < msg.peer) {
+          mpEmit('own', { id: e.mid });
+          continue;
+        }
+        e.own = msg.peer;
+        makeRemote(e);
+      }
+      if (e.setAux && Array.isArray(it[3]) && it[3].every(fin)) e.setAux(it[3]);
       if (mpValid(it[2])) mpApply(e, it[2], false);
       if (Number.isInteger(it[1]) && it[1] !== (e.paint || 0) && it[1] >= 0 && it[1] < PAL.length) {
         e.paint = it[1];
@@ -220,14 +274,23 @@ function mpOn(t, d, msg) {
   } else if (t === 'own') {
     const e = MP.byMid.get(d.id);
     if (e && !e.dead) {
-      e.own = msg.peer;
+      const now = performance.now();
+      // Узяли одночасно: у всіх перемагає той самий гравець.
+      if (now - (e.claimAt || 0) < 400 && e.claimBy < msg.peer) {
+        if (e.own === MP.me) mpEmit('own', { id: e.mid });
+        return;
+      }
+      e.own = e.claimBy = msg.peer;
+      e.claimAt = now;
       makeRemote(e);
     }
   } else if (t === 'del') {
     const e = MP.byMid.get(d.id);
     if (e && !e.dead) {
       MP.applying = true;
-      removeEnt(e);
+      if (d.w === 1 && e.glass) shatterEnt(e);
+      else if (d.w === 2) popEnt(e);
+      else removeEnt(e);
       MP.applying = false;
     }
   } else if (t === 'boom') {
@@ -244,12 +307,15 @@ function mpOn(t, d, msg) {
     mpShare();
     const items = ents.filter((e) => e.mid && e.own === MP.me && !e.dead).map(mpEnc);
     for (const c of mpChunks(items)) mpEmit('ents', { e: c });
+    syncHello(mpEmit, MP);
+  } else if (t === 'ev') {
+    if (d.i === 1) quake();
   } else if (t === 'chat') {
     if (typeof d.t === 'string' && d.t.trim()) {
       const p = MP.room.peers().find((q) => q.peer === msg.peer);
       chatLine(mpName(msg.peer) + ': ' + d.t.slice(0, 140), p && p.presence.c);
     }
-  }
+  } else syncOn(t, d, msg.peer, mpName(msg.peer), MP);
 }
 
 function mpAdopt(gone) {
@@ -370,6 +436,7 @@ function mpAvatars(dt) {
 }
 
 function mpFollow(dt) {
+  const now = performance.now();
   for (const e of ents) {
     if (!e.remote) continue;
     for (const p of e.parts) {
@@ -380,14 +447,19 @@ function mpFollow(dt) {
         b.velocity.set(0, 0, 0);
         continue;
       }
-      const dx = q[0] - b.position.x,
-        dy = q[1] - b.position.y,
-        dz = q[2] - b.position.z;
-      if (dx * dx + dy * dy + dz * dz > 25) {
+      const v = p.tv || [0, 0, 0],
+        ago = (now - (p.tt || 0)) / 1000,
+        k = ago < 0.4 ? Math.min(0.25, ago) : 0,
+        dx = q[0] + v[0] * k - b.position.x,
+        dy = q[1] + v[1] * k - b.position.y,
+        dz = q[2] + v[2] * k - b.position.z,
+        far = 5 + Math.hypot(v[0], v[1], v[2]) * 0.3,
+        go = k ? 1 : 0;
+      if (dx * dx + dy * dy + dz * dz > far * far) {
         b.position.set(q[0], q[1], q[2]);
-        b.velocity.set(0, 0, 0);
+        b.velocity.set(v[0] * go, v[1] * go, v[2] * go);
       } else {
-        b.velocity.set(dx * 10, dy * 10, dz * 10);
+        b.velocity.set(v[0] * go + dx * 10, v[1] * go + dy * 10, v[2] * go + dz * 10);
         b.wakeUp();
       }
       const cq = new THREE.Quaternion(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w).slerp(
@@ -402,16 +474,19 @@ function mpFollow(dt) {
 
 export function mpTick(dt, pdt) {
   mpFollow(pdt);
+  syncFrame();
   mpAvatars(dt);
   MP.presT -= dt;
   if (MP.presT <= 0) {
     MP.presT = 0.1;
-    MP.room.presence({ mp: 1, n: MP.nick, c: MP.col, p: mpPos(), v: S.ctl ? 1 : 0 }).catch(() => {});
+    MP.room.presence({ mp: 1, n: MP.nick, c: MP.col, p: mpPos(), v: S.ctl ? S.ctl.mid || 1 : 0, h: S.grab ? S.grab.ent.mid || 0 : 0 }).catch(() => {});
   }
   MP.sendT -= dt;
   if (MP.sendT > 0) return;
   MP.sendT = 0.15;
   for (const c of mpChunks(mpShare().map(mpEnc))) mpEmit('ents', { e: c });
+  const ids = mpPlayers().map((p) => p.peer);
+  syncTick(mpEmit, MP, ids.length > 1 && ids.sort()[0] === MP.me);
   MP.fullT -= 0.15;
   const full = MP.fullT <= 0;
   if (full) MP.fullT = 3;
@@ -423,9 +498,9 @@ export function mpTick(dt, pdt) {
       !e.parts.some((p) => p.body.type !== CANNON.Body.STATIC && p.body.sleepState !== CANNON.Body.SLEEPING)
     )
       continue;
-    items.push([e.mid, e.paint || 0, mpParts(e)]);
+    items.push(e.aux ? [e.mid, e.paint || 0, mpParts(e), e.aux()] : [e.mid, e.paint || 0, mpParts(e)]);
   }
-  for (const c of mpChunks(items)) mpEmit('st', { s: c });
+  for (const c of mpChunks(items)) mpEmit('st', full ? { s: c, full: 1 } : { s: c });
 }
 
 function saveNick() {
@@ -443,7 +518,7 @@ function saveNick() {
 
 function bindRoom(r) {
   MP.room = r;
-  for (const t of ['ents', 'st', 'own', 'del', 'boom', 'hello', 'chat'])
+  for (const t of EVENTS)
     r.on(t, (msg) => {
       if (!MP.on || (msg.isMe && msg.sameTab)) return;
       try {
@@ -511,6 +586,7 @@ async function mpStart() {
   MP.me = meP.peer;
   const others = (MP.net ? MP.room.peers() : mpPlayers()).filter((p) => !(p.isMe && p.sameTab));
   MP.on = true;
+  syncStart(!others.length);
   MP.sendT = 0.3;
   MP.fullT = 0;
   await MP.room.presence({ mp: 1, n: MP.nick, c: MP.col, p: mpPos(), v: 0 }).catch(() => {});
@@ -534,13 +610,14 @@ function mpDisconnect() {
     MP.room = null;
     MP.net = false;
     MP.invite = MP.code;
-  } else MP.room.presence({ mp: null, n: null, c: null, p: null, v: null }).catch(() => {});
+  } else MP.room.presence({ mp: null, n: null, c: null, p: null, v: null, h: null }).catch(() => {});
   for (const e of ents) {
     if (e.remote) makeLocal(e);
     e.own = null;
     e.mid = null;
   }
   MP.byMid.clear();
+  syncStop();
   for (const [, a] of MP.av) scene.remove(a.g);
   MP.av.clear();
   mpRenderBox();

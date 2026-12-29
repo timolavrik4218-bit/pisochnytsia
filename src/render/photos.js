@@ -1,9 +1,8 @@
 // Фототекстури Poly Haven (CC0). Якщо вони не завантажились, гра лишається з намальованими.
-import { pc } from '../core/device.js';
 
 // Файл і потрібні карти: c — колір, n — рельєф, r — шорсткість.
 const FILES = {
-  worn: ['concrete_floor_worn_001', 'cn'],
+  worn: ['concrete_floor_worn_001', 'c'],
   concrete: ['concrete_floor_02', 'cnr'],
   brick: ['red_brick', 'cnr'],
   wood: ['wood_planks', 'c'],
@@ -205,31 +204,6 @@ export function applyPhotos(TX, NM, RM, mk) {
   });
   NM.concrete = mk(PH.concrete_n);
   RM.concrete = mk(PH.concrete_r);
-
-  // Чотири плити, кожна повернута по-своєму, щоб візерунок землі не повторювався помітно.
-  const G = pc() ? 2048 : 1024,
-    s = G / 2,
-    worn = tone(PH.worn_c, s, 0x85888a, 1.1, 0.35);
-  redraw(TX.ground, G, G, (g) => {
-    for (let i = 0; i < 4; i++) {
-      const x = (i % 2) * s,
-        y = (i >> 1) * s;
-      g.save();
-      g.translate(x + s / 2, y + s / 2);
-      g.rotate((i * Math.PI) / 2);
-      g.drawImage(worn, -s / 2, -s / 2, s, s);
-      g.restore();
-      g.fillStyle = ['rgba(255,255,255,.015)', 'rgba(0,0,0,.02)', 'rgba(0,0,0,.01)', 'rgba(255,255,255,.01)'][i];
-      g.fillRect(x, y, s, s);
-    }
-    const q = G / 512;
-    g.fillStyle = 'rgba(28,29,31,.75)';
-    for (const p of [0, s, G]) {
-      g.fillRect(p - q, 0, q * 2, G);
-      g.fillRect(0, p - q, G, q * 2);
-    }
-  });
-  NM.ground = mk(PH.worn_n);
 
   redraw(TX.brick, 1024, 1024, (g, w, h) => g.drawImage(PH.brick_c, 0, 0, w, h));
   NM.brick = mk(PH.brick_n);

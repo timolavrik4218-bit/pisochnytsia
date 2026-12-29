@@ -212,6 +212,7 @@ export function splitSlime(e) {
       const n = slime(new CANNON.Vec3(p.x + (k ? 0.6 : -0.6), p.y - SL[l - 1] / 2, p.z), l - 1);
       hist.pop();
       n.ms = e.ms;
+      n.nsid = 'slime' + (l - 1);
       n.parts[0].body.velocity.set(k ? 3 : -3, 4, 0);
     }
 }

@@ -45,6 +45,10 @@ assert.deepEqual(hiB.peers, [[hiA.me, { mp: 1, n: 'А' }]]);
 b.send({ k: 'm', t: 'chat', d: { t: 'привіт' }, id: 'підробка' });
 const chat = await a.next((m) => m.t === 'chat');
 assert.equal(chat.id, hiB.me, 'автора підписує сервер');
+for (const t of ['world', 'link', 'unlink', 'mod', 'ev']) {
+  b.send({ k: 'm', t, d: { id: 'x' } });
+  await a.next((m) => m.t === t);
+}
 b.send({ k: 'm', t: 'evil', d: {} });
 b.send({ k: 'm', t: 'del', d: { id: 'x' } });
 await a.next((m) => m.t === 'del');

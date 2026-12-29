@@ -94,7 +94,10 @@ export function rocket(p, dir, fired) {
     }
     if (e.life > 12) e.boom = true;
   };
-  if (fired) ignite(e, true);
+  if (fired) {
+    e.nsid = 'rocket';
+    ignite(e, true);
+  }
   return e;
 }
 
@@ -107,6 +110,7 @@ export function bomb(p, impact) {
     led = m.userData.led;
   addPart(e, m, b);
   if (impact) {
+    e.nsid = 'bomb';
     e.armed = 0.25;
     b.addEventListener('collide', () => {
       if (e.armed <= 0) e.boom = true;
@@ -302,7 +306,7 @@ export function firework(p) {
 }
 
 export function grenade(pos, dir) {
-  const e = mkEnt('Граната', { grenade: true, power: 1, fuse: 2.5 });
+  const e = mkEnt('Граната', { grenade: true, power: 1, fuse: 2.5, nsid: 'grenade' });
   hist.pop();
   const b = new CANNON.Body({ mass: 0.6, angularDamping: 0.3 });
   b.addShape(new CANNON.Sphere(0.13));
@@ -337,22 +341,29 @@ export function gbomb(p) {
   b.addShape(new CANNON.Sphere(0.3));
   b.position.set(p.x, p.y + 0.32, p.z);
   addPart(e, g, b);
-  let st = 0,
-    t = 0;
+  let t = 0;
+  e.gst = 0; // 0 — чекає, 1 — відлік, 2 — тягне
   e.use = () => {
-    if (!st) {
-      st = 1;
+    if (!e.gst) {
+      e.gst = 1;
       t = 2;
       toast('Гравібомба: 2 секунди');
     }
   };
   e.tick = (dt) => {
-    if (!st) return;
+    if (!e.gst) return;
     t -= dt;
-    if (st === 1) {
+    if (e.remote) {
+      if (e.gst === 2) {
+        g.scale.setScalar(1.6 + Math.sin(t * 10) * 0.2);
+        holePull(b.position, 11, 150, e, dt, true);
+      }
+      return;
+    }
+    if (e.gst === 1) {
       g.scale.setScalar(1 + Math.sin(t * 20) * 0.08);
       if (t <= 0) {
-        st = 2;
+        e.gst = 2;
         t = 6;
         b.mass = 0;
         b.type = CANNON.Body.STATIC;

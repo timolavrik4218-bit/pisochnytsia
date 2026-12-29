@@ -118,6 +118,12 @@ export function tank(p) {
     ],
     ['Вийти', () => exitCtl()],
   ];
+  // Поворот башти для інших гравців.
+  e.aux = () => [Math.round(tur.rotation.y * 100) / 100, Math.round(brl.rotation.x * 100) / 100];
+  e.setAux = (a) => {
+    tur.rotation.y = a[0];
+    brl.rotation.x = a[1] || 0;
+  };
   e.tick = (dt) => {
     if (e.cd > 0) e.cd -= dt;
     if (e.gT > 0) e.gT -= dt;

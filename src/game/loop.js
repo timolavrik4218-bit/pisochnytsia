@@ -14,7 +14,8 @@ import { popEnt, shatterEnt } from '../entities/props.js';
 import { boomEnt, iced } from './explosions.js';
 import { walk } from './walk.js';
 import { mission, renderMsHud } from '../missions/missions.js';
-import { MP, mpPlayers, mpTick } from '../multiplayer/room.js';
+import { MP, mpContacts, mpPlayers, mpTick } from '../multiplayer/room.js';
+import { LIVE } from '../multiplayer/sync.js';
 import { links } from '../physics/links.js';
 import { world } from '../physics/world.js';
 import { applyEnv, cycEnv, skyDome, stars, sunOff } from '../render/environment.js';
@@ -27,6 +28,7 @@ import { joy, kb, keys, ptrs } from '../ui/input.js';
 import { portrait } from '../ui/panels.js';
 import { rigDrive } from '../vehicles/rig.js';
 import { evts } from '../world/events.js';
+import { grassTick } from '../world/grass.js';
 
 function contactExtra(c) {
   const m = c.bi.mine || c.bj.mine;
@@ -210,7 +212,7 @@ export function frame(now) {
     if (ev.t <= 0) evts.splice(i, 1);
   }
   attractors.length = 0;
-  for (const e of ents.slice()) if (e.tick && !e.dead && !e.remote) e.tick(pdt);
+  for (const e of ents.slice()) if (e.tick && !e.dead && (!e.remote || LIVE.has(e.kind))) e.tick(pdt);
   if (MP.on) mpTick(dt, pdt);
   if (S.ctl && S.ctl.rig) rigDrive(S.ctl);
   for (const e of ents)
@@ -252,6 +254,7 @@ export function frame(now) {
     }
   }
   world.step(1 / 60, pdt, 3);
+  mpContacts(world.contacts);
   if (walk) {
     const us = world.gravity.y <= 0 ? 1 : -1;
     for (const c of world.contacts) {
@@ -514,6 +517,7 @@ export function frame(now) {
       applyEnv(cycEnv(S.cycT));
     }
   }
+  grassTick(pdt);
   R.render(scene, cam);
   requestAnimationFrame(frame);
 }

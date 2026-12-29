@@ -82,6 +82,7 @@ export function drone(p) {
     }
     led.material.color.setHex(0xff3b30);
     for (const r of rot) r.rotation.y += dt * 45;
+    if (e.remote) return;
     let jx = 0,
       jy = 0,
       v = 0;

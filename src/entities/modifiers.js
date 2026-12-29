@@ -47,7 +47,7 @@ export function applyPaint(e) {
 }
 
 export function setFire(t) {
-  if (!t || t.dead) return;
+  if (!t || t.dead || t.remote) return;
   if (t.balloon) {
     t.pop = true;
     return;

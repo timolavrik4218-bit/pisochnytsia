@@ -12,7 +12,20 @@ const MAX_PLAYERS = 8,
   MAX_CLIENTS = 400,
   BYTES_PER_SEC = 400_000,
   MSGS_PER_SEC = 300;
-const EVENTS = new Set(['ents', 'st', 'own', 'del', 'boom', 'hello', 'chat']);
+const EVENTS = new Set([
+  'ents',
+  'st',
+  'own',
+  'del',
+  'boom',
+  'hello',
+  'chat',
+  'world',
+  'link',
+  'unlink',
+  'mod',
+  'ev',
+]);
 const CODE = /^[A-Z0-9]{4,8}$/;
 
 const okOrigin = (o) => ORIGINS.includes(o) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o || '');

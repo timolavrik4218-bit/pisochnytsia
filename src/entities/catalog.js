@@ -28,6 +28,7 @@ import {
   fireworkVis,
   gbomb,
   gbombVis,
+  grenade,
   mine,
   mineVis,
   nuke,
@@ -53,7 +54,7 @@ import {
 } from './props.js';
 import { ragdoll, ragdollVis } from './ragdoll.js';
 import { bball, bowlVis, bowling, goal, goalVis, pin, target, targetVis } from './sport.js';
-import { cannon, cannonVis, salvo, salvoVis, turret, turretVis } from './weapons.js';
+import { bullet, cannon, cannonVis, salvo, salvoVis, turret, turretVis } from './weapons.js';
 import { api } from '../plugins/api.js';
 import { MT } from '../render/materials.js';
 import { car, carVis } from '../vehicles/car.js';
@@ -146,7 +147,16 @@ export const SP = [
   },
 ];
 
+// Те, чого немає в інвентарі, але має бачити друг.
+const small = (lvl) => ({ make: (p) => slime(p, lvl) });
+
 const XTRA = {
+  slime1: small(1),
+  slime2: small(2),
+  grenade: { make: (p) => grenade(p, { x: 0, y: 0, z: 0 }) },
+  bullet: { make: (p) => bullet(p, { x: 0, y: 0, z: 0 }) },
+  shot: { make: (p) => ballEnt('Ядро', 0.22, p, MT.iron, 15, false) },
+  meteor: { make: (p) => ballEnt('Метеорит', 0.5, p, MT.basalt, 30, false) },
   slime: { make: (p) => slime(p, 3) },
   balloon: { make: (p) => balloon(p) },
   blk0: { make: (p) => makeBlock(0, p) },

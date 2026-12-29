@@ -8,6 +8,7 @@ import { MT, std } from '../render/materials.js';
 import { scene } from '../render/renderer.js';
 import { NM, RM, TX } from '../render/textures.js';
 import { renderMap } from '../ui/menu.js';
+import { groundShader, regrow } from './grass.js';
 
 export const statics = [];
 
@@ -15,8 +16,9 @@ const SCN = [];
 
 {
   TX.ground.repeat.set(500, 500);
-  if (NM.ground) NM.ground.repeat.set(1000, 1000);
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), std({ map: TX.ground, normalMap: NM.ground || null, roughness: 0.95 }));
+  const grass = std({ map: TX.ground, roughness: 1 });
+  groundShader(grass);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), grass);
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
   scene.add(ground);
@@ -55,7 +57,7 @@ function sbox(w, h, d, x, y, z, tx, rep, rz = 0) {
   b.position.set(x, y, z);
   b.quaternion.setFromEuler(0, 0, rz);
   world.addBody(b);
-  SCN.push({ m, b });
+  SCN.push({ m, b, h: b.shapes[0].halfExtents });
 }
 
 sbox(44, 8, 1, 0, 4, -26, 'brick', 2);
@@ -104,6 +106,9 @@ lamp(8, -15);
 
 lamp(-10, 8);
 
+// Споруди, під якими трава не росте.
+export const mapSolids = () => (SET.map ? [] : SCN.filter((o) => o.b));
+
 export function setMap(clean) {
   SET.map = clean ? 1 : 0;
   saveSet();
@@ -120,5 +125,6 @@ export function setMap(clean) {
     }
     if (o.L) o.L.visible = !clean;
   }
+  regrow();
   if ($('#menuSheet').classList.contains('on')) renderMap();
 }

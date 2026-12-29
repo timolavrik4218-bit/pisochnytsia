@@ -9,9 +9,28 @@ import { slime } from '../entities/npc.js';
 import { msFwd } from '../missions/missions.js';
 import { MT } from '../render/materials.js';
 import { puff } from '../render/particles.js';
+import { mpEmit } from '../multiplayer/room.js';
 import { closeSheets } from '../ui/panels.js';
 
 export const evts = [];
+
+export function quake() {
+  toast('Землетрус!');
+  evts.push({
+    t: 6,
+    f(dt) {
+      S.shake = Math.max(S.shake, 0.12);
+      bodiesFor((bd, ms, t) => {
+        if (!t) return;
+        bd.velocity.x += (Math.random() - 0.5) * 28 * dt;
+        bd.velocity.z += (Math.random() - 0.5) * 28 * dt;
+        if (Math.random() < 0.08) bd.velocity.y += Math.random() * 2;
+        bd.wakeUp();
+      });
+      if (Math.random() < 0.1) boomSnd(0.08);
+    },
+  });
+}
 
 function startEvent(i) {
   closeSheets();
@@ -33,6 +52,7 @@ function startEvent(i) {
           z = o.z + Math.sin(a) * r;
         const m = ballEnt('Метеорит', 0.5, { x: x + 8, y: 45, z: z + 4 }, MT.basalt, 30, false);
         hist.pop();
+        m.nsid = 'meteor';
         m.power = 1.1;
         const mb = m.parts[0].body;
         mb.velocity.set(-8, -30, -4);
@@ -54,21 +74,8 @@ function startEvent(i) {
     });
   }
   if (i === 1) {
-    toast('Землетрус!');
-    evts.push({
-      t: 6,
-      f(dt) {
-        S.shake = Math.max(S.shake, 0.12);
-        bodiesFor((bd, ms, t) => {
-          if (!t) return;
-          bd.velocity.x += (Math.random() - 0.5) * 28 * dt;
-          bd.velocity.z += (Math.random() - 0.5) * 28 * dt;
-          if (Math.random() < 0.08) bd.velocity.y += Math.random() * 2;
-          bd.wakeUp();
-        });
-        if (Math.random() < 0.1) boomSnd(0.08);
-      },
-    });
+    quake();
+    mpEmit('ev', { i: 1 });
   }
   if (i === 2) {
     toast('Нашестя курчат!');

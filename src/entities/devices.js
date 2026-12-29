@@ -317,10 +317,10 @@ export function gzone(p) {
   g.children[0].raycast = () => {};
   e.use = () => {
     e.on = !e.on;
-    g.children[0].visible = e.on;
     toast(e.on ? 'Зону увімкнено' : 'Зону вимкнено');
   };
   e.tick = (dt) => {
+    g.children[0].visible = e.on;
     if (!e.on) return;
     const c = b.position;
     bodiesFor((bd, ms, t) => {

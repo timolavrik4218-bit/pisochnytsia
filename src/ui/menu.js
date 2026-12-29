@@ -15,6 +15,7 @@ import { cam } from '../render/renderer.js';
 import { WXN, setWeather } from '../render/weather.js';
 import { closeSheets, pillRow, toggle } from './panels.js';
 import { refreshPointer } from './pointer.js';
+import { grassMode, setGrass } from '../world/grass.js';
 import { gravG, setGravG } from '../world/gravity.js';
 import { setMap } from '../world/map.js';
 
@@ -48,7 +49,15 @@ export function renderMap() {
   });
 }
 
-function renderTS() {
+function renderGrass() {
+  pillRow('#grRow', ['Густа', 'Рідка', 'Без стебел'], grassMode(), (i) => {
+    setGrass(i);
+    renderGrass();
+    toast(['Густа трава', 'Рідка трава: гра працює швидше', 'Лише земля, без стебел'][i]);
+  });
+}
+
+export function renderTS() {
   pillRow('#tsRow', ['Звичайна', 'Сповільнена'], SET.slow ? 1 : 0, (i) => {
     SET.slow = i === 1;
     saveSet();
@@ -264,6 +273,7 @@ export function init() {
     renderFl();
     renderMs();
     renderMap();
+    renderGrass();
     renderSaves();
     renderGrav();
     renderWX();

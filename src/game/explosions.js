@@ -12,11 +12,13 @@ import { MT } from '../render/materials.js';
 import { fx, puff, scG, scorches } from '../render/particles.js';
 import { cam, scene } from '../render/renderer.js';
 import { exitCtl } from '../vehicles/control.js';
+import { grassBlast } from '../world/grass.js';
 
 export function explode(p, power) {
   power = power || 1;
   if (MP.on && !MP.applying) mpEmit('boom', { p: [r2(p.x), r2(p.y), r2(p.z)], w: power });
   const r = 6 * power;
+  grassBlast(p, power);
   for (const e of ents.slice()) {
     if (e.dead) continue;
     let near = 1e9;
@@ -61,6 +63,7 @@ export function explode(p, power) {
       scG,
       new THREE.MeshBasicMaterial({
         color: 0x141414,
+        vertexColors: true,
         transparent: true,
         opacity: 0.55,
         depthWrite: false,

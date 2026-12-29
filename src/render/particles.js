@@ -4,7 +4,14 @@ import { scene } from './renderer.js';
 
 export const scorches = [];
 
-export const scG = new THREE.CircleGeometry(1, 24);
+// Коло згарища, що плавно зникає до краю.
+export const scG = new THREE.RingGeometry(0.001, 1, 28, 4);
+{
+  const p = scG.attributes.position,
+    c = [];
+  for (let i = 0; i < p.count; i++) c.push(1, 1, 1, Math.min(1, 1.5 * (1 - Math.hypot(p.getX(i), p.getY(i)))));
+  scG.setAttribute('color', new THREE.Float32BufferAttribute(c, 4));
+}
 
 export const fx = [];
 

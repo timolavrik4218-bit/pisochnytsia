@@ -4,6 +4,7 @@ import { CANNON } from '../physics/cannon.js';
 import { S } from '../core/state.js';
 import { toast } from '../core/dom.js';
 import { addPart, ents, mesh, mkEnt } from '../entities/core.js';
+import { mpClaim } from '../multiplayer/room.js';
 import { addLink, links, removeLink } from '../physics/links.js';
 import { UP, world } from '../physics/world.js';
 import { MT } from '../render/materials.js';
@@ -104,7 +105,7 @@ export function heli(p) {
     spin += ((e.on ? 40 : 0) - spin) * Math.min(1, dt * 1.2);
     rot.rotation.y += spin * dt;
     tr.rotation.x += spin * dt * 1.5;
-    if (!e.on || spin < 20) return;
+    if (!e.on || spin < 20 || e.remote) return;
     let jx = 0,
       jy = 0,
       v = 0;
@@ -169,6 +170,7 @@ function heliHook(e) {
     toast('Під гелікоптером немає що чіпляти (до 20 м)');
     return;
   }
+  mpClaim(best.ent, true);
   const tb = best.ent.parts[best.part].body;
   e.hook = addLink(
     'rope',

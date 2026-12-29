@@ -624,9 +624,38 @@ TX.sky = cnv(4, 256, (g, w, h) => {
   g.fillRect(0, 0, w, h);
 });
 
-// Земля: чотири плити бетону. Фотоверсію малює applyPhotos.
-TX.ground = cnv(1024, 1024, (g) => {
-  for (let i = 0; i < 4; i++) g.drawImage(TX.concrete.image, (i % 2) * 512, (i >> 1) * 512);
+// Земля під травою: ґрунт і дрібні стебла, без швів по краях.
+TX.ground = cnv(1024, 1024, (g, w, h) => {
+  g.fillStyle = '#455626';
+  g.fillRect(0, 0, w, h);
+  const wrap = (x, y, r, f) => {
+    for (const dx of [0, x < r ? w : x > w - r ? -w : 0])
+      for (const dy of [0, y < r ? h : y > h - r ? -h : 0]) f(x + dx, y + dy);
+  };
+  for (let i = 0; i < 160; i++) {
+    const r = 30 + Math.random() * 70,
+      c = ['70,58,34', '58,82,32', '96,108,48', '44,58,24'][i % 4];
+    wrap(Math.random() * w, Math.random() * h, r, (x, y) => {
+      const gr = g.createRadialGradient(x, y, 0, x, y, r);
+      gr.addColorStop(0, `rgba(${c},.3)`);
+      gr.addColorStop(1, `rgba(${c},0)`);
+      g.fillStyle = gr;
+      g.fillRect(x - r, y - r, 2 * r, 2 * r);
+    });
+  }
+  for (let i = 0; i < 26000; i++) {
+    const a = Math.random() * 6.28,
+      l = 4 + Math.random() * 11,
+      k = i / 26000;
+    g.strokeStyle = `hsla(${72 + Math.random() * 28},${32 + Math.random() * 18}%,${15 + k * 9 + Math.random() * 7}%,.7)`;
+    g.lineWidth = 0.8 + Math.random() * 1.2;
+    wrap(Math.random() * w, Math.random() * h, l, (x, y) => {
+      g.beginPath();
+      g.moveTo(x, y);
+      g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l);
+      g.stroke();
+    });
+  }
 });
 
 // Карти рельєфу й шорсткості (порожні, якщо фото не завантажились).

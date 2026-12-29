@@ -30,8 +30,8 @@ export function turretVis() {
   return g;
 }
 
-function bullet(pos, dir) {
-  const e = mkEnt('Куля', { life: 3 });
+export function bullet(pos, dir) {
+  const e = mkEnt('Куля', { life: 3, nsid: 'bullet' });
   hist.pop();
   const b = new CANNON.Body({ mass: 1, linearDamping: 0.01 });
   b.addShape(new CANNON.Sphere(0.09));
@@ -89,7 +89,7 @@ export function turret(p) {
       df = ((((ty - head.rotation.y) % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
     head.rotation.y += df * Math.min(1, dt * 7);
     head.rotation.x = Math.asin(Math.max(-0.8, Math.min(0.8, dl.y)));
-    if (e.cd <= 0 && Math.abs(df) < 0.12) {
+    if (e.cd <= 0 && Math.abs(df) < 0.12 && !e.remote) {
       e.cd = 0.45;
       head.updateMatrixWorld(true);
       head.localToWorld(tip.set(0, 0, -1.05));
@@ -145,6 +145,7 @@ export function cannon(p) {
     const k = ballEnt('Ядро', 0.22, m, MT.iron, 15, false);
     hist.pop();
     k.life = 12;
+    k.nsid = 'shot';
     k.tick = (dt) => {
       k.life -= dt;
       if (k.life <= 0) k.gone = true;

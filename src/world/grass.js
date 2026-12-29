@@ -1,0 +1,628 @@
+// Фізична трава. Навколо камери лежить сітка пружин: ноги, предмети й колеса пригинають клітинки,
+// потім вони з хитанням випростовуються. Відеокарта малює стебла й бере нахил із цієї сітки.
+import * as THREE from 'three';
+import { CANNON } from '../physics/cannon.js';
+import { pc } from '../core/device.js';
+import { SET, saveSet } from '../core/settings.js';
+import { ents } from '../entities/core.js';
+import { walk } from '../game/walk.js';
+import { MP } from '../multiplayer/room.js';
+import { hiQ } from '../render/quality.js';
+import { cam, scene } from '../render/renderer.js';
+import { mapSolids } from './map.js';
+
+const N = 256, // клітинок на сторону
+  C = 0.2, // розмір клітинки, м
+  L = N * C,
+  M = N - 1,
+  H = 0.34; // висота трави, м
+
+const bx = new Float32Array(N * N), // нахил
+  bz = new Float32Array(N * N),
+  vx = new Float32Array(N * N), // швидкість нахилу
+  vz = new Float32Array(N * N),
+  rx = new Float32Array(N * N), // прим'ятість: положення, до якого тягне пружина
+  rz = new Float32Array(N * N),
+  ht = new Float32Array(N * N).fill(1), // висота стебел
+  full = new Float32Array(N * N).fill(1), // до якої висоти відростає (0 під бетоном)
+  burn = new Float32Array(N * N),
+  on = new Uint8Array(N * N),
+  list = new Int32Array(N * N);
+
+let count = 0,
+  dirty = true,
+  ox = null, // лівий нижній кут вікна в клітинках
+  oz = 0,
+  time = 0;
+
+const data = new Uint8Array(N * N * 4);
+
+const tex = new THREE.DataTexture(data, N, N);
+tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+tex.magFilter = tex.minFilter = THREE.LinearFilter;
+
+const U = {
+  uField: { value: tex },
+  uMid: { value: new THREE.Vector2() },
+  uTime: { value: 0 },
+  uWind: { value: 0 },
+  uSnow: { value: 0 },
+};
+
+function touch(i) {
+  if (on[i]) return;
+  on[i] = 1;
+  list[count++] = i;
+}
+
+const pack = (i) => {
+  const k = i * 4;
+  data[k] = Math.max(0, Math.min(255, bx[i] * 100 + 128));
+  data[k + 1] = Math.max(0, Math.min(255, bz[i] * 100 + 128));
+  data[k + 2] = ht[i] * 255;
+  data[k + 3] = burn[i] * 255;
+};
+
+const cell = (ix, iz) => (iz & M) * N + (ix & M);
+
+/* Форми, що тиснуть на траву */
+
+const q0 = new CANNON.Quaternion(),
+  p0 = new CANNON.Vec3(),
+  lo = new CANNON.Vec3(),
+  hi = new CANNON.Vec3();
+
+const box = { x: 0, y: 0, z: 0, hx: 0, hy: 0, hz: 0, m: new Float32Array(9) };
+
+function setBox(p, q, h, pad) {
+  box.x = p.x;
+  box.y = p.y;
+  box.z = p.z;
+  box.hx = h.x + pad;
+  box.hy = h.y;
+  box.hz = h.z + pad;
+  const { x, y, z, w } = q,
+    m = box.m;
+  m[0] = 1 - 2 * (y * y + z * z);
+  m[1] = 2 * (x * y + w * z);
+  m[2] = 2 * (x * z - w * y);
+  m[3] = 2 * (x * y - w * z);
+  m[4] = 1 - 2 * (x * x + z * z);
+  m[5] = 2 * (y * z + w * x);
+  m[6] = 2 * (x * z + w * y);
+  m[7] = 2 * (y * z - w * x);
+  m[8] = 1 - 2 * (x * x + y * y);
+}
+
+let outY = 0;
+
+// На якій висоті вертикаль у точці входить у коробку (outY — де виходить).
+function boxAt(x, z) {
+  const m = box.m,
+    dx = x - box.x,
+    dy = -box.y,
+    dz = z - box.z;
+  let a = -1e9,
+    b = 1e9;
+  for (let k = 0; k < 3; k++) {
+    const o = m[k * 3] * dx + m[k * 3 + 1] * dy + m[k * 3 + 2] * dz,
+      d = m[k * 3 + 1],
+      h = k === 0 ? box.hx : k === 1 ? box.hy : box.hz;
+    if (Math.abs(d) < 1e-5) {
+      if (Math.abs(o) > h) return 1e9;
+      continue;
+    }
+    let t0 = (-h - o) / d,
+      t1 = (h - o) / d;
+    if (t0 > t1) [t0, t1] = [t1, t0];
+    if (t0 > a) a = t0;
+    if (t1 < b) b = t1;
+  }
+  if (a > b) return 1e9;
+  outY = b;
+  return a;
+}
+
+// Обходить клітинки вікна в прямокутнику.
+function cells(x0, z0, x1, z1, fn) {
+  const a = Math.max(ox, Math.floor(x0 / C)),
+    b = Math.min(ox + M, Math.floor(x1 / C)),
+    c = Math.max(oz, Math.floor(z0 / C)),
+    d = Math.min(oz + M, Math.floor(z1 / C));
+  for (let j = c; j <= d; j++)
+    for (let i = a; i <= b; i++) fn(cell(i, j), (i + 0.5) * C, (j + 0.5) * C);
+}
+
+// Пригнути клітинку: p — сила 0…1, (dx, dz) — куди, k — як швидко трава прим'ється.
+function bend(i, p, dx, dz, k) {
+  if (p <= 0.02) return;
+  const l = Math.hypot(dx, dz) || 1;
+  dx = (dx / l) * p;
+  dz = (dz / l) * p;
+  if (bx[i] * bx[i] + bz[i] * bz[i] < p * p) {
+    vx[i] = (dx - bx[i]) * 4;
+    vz[i] = (dz - bz[i]) * 4;
+    bx[i] = dx;
+    bz[i] = dz;
+  }
+  if (rx[i] * rx[i] + rz[i] * rz[i] < p * p) {
+    rx[i] += (dx - rx[i]) * k;
+    rz[i] += (dz - rz[i]) * k;
+  }
+  touch(i);
+}
+
+function disc(x, z, r, y, v, k) {
+  const low = 1 - Math.max(0, y) / H;
+  if (low <= 0) return;
+  const R = r + 0.2;
+  cells(x - R, z - R, x + R, z + R, (i, cx, cz) => {
+    const dx = cx - x,
+      dz = cz - z,
+      d = Math.hypot(dx, dz);
+    if (d < R) bend(i, low * Math.min(1, (R - d) / 0.2), dx / r + v.x * 0.3, dz / r + v.z * 0.3, k);
+  });
+}
+
+const half = new CANNON.Vec3();
+
+function pressBox(p, q, h, v, k) {
+  setBox(p, q, h, 0.07);
+  const m = box.m,
+    ex = Math.abs(m[0]) * box.hx + Math.abs(m[3]) * box.hy + Math.abs(m[6]) * box.hz,
+    ez = Math.abs(m[2]) * box.hx + Math.abs(m[5]) * box.hy + Math.abs(m[8]) * box.hz;
+  cells(p.x - ex, p.z - ez, p.x + ex, p.z + ez, (i, x, z) => {
+    const y = boxAt(x, z);
+    if (y < H && outY > 0) bend(i, 1 - Math.max(0, y) / H, x - p.x + v.x * 0.4, z - p.z + v.z * 0.4, k);
+  });
+}
+
+function pressBody(e, b, dt) {
+  const v = b.velocity,
+    k = Math.min(1, dt * Math.min(25, 0.5 + (b.mass || 10) * 0.15));
+  if (e.kind === 'Танк') {
+    // Під танком трава стоїть, тиснуть лише гусениці.
+    half.set(0.21, 0.45, 1.9);
+    for (const s of [-1.27, 1.27]) pressBox(b.pointToWorldFrame(p0.set(s, 0, 0)), b.quaternion, half, v, k);
+    return;
+  }
+  b.shapes.forEach((s, n) => {
+    b.quaternion.vmult(b.shapeOffsets[n], p0);
+    p0.vadd(b.position, p0);
+    if (s.type === CANNON.Shape.types.SPHERE) {
+      const r = s.radius;
+      if (p0.y - r > H) return;
+      const R = Math.sqrt(Math.max(0.01, r * r - Math.max(0, p0.y - H) ** 2));
+      cells(p0.x - R - 0.1, p0.z - R - 0.1, p0.x + R + 0.1, p0.z + R + 0.1, (i, x, z) => {
+        const dx = x - p0.x,
+          dz = z - p0.z,
+          d = Math.max(0, Math.hypot(dx, dz) - 0.1);
+        if (d >= r) return;
+        const y = p0.y - Math.sqrt(r * r - d * d);
+        bend(i, 1 - Math.max(0, y) / H, dx / r + v.x * 0.3, dz / r + v.z * 0.3, k);
+      });
+      return;
+    }
+    b.quaternion.mult(b.shapeOrientations[n], q0);
+    if (s.halfExtents) pressBox(p0, q0, s.halfExtents, v, k);
+    else if (s.calculateWorldAABB) {
+      s.calculateWorldAABB(p0, q0, lo, hi);
+      if (lo.y > H || hi.y < 0) return;
+      const cx = (lo.x + hi.x) / 2,
+        cz = (lo.z + hi.z) / 2,
+        ax = (hi.x - lo.x) / 2 + 0.05,
+        az = (hi.z - lo.z) / 2 + 0.05,
+        p = 1 - Math.max(0, lo.y) / H;
+      cells(lo.x, lo.z, hi.x, hi.z, (i, x, z) => {
+        const dx = (x - cx) / ax,
+          dz = (z - cz) / az;
+        if (dx * dx + dz * dz < 1) bend(i, p, dx + v.x * 0.3, dz + v.z * 0.3, k);
+      });
+    }
+  });
+}
+
+/* Ноги гравців */
+
+const steps = new Map();
+
+const none = { x: 0, z: 0 };
+
+function feet(id, x, y, z, yaw, dt) {
+  if (y > H) return;
+  let s = steps.get(id);
+  if (!s) steps.set(id, (s = { x, z, d: 0 }));
+  const dx = x - s.x,
+    dz = z - s.z,
+    m = Math.hypot(dx, dz);
+  s.x = x;
+  s.z = z;
+  s.d += m;
+  const go = m / dt > 0.4,
+    side = Math.floor(s.d / 0.7) % 2 ? 1 : -1,
+    v = go ? { x: (dx / m) * 2, z: (dz / m) * 2 } : none;
+  for (const f of go ? [side] : [-1, 1])
+    disc(x + Math.cos(yaw) * 0.14 * f, z - Math.sin(yaw) * 0.14 * f, 0.2, y, v, Math.min(1, dt * 28));
+}
+
+/* Повітря: гвинти, вентилятор, торнадо, вибухи */
+
+function blow(x, z, R, f) {
+  cells(x - R, z - R, x + R, z + R, (i, cx, cz) => {
+    const dx = cx - x,
+      dz = cz - z,
+      d = Math.hypot(dx, dz);
+    if (d < R) f(i, dx / (d || 1), dz / (d || 1), 1 - d / R);
+  });
+}
+
+const push = (i, x, z) => {
+  vx[i] += x;
+  vz[i] += z;
+  touch(i);
+};
+
+function air(e, dt) {
+  const p = e.parts[0].body.position,
+    f = () => dt * (0.6 + Math.random() * 0.8);
+  if ((e.kind === 'Гелікоптер' || e.kind === 'Дрон') && e.on) {
+    const big = e.kind === 'Гелікоптер',
+      far = big ? 9 : 4;
+    if (p.y < far) {
+      const a = (big ? 110 : 80) * (1 - p.y / far);
+      blow(p.x, p.z, big ? 7 : 1.8, (i, x, z, k) => push(i, x * a * k * f(), z * a * k * f()));
+    }
+  } else if (e.kind === 'Вентилятор' && e.on && p.y < 2.5) {
+    const d = e.parts[0].body.vectorToWorldFrame(new CANNON.Vec3(0, 0, -1));
+    blow(p.x + d.x * 5, p.z + d.z * 5, 5.5, (i, x, z, k) => push(i, d.x * 90 * k * f(), d.z * 90 * k * f()));
+  } else if (e.kind === 'Торнадо' && e.on)
+    blow(p.x, p.z, 8, (i, x, z, k) => push(i, (-z - x * 0.4) * 150 * k * f(), (x - z * 0.4) * 150 * k * f()));
+  else if (e.kind === 'Чорна діра' && e.on)
+    blow(p.x, p.z, 11, (i, x, z, k) => push(i, -x * 70 * k * f(), -z * 70 * k * f()));
+  if (e.fire > 0 && p.y < 1.4)
+    blow(p.x, p.z, 0.9, (i, x, z, k) => {
+      ht[i] = Math.max(Math.min(ht[i], 0.15), ht[i] - dt * k);
+      burn[i] = Math.min(1, burn[i] + dt * k * 2);
+      touch(i);
+    });
+}
+
+const waves = [];
+
+// Вибух: випалює середину й жене траву хвилею.
+export function grassBlast(p, power) {
+  if (ox === null || p.y > 5 * power) return;
+  const r = 6 * power;
+  waves.push({ x: p.x, z: p.z, r: 0, R: r * 2, a: 16 * Math.min(2, power) });
+  if (p.y > 2.5) return;
+  blow(p.x, p.z, r * 0.6, (i, x, z, k) => {
+    const s = Math.min(1, k * (1.4 + Math.random() * 0.8));
+    ht[i] = Math.min(ht[i], full[i] * Math.max(0.08, 1 - s * 1.1));
+    burn[i] = Math.max(burn[i], s);
+    touch(i);
+  });
+}
+
+function waveTick(dt) {
+  for (let n = waves.length - 1; n >= 0; n--) {
+    const w = waves[n],
+      a = w.r;
+    w.r += dt * 38;
+    blow(w.x, w.z, Math.min(w.r, w.R), (i, x, z, k) => {
+      const d = (1 - k) * Math.min(w.r, w.R);
+      if (d >= a) push(i, x * w.a * (1 - d / w.R), z * w.a * (1 - d / w.R));
+    });
+    if (w.r >= w.R) waves.splice(n, 1);
+  }
+}
+
+/* Вікно сітки їде за камерою */
+
+// Мапа змінилася: виростити все заново.
+export function regrow() {
+  ox = null;
+}
+
+function fresh(x0, z0, x1, z1) {
+  for (let j = z0; j <= z1; j++)
+    for (let i = x0; i <= x1; i++) {
+      const c = cell(i, j);
+      bx[c] = bz[c] = vx[c] = vz[c] = rx[c] = rz[c] = burn[c] = 0;
+      ht[c] = full[c] = 1;
+      pack(c);
+    }
+  for (const { b, h } of mapSolids()) {
+    setBox(b.position, b.quaternion, h, 0.06);
+    const R = Math.hypot(h.x, h.z) + 0.2;
+    cells(
+      Math.max(b.position.x - R, x0 * C),
+      Math.max(b.position.z - R, z0 * C),
+      Math.min(b.position.x + R, (x1 + 0.5) * C),
+      Math.min(b.position.z + R, (z1 + 0.5) * C),
+      (c, x, z) => {
+        if (boxAt(x, z) < 0.2 && outY > 0) {
+          ht[c] = full[c] = 0;
+          pack(c);
+        }
+      },
+    );
+  }
+  dirty = true;
+}
+
+function scroll() {
+  const nx = Math.floor(cam.position.x / C) - N / 2,
+    nz = Math.floor(cam.position.z / C) - N / 2;
+  if (ox === null || Math.abs(nx - ox) >= N || Math.abs(nz - oz) >= N) {
+    ox = nx;
+    oz = nz;
+    fresh(ox, oz, ox + M, oz + M);
+  } else {
+    const dx = nx - ox,
+      dz = nz - oz;
+    ox = nx;
+    oz = nz;
+    if (dx > 0) fresh(ox + N - dx, oz, ox + M, oz + M);
+    if (dx < 0) fresh(ox, oz, ox - dx - 1, oz + M);
+    if (dz > 0) fresh(ox, oz + N - dz, ox + M, oz + M);
+    if (dz < 0) fresh(ox, oz, ox + M, oz - dz - 1);
+  }
+  U.uMid.value.set((ox + N / 2) * C, (oz + N / 2) * C);
+}
+
+function springs(dt) {
+  const keep = Math.exp(-dt / 25),
+    damp = Math.exp(-dt * 4.5),
+    rise = dt / 140;
+  let n = 0;
+  for (let k = 0; k < count; k++) {
+    const i = list[k];
+    rx[i] *= keep;
+    rz[i] *= keep;
+    vx[i] = (vx[i] - (bx[i] - rx[i]) * 95 * dt) * damp;
+    vz[i] = (vz[i] - (bz[i] - rz[i]) * 95 * dt) * damp;
+    bx[i] += vx[i] * dt;
+    bz[i] += vz[i] * dt;
+    const m = bx[i] * bx[i] + bz[i] * bz[i];
+    if (m > 1.2) {
+      const s = 1.095 / Math.sqrt(m);
+      bx[i] *= s;
+      bz[i] *= s;
+    }
+    if (ht[i] < full[i]) ht[i] = Math.min(full[i], ht[i] + rise);
+    if (burn[i] > 0) burn[i] = Math.max(0, burn[i] - rise * 1.3);
+    if (m < 2e-4 && Math.abs(vx[i]) + Math.abs(vz[i]) < 0.02 && ht[i] === full[i] && burn[i] === 0) {
+      bx[i] = bz[i] = vx[i] = vz[i] = rx[i] = rz[i] = 0;
+      on[i] = 0;
+    } else list[n++] = i;
+    pack(i);
+  }
+  if (count) dirty = true;
+  count = n;
+}
+
+/* Стебла */
+
+function tuft(blades, seg, w) {
+  const pos = [],
+    lean = [],
+    idx = [];
+  for (let b = 0; b < blades; b++) {
+    const a = (b / blades) * 6.28 + b * 1.7,
+      r = 0.03 + 0.09 * ((b * 0.618) % 1),
+      cx = Math.cos(a) * r,
+      cz = Math.sin(a) * r,
+      wx = -Math.sin(a + 0.6) * w,
+      wz = Math.cos(a + 0.6) * w,
+      tall = 0.7 + 0.3 * ((b * 0.37 + 0.4) % 1),
+      s = pos.length / 3;
+    for (let j = 0; j <= seg; j++) {
+      const t = j / seg,
+        k = (1 - t * t) * 0.5;
+      for (const side of j === seg ? [0] : [-1, 1]) {
+        pos.push(cx + wx * k * side, t, cz + wz * k * side);
+        lean.push(Math.cos(a) * 0.32, Math.sin(a) * 0.32, tall);
+      }
+      if (j < seg - 1) idx.push(s + j * 2, s + j * 2 + 1, s + j * 2 + 2, s + j * 2 + 1, s + j * 2 + 3, s + j * 2 + 2);
+      else if (j === seg - 1) idx.push(s + j * 2, s + j * 2 + 1, s + j * 2 + 2);
+    }
+  }
+  const g = new THREE.InstancedBufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+  g.setAttribute('aLean', new THREE.Float32BufferAttribute(lean, 3));
+  g.setIndex(idx);
+  return g;
+}
+
+const FIELD = `
+uniform sampler2D uField;
+uniform vec2 uMid;
+vec4 field(vec2 p) {
+  vec4 f = texture2D(uField, p / ${L.toFixed(1)});
+  vec2 d = abs(p - uMid);
+  float k = 1.0 - smoothstep(${(L / 2 - 1.5).toFixed(1)}, ${(L / 2 - 0.5).toFixed(1)}, max(d.x, d.y));
+  return mix(vec4(0.0, 0.0, 1.0, 0.0), vec4((f.xy * 255.0 - 128.0) / 100.0, f.zw), k);
+}
+`;
+
+function layer(R, blades, seg, width, high, density) {
+  const geo = tuft(blades, seg, width),
+    max = density[0],
+    off = new Float32Array(max * 4);
+  for (let i = 0; i < max; i++) {
+    off[i * 4] = Math.random();
+    off[i * 4 + 1] = Math.random();
+    off[i * 4 + 2] = Math.random() * 6.28;
+    off[i * 4 + 3] = 0.65 + Math.random() * 0.55;
+  }
+  geo.setAttribute('aOff', new THREE.InstancedBufferAttribute(off, 4));
+  const at = { value: new THREE.Vector2() };
+  const mat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
+  mat.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, U, { uAt: at, uR: { value: R }, uHigh: { value: high } });
+    s.vertexShader = s.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+attribute vec4 aOff;
+attribute vec3 aLean;
+uniform vec2 uAt;
+uniform float uR;
+uniform float uHigh;
+uniform float uTime;
+uniform float uWind;
+varying vec4 vG;
+${FIELD}`,
+      )
+      .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0, 1.0, 0.0);')
+      .replace(
+        '#include <begin_vertex>',
+        `float R = uR;
+vec2 root = uAt + mod(aOff.xy * 2.0 * R - uAt + R, 2.0 * R) - R;
+vec2 e = abs(root - uAt);
+float fade = 1.0 - smoothstep(R * 0.72, R, max(e.x, e.y));
+vec4 f = field(root);
+float t = position.y, cr = cos(aOff.z), sr = sin(aOff.z);
+mat2 rot = mat2(cr, sr, -sr, cr);
+float h = uHigh * aOff.w * aLean.z * f.z * fade;
+float gust = sin(root.x * 0.45 - uTime * 1.7 + sin(root.y * 0.3)) * 0.5 + sin(root.x * 1.9 + root.y * 1.3 - uTime * 3.7) * 0.25;
+vec2 sway = vec2(0.05 + gust * 0.06, gust * 0.03) + uWind * vec2(0.045 + gust * 0.03, gust * 0.012);
+float down = min(1.0, length(f.xy));
+vec2 b = rot * aLean.xy * (1.0 - down * 0.5) + sway * (1.0 - down * 0.8) + f.xy;
+float a = min(length(b), 1.12);
+b /= max(length(b), 1e-4);
+float ang = a * 1.38 * (0.35 + 0.65 * t);
+vec2 q = root + rot * position.xz * step(0.01, h) + b * (h * t * sin(ang));
+vec3 transformed = vec3(q.x, h * t * cos(ang) + 0.004, q.y);
+vG = vec4(t, fract(aOff.w * 37.3), f.w, down);`,
+      );
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec4 vG;\nuniform float uSnow;')
+      .replace(
+        '#include <color_fragment>',
+        `vec3 g0 = mix(vec3(0.035, 0.085, 0.014), vec3(0.055, 0.1, 0.018), vG.y);
+vec3 g1 = mix(vec3(0.13, 0.27, 0.045), vec3(0.24, 0.31, 0.07), vG.y * vG.y);
+vec3 gc = mix(g0, g1, vG.x) * (1.0 - vG.w * 0.3);
+gc = mix(gc, vec3(0.8, 0.85, 0.9), uSnow * smoothstep(0.35, 0.9, vG.x + vG.w * 0.2) * 0.8);
+diffuseColor.rgb = mix(gc, vec3(0.018, 0.014, 0.01), vG.z);`,
+      )
+      .replace(
+        '#include <normal_fragment_begin>',
+        'float faceDirection = 1.0;\nvec3 normal = normalize(vNormal);\nvec3 nonPerturbedNormal = normal;',
+      );
+  };
+  mat.customProgramCacheKey = () => 'grass';
+  const m = new THREE.Mesh(geo, mat);
+  m.frustumCulled = false;
+  m.receiveShadow = true;
+  scene.add(m);
+  return { m, R, at: at.value, density };
+}
+
+// Ближче густі тонкі стебла, далі рідші й ширші.
+const layers = [layer(8.5, 5, 2, 0.019, H * 1.1, [8000, 3400]), layer(25, 4, 1, 0.05, H, [11000, 5200])];
+
+// Землю під травою теж змінює сітка: сліди темніші, згарище чорне.
+export function groundShader(mat) {
+  mat.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, U);
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vGP;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGP = (modelMatrix * vec4(position, 1.0)).xz;');
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', `#include <common>\nvarying vec2 vGP;\nuniform float uSnow;\n${FIELD}`)
+      .replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+vec4 gf = field(vGP);
+float big = sin(vGP.x * 0.21 + sin(vGP.y * 0.13) * 2.0) * sin(vGP.y * 0.17 + sin(vGP.x * 0.11) * 2.0);
+diffuseColor.rgb *= 1.0 + big * 0.13;
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.66, 0.7), uSnow * 0.55);
+diffuseColor.rgb *= 1.0 - 0.48 * smoothstep(0.12, 0.85, length(gf.xy));
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.02, 0.016, 0.012), gf.w * 0.85);`,
+      );
+  };
+  mat.customProgramCacheKey = () => 'ground';
+}
+
+/* Налаштування й кадр */
+
+// 0 — густа, 1 — рідка, 2 — без стебел.
+export const grassMode = () => SET.grass ?? (pc() ? 0 : 1);
+
+export function setGrass(i) {
+  SET.grass = i;
+  saveSet();
+}
+
+const fwd = new THREE.Vector3();
+
+let part = 0.7, // частка стебел, яку встигає намалювати цей пристрій
+  most = 1, // більше цього він уже не встигав
+  avg = 25,
+  prev = 0,
+  check = 0;
+
+function adapt() {
+  const now = performance.now(),
+    ms = now - prev;
+  prev = now;
+  if (ms > 250) return;
+  avg += (ms - avg) * 0.05;
+  if (now < check) return;
+  check = now + 500;
+  most = Math.min(1, most + 0.001);
+  if (avg > 40) part = most = Math.max(0.35, part * 0.88);
+  else if (avg < 35) part = Math.min(most, part * 1.04);
+}
+
+export function grassTick(dt) {
+  scroll();
+  adapt();
+  time += dt;
+  U.uTime.value = time;
+  U.uWind.value = SET.wind || 0;
+  U.uSnow.value += ((SET.weather === 2 ? 1 : 0) - U.uSnow.value) * Math.min(1, dt * 0.4);
+  const near = (p, r) => Math.abs(p.x - U.uMid.value.x) < L / 2 + r && Math.abs(p.z - U.uMid.value.y) < L / 2 + r;
+  for (const e of ents) {
+    if (e.dead) continue;
+    for (const p of e.parts) {
+      const b = p.body;
+      if (b.position.y > 6 || !near(b.position, 4) || b.collisionFilterGroup === 0) continue;
+      pressBody(e, b, dt);
+      // М'ячі й кулі в траві котяться важче.
+      const s = b.shapes[0];
+      if (!e.remote && !e.vehicle && p.mass > 0 && !p.frozen && s.radius && !s.height && b.position.y < s.radius + 0.15) {
+        const c = Math.max(0, 1 - 0.55 * dt);
+        b.velocity.x *= c;
+        b.velocity.z *= c;
+        b.angularVelocity.scale(c, b.angularVelocity);
+      }
+    }
+    if (near(e.parts[0].body.position, 8)) air(e, dt);
+  }
+  if (walk) feet('me', walk.b.position.x, walk.b.position.y - 0.42, walk.b.position.z, cam.rotation.y, dt);
+  for (const [id, a] of MP.av)
+    if (a.g.visible) feet(id, a.g.position.x, a.g.position.y, a.g.position.z, a.g.rotation.y, dt);
+  waveTick(dt);
+  springs(dt);
+  if (dirty) {
+    tex.needsUpdate = true;
+    dirty = false;
+  }
+  const g = Math.max(grassMode(), hiQ ? 0 : 1);
+  cam.getWorldDirection(fwd);
+  for (const l of layers) {
+    l.m.visible = g < 2 && cam.position.y < 45;
+    l.m.geometry.instanceCount = Math.round((l.density[g] || 0) * part);
+    // Зсуваємо латку вперед, щоб не малювати траву за спиною.
+    l.at.set(cam.position.x + fwd.x * l.R * 0.55, cam.position.z + fwd.z * l.R * 0.55);
+  }
+}
+
+// Для перевірок: стан трави в точці.
+export function grassAt(x, z) {
+  const i = cell(Math.floor(x / C), Math.floor(z / C));
+  return { bend: Math.hypot(bx[i], bz[i]), dir: [bx[i], bz[i]], rest: Math.hypot(rx[i], rz[i]), h: ht[i], burn: burn[i], active: count, part };
+}

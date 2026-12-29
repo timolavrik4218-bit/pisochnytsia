@@ -79,7 +79,8 @@ export function tap(x, y) {
     return;
   }
   const h = hitAt(x, y);
-  if (h.ent && o.id !== 'copy' && o.id !== 'teleport') mpClaim(h.ent);
+  if (h.ent && o.id !== 'copy' && o.id !== 'teleport')
+    mpClaim(h.ent, ['rope', 'spring', 'weld', 'axle', 'balloon'].includes(o.id));
   if (o.onTap) {
     try {
       o.onTap(h.point ? h : null, h);
