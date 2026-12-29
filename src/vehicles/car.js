@@ -11,6 +11,7 @@ import { MT } from '../render/materials.js';
 import { puff } from '../render/particles.js';
 import { joy } from '../ui/input.js';
 import { control, exitCtl } from './control.js';
+import { snowAhead } from '../world/snow.js';
 import { holdSlope } from '../world/terrain.js';
 
 export function carVis() {
@@ -142,9 +143,14 @@ export function car(p) {
         v.x += f.x * a;
         v.z += f.z * a;
       }
-      const ss = v.x * rt.x + v.z * rt.z;
-      v.x -= rt.x * ss * 0.18;
-      v.z -= rt.z * ss * 0.18;
+      // На снігу й льоду заносить, у заметі вгрузає.
+      const deep = snowAhead(b, 2),
+        grip = e.iceT > 0 ? 0.015 : deep > 0.02 ? 0.07 : 0.18,
+        ss = v.x * rt.x + v.z * rt.z,
+        bog = 1 - Math.min(0.8, deep * 1.1) * dt;
+      if (e.iceT > 0) e.iceT -= dt;
+      v.x = (v.x - rt.x * ss * grip) * bog;
+      v.z = (v.z - rt.z * ss * grip) * bog;
       if (!th) {
         holdSlope(b, -world.gravity.y, dt);
         v.x *= 0.985;

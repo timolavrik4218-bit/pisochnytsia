@@ -11,6 +11,7 @@ import { NM, RM, TX } from '../render/textures.js';
 import { renderMap } from '../ui/menu.js';
 import { refreshForest } from './forest.js';
 import { groundShader, regrow } from './grass.js';
+import { snowCap } from './snow.js';
 import { groundGeo, hillPhysics, raycastGround } from './terrain.js';
 
 export const statics = [];
@@ -45,13 +46,13 @@ function sbox(w, h, d, x, y, z, tx, rep, rz = 0) {
   };
   const m = new THREE.Mesh(
     new THREE.BoxGeometry(w, h, d),
-    std({
+    snowCap(std({
       map: tile(TX[tx]),
       normalMap: tile(NM[tx]),
       roughnessMap: tile(RM[tx]),
       roughness: RM[tx] ? 1 : tx === 'metal' ? 0.5 : 0.95,
       metalness: tx === 'metal' ? 0.5 : 0,
-    }),
+    }), 'wall'),
   );
   m.position.set(x, y, z);
   m.rotation.z = rz;

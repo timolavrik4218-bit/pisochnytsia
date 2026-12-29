@@ -86,6 +86,13 @@ export const isFlat = (x, z, r = 0) => Math.hypot(x - FLAT.x, z - FLAT.z) + r <=
 
 /* Фізика */
 
+let ride = () => 0;
+
+// Глибина снігу для тіл із b.ride: 1 — стоїть на поверхні, 0 — лежить на землі.
+export const setRide = (f) => (ride = f);
+
+export const rideY = (b) => (b.ride ? b.ride * ride(b.position.x, b.position.z) : 0);
+
 // Земля лишається площиною cannon, але для кожної форми ця площина дотична до схилу під нею.
 export function hillPhysics(world, body) {
   const np = world.narrowphase,
@@ -95,15 +102,16 @@ export function hillPhysics(world, body) {
     v = new CANNON.Vec3(),
     q = new CANNON.Quaternion(),
     Z = new CANNON.Vec3(0, 0, 1);
-  const tangent = (x, z) => {
-    at.set(x, ground(x, z), z);
+  const tangent = (x, z, up) => {
+    at.set(x, ground(x, z) + up, z);
     n.set(-slope.x, 1, -slope.z);
     n.normalize();
   };
   np.spherePlane = function (si, sj, xi, xj, qi, qj, bi, bj, ...rest) {
-    if (bj !== body || isFlat(xi.x, xi.z)) return spherePlane.call(this, si, sj, xi, xj, qi, qj, bi, bj, ...rest);
-    if (xi.y - si.radius > TOP) return;
-    tangent(xi.x, xi.z);
+    const up = bj === body ? rideY(bi) : 0;
+    if (bj !== body || (!up && isFlat(xi.x, xi.z))) return spherePlane.call(this, si, sj, xi, xj, qi, qj, bi, bj, ...rest);
+    if (xi.y - si.radius > TOP + up) return;
+    tangent(xi.x, xi.z, up);
     q.setFromVectors(Z, n);
     return spherePlane.call(this, si, sj, xi, at, qi, q, bi, bj, ...rest);
   };
@@ -115,14 +123,15 @@ export function hillPhysics(world, body) {
   };
   // Кожну вершину перевіряємо окремо, тож довгі предмети лягають на вигин схилу.
   np.planeConvex = function (ps, cs, pp, cp, pq, cq, pb, cb, si, sj, justTest) {
-    const r = cs.boundingSphereRadius;
-    if (pb !== body || isFlat(cp.x, cp.z, r)) return planeConvex.call(this, ps, cs, pp, cp, pq, cq, pb, cb, si, sj, justTest);
-    if (cp.y - r > TOP || cp.y - r > ground(cp.x, cp.z) + r * SLOPE) return;
+    const r = cs.boundingSphereRadius,
+      up = pb === body ? rideY(cb) : 0;
+    if (pb !== body || (!up && isFlat(cp.x, cp.z, r))) return planeConvex.call(this, ps, cs, pp, cp, pq, cq, pb, cb, si, sj, justTest);
+    if (cp.y - r > TOP + up || cp.y - r > ground(cp.x, cp.z) + up + r * SLOPE) return;
     for (const p of cs.vertices) {
       cq.vmult(p, v);
       cp.vadd(v, v);
-      if (v.y > TOP) continue;
-      tangent(v.x, v.z);
+      if (v.y > TOP + up) continue;
+      tangent(v.x, v.z, up);
       const d = (v.y - at.y) * n.y;
       if (d > 0) continue;
       if (justTest) return true;

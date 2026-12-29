@@ -30,11 +30,16 @@ export function addThr(e, pi, lp, ld) {
 
 export const PAL = [null, 0xe8483b, 0x2f7fd8, 0x2ecc71, 0xf4c430, 0xb05be0, 0xff7a1a, 0x3a3a3a];
 
+// Будь-який інший колір: OWN + 0xRRGGBB.
+export const OWN = 0x1000000;
+
+export const okPaint = (n) => Number.isInteger(n) && ((n >= 0 && n < PAL.length) || (n >= OWN && n < OWN * 2));
+
 export function applyPaint(e) {
-  const c = PAL[e.paint || 0];
+  const c = e.paint >= OWN ? e.paint - OWN : PAL[e.paint || 0];
   for (const p of e.parts)
     p.mesh.traverse((o) => {
-      if (!o.isMesh || o.material.type === 'MeshBasicMaterial') return;
+      if (!o.isMesh || o.userData.noPaint || o.material.type === 'MeshBasicMaterial') return;
       if (!o.userData.own) {
         o.material = Array.isArray(o.material) ? o.material.map((m) => m.clone()) : o.material.clone();
         o.userData.own = true;

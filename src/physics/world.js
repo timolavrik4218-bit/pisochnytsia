@@ -27,4 +27,9 @@ world.addContactMaterial(new CANNON.ContactMaterial(MC, M0, { friction: 0, resti
 
 world.addContactMaterial(new CANNON.ContactMaterial(MC, MB, { friction: 0, restitution: 0.5 }));
 
+// Лід: слизько всім.
+export const MI = new CANNON.Material('i');
+
+for (const m of [M0, MB, MC]) world.addContactMaterial(new CANNON.ContactMaterial(MI, m, { friction: m === MC ? 0 : 0.015, restitution: 0.1 }));
+
 export const UP = new CANNON.Vec3(0, 1, 0);

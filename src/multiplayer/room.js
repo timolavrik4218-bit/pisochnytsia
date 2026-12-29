@@ -5,7 +5,7 @@ import { S } from '../core/state.js';
 import { $, toast } from '../core/dom.js';
 import { place } from '../entities/catalog.js';
 import { ents, hist, mesh, removeEnt } from '../entities/core.js';
-import { PAL, applyPaint, setFrozen } from '../entities/modifiers.js';
+import { applyPaint, okPaint, setFrozen } from '../entities/modifiers.js';
 import { explode, nukeFX } from '../game/explosions.js';
 import { clearAll } from '../game/saves.js';
 import { walk } from '../game/walk.js';
@@ -15,7 +15,8 @@ import { cam, scene } from '../render/renderer.js';
 import { dropGrab } from '../tools/grab.js';
 import { exitCtl } from '../vehicles/control.js';
 import { popEnt, shatterEnt } from '../entities/props.js';
-import { quake } from '../world/events.js';
+import { blizzard, quake } from '../world/events.js';
+import { setSnow } from '../world/snow.js';
 import { forestHello, forestOn } from '../world/forest.js';
 import { chatLine, initChat, openChat } from './chat.js';
 import { openRoom } from './net.js';
@@ -233,7 +234,7 @@ function mpCreate(it, owner) {
   e.own = owner;
   MP.byMid.set(e.mid, e);
   mpApply(e, it[3], true);
-  if (Number.isInteger(it[2]) && it[2] > 0 && it[2] < PAL.length) {
+  if (it[2] > 0 && okPaint(it[2])) {
     e.paint = it[2];
     applyPaint(e);
   }
@@ -274,7 +275,7 @@ function mpOn(t, d, msg) {
       }
       if (e.setAux && Array.isArray(it[3]) && it[3].every(fin)) e.setAux(it[3]);
       if (mpValid(it[2])) mpApply(e, it[2], false);
-      if (Number.isInteger(it[1]) && it[1] !== (e.paint || 0) && it[1] >= 0 && it[1] < PAL.length) {
+      if (it[1] !== (e.paint || 0) && okPaint(it[1])) {
         e.paint = it[1];
         applyPaint(e);
       }
@@ -320,6 +321,8 @@ function mpOn(t, d, msg) {
   } else if (t === 'ev') {
     if (d.i === 1) quake();
     if (d.i === 2) forestOn(d);
+    if (d.i === 3 && fin(d.a)) setSnow(d.a);
+    if (d.i === 4) blizzard();
   } else if (t === 'chat') {
     if (typeof d.t === 'string' && d.t.trim()) {
       const p = MP.room.peers().find((q) => q.peer === msg.peer);

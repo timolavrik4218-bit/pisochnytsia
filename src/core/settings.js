@@ -6,6 +6,12 @@ try {
   Object.assign(SET, JSON.parse(localStorage.getItem('pis_set') || '{}'));
 } catch (e) {}
 
+// Гру закрили посеред хуртовини: повертаємо погоду й вітер, які були до неї.
+if (Array.isArray(SET.storm)) {
+  [SET.wind, SET.weather] = SET.storm;
+  delete SET.storm;
+}
+
 if (!(SET.tod >= 0 && SET.tod <= 4)) SET.tod = 0;
 
 export const saveSet = () => {

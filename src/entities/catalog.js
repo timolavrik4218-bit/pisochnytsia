@@ -63,7 +63,9 @@ import { car, carVis } from '../vehicles/car.js';
 import { drone, droneVis } from '../vehicles/drone.js';
 import { heli, heliVis } from '../vehicles/heli.js';
 import { plane, planeVis } from '../vehicles/plane.js';
+import { mobil, mobilVis, saniVis, sani, saucer, saucerVis } from '../vehicles/sled.js';
 import { tank, tankVis } from '../vehicles/tank.js';
+import { gift, giftVis, penguin, penguinVis, rink, rinkVis, rollBall, rollVis, snowball, snowgun, snowgunVis, snowman, snowmanVis, xmas, xmasVis } from './winter.js';
 
 export const SP = [
   {
@@ -147,6 +149,16 @@ export const SP = [
     vis: () => mesh(new THREE.SphereGeometry(1.5, 28, 18), MT.ball),
     make: (p) => ballEnt('Великий м’яч', 1.5, { x: p.x, y: p.y + 1.55, z: p.z }, MT.ball, 15, true),
   },
+  { id: 'ledyanka', name: 'Льодянка', vis: saucerVis, make: (p) => saucer(p) },
+  { id: 'sani', name: 'Сани', vis: saniVis, make: (p) => sani(p) },
+  { id: 'mobil', name: 'Снігохід', vis: mobilVis, make: (p) => mobil(p) },
+  { id: 'snowman', name: 'Сніговик', vis: snowmanVis, make: (p) => snowman(p) },
+  { id: 'rollball', name: 'Снігова куля', vis: rollVis, make: (p) => rollBall(p) },
+  { id: 'rink', name: 'Ковзанка', vis: rinkVis, make: (p) => rink(p) },
+  { id: 'snowgun', name: 'Снігова гармата', vis: snowgunVis, make: (p) => snowgun(p) },
+  { id: 'gift', name: 'Подарунок', vis: giftVis, make: (p) => gift(p) },
+  { id: 'penguin', name: 'Пінгвін', vis: penguinVis, make: (p) => penguin(p) },
+  { id: 'xmas', name: 'Новорічна ялинка', vis: xmasVis, make: (p) => xmas(p) },
   ...Object.keys(KIND).map((k) => ({ id: k, name: KIND[k].name, vis: () => plantVis(k), make: (p) => plant(p, k) })),
 ];
 
@@ -170,13 +182,14 @@ const XTRA = {
   brick: { make: (p) => brick(p) },
   pin: { make: (p) => pin(p) },
   bball: { make: (p) => bball(p) },
+  snowball: { make: (p) => snowball(p) },
 };
 
 // Менші й більші рослини з лісу.
 for (const k in KIND) for (const z in SIZES) if (z) XTRA[k + z] = { make: (p) => plant(p, k, SIZES[z]) };
 
 // Ці стоять рівно й на схилі.
-const LEVEL = new Set(['Торнадо', 'Чорна діра', 'Басейн', 'Антигравітаційна зона', 'Ліфт', 'Дрон', 'Курча', 'Собака', 'Робот', 'Слайм']);
+const LEVEL = new Set(['Торнадо', 'Чорна діра', 'Басейн', 'Антигравітаційна зона', 'Ліфт', 'Дрон', 'Курча', 'Собака', 'Робот', 'Слайм', 'Пінгвін', 'Новорічна ялинка', 'Снігова куля']);
 
 // Кладе щойно поставлений предмет на схил. p — точка на землі.
 export function sit(e, p) {

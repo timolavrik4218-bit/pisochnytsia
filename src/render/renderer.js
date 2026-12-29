@@ -53,3 +53,6 @@ sun.shadow.bias = -0.0005;
 }
 
 scene.add(sun, sun.target);
+
+// Хуртовина затягує небо кольором туману: 0 — чисто, 1 — нічого не видно.
+export const uHaze = { value: 0 };

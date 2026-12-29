@@ -34,6 +34,7 @@ import { evts } from '../world/events.js';
 import { forestTick, wildName } from '../world/forest.js';
 import { grassTick } from '../world/grass.js';
 import { groundMesh } from '../world/map.js';
+import { snowAhead, snowAt } from '../world/snow.js';
 import { followGround, ground, holdSlope, slope } from '../world/terrain.js';
 
 function contactExtra(c) {
@@ -74,7 +75,7 @@ const fwdV = new THREE.Vector3();
 export const rgtV = new THREE.Vector3();
 
 export function frame(now) {
-  const dt = Math.min(0.05, (now - last) / 1000) || 0.016,
+  const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)) || 0.016,
     pdt = dt * (SET.slow ? 0.3 : 1);
   last = now;
   fpsT += dt;
@@ -108,11 +109,13 @@ export function frame(now) {
     const b = walk.b,
       v = b.velocity,
       us = world.gravity.y <= 0 ? 1 : -1,
-      spd = walk.frozenT > 0 ? 0 : kb.ShiftLeft || kb.ShiftRight ? 9 : 5.5,
+      ice = walk.iceT > 0,
+      wade = 1 - Math.min(0.5, snowAhead(b, 0.45) * 1.1), // у глибокому снігу важче
+      spd = walk.frozenT > 0 ? 0 : (kb.ShiftLeft || kb.ShiftRight ? 9 : 5.5) * wade,
       tx = (-Math.sin(S.yaw) * jy + Math.cos(S.yaw) * jx) * spd,
       tz = (-Math.cos(S.yaw) * jy - Math.sin(S.yaw) * jx) * spd,
       gr = walk.gT > 0,
-      ac = gr ? 0.25 : 0.06;
+      ac = ice ? 0.018 : gr ? 0.25 : 0.06;
     v.x += (tx - v.x) * ac;
     v.z += (tz - v.z) * ac;
     // На схилі йдемо вздовж землі: угору не гальмує, униз не підкидає, на місці не з'їжджаємо.
@@ -125,6 +128,7 @@ export function frame(now) {
       }
     }
     if (walk.gT > 0) walk.gT -= dt;
+    if (ice) walk.iceT -= dt;
     if (walk.frozenT > 0) walk.frozenT -= dt;
     walk.jcd -= dt;
     if (kUp && !S.grab && gr && walk.jcd <= 0) {
@@ -156,7 +160,7 @@ export function frame(now) {
     const sp = (kb.ShiftRight ? 18 : 9) * dt;
     cam.position.addScaledVector(fwdV, jy * sp).addScaledVector(rgtV, jx * sp);
     if (!S.grab) cam.position.y += ((kUp ? 1 : 0) - (kDn ? 1 : 0)) * sp;
-    cam.position.y = Math.max(ground(cam.position.x, cam.position.z) + 0.4, cam.position.y);
+    cam.position.y = Math.max(ground(cam.position.x, cam.position.z) + snowAt(cam.position.x, cam.position.z) + 0.4, cam.position.y);
     cam.rotation.set(S.pitch, S.yaw, 0);
   }
   if (S.grab) {
@@ -340,6 +344,11 @@ export function frame(now) {
     if (c.bj.tramp && c.bi.type === 1 && -c.ni.y > 0.5) c.bi.velocity.y = Math.max(c.bi.velocity.y, 13);
   }
   for (const c of world.contacts) {
+    if (c.bi.ice || c.bj.ice) {
+      const o = c.bi.ice ? c.bj : c.bi;
+      if (walk && o === walk.b) walk.iceT = 0.2;
+      else if (o.ent) o.ent.iceT = 0.2;
+    }
     if (c.bi.isCar && -c.ni.y > 0.5) c.bi.isCar.gT = 0.15;
     if (c.bj.isCar && c.ni.y > 0.5) c.bj.isCar.gT = 0.15;
   }
@@ -465,9 +474,9 @@ export function frame(now) {
           c * D * Math.cos(S.dpitch),
         ),
       );
-    want.y = Math.max(ground(want.x, want.z) + 0.4, want.y);
+    want.y = Math.max(ground(want.x, want.z) + snowAt(want.x, want.z) + 0.4, want.y);
     cam.position.lerp(want, Math.min(1, dt * 8));
-    cam.position.y = Math.max(ground(cam.position.x, cam.position.z) + 0.3, cam.position.y);
+    cam.position.y = Math.max(ground(cam.position.x, cam.position.z) + snowAt(cam.position.x, cam.position.z) + 0.3, cam.position.y);
     cam.lookAt(pp.x - s * 3, pp.y + 0.5 + Math.sin(S.dpitch) * 3, pp.z - c * 3);
     $('#mode').textContent = S.ctl.modeText
       ? S.ctl.modeText()
@@ -493,9 +502,18 @@ export function frame(now) {
       sn = SET.weather === 2,
       sp = sn ? 2.2 : 22,
       wd = (SET.wind || 0) * (sn ? 0.6 : 0.3);
+    // Сніг падає нерівно: сніжинки різні за швидкістю, а пориви то густішають, то стихають.
+    const tm = now / 1000;
     for (let i = 0; i < a.length; i += 3) {
-      a[i + 1] -= sp * dt;
-      a[i] += wd * dt + (sn ? Math.sin((a[i + 1] + i) * 0.7) * 0.4 * dt : 0);
+      const own = sn ? 0.55 + ((i * 0.618) % 1) * 1.1 : 1,
+        gust = sn ? 1 + 0.6 * Math.sin(tm * 0.7 + a[i + 2] * 0.25 + a[i] * 0.12) : 1;
+      a[i + 1] -= sp * own * gust * dt;
+      a[i] += wd * gust * dt + (sn ? Math.sin((a[i + 1] + i) * 0.7) * 0.7 * dt : 0);
+      if (sn) {
+        a[i + 2] += Math.cos((a[i + 1] - i) * 0.6) * 0.6 * dt;
+        if (a[i + 2] > 20) a[i + 2] -= 40;
+        else if (a[i + 2] < -20) a[i + 2] += 40;
+      }
       if (a[i + 1] < -12) a[i + 1] += 24;
       if (a[i] > 20) a[i] -= 40;
       else if (a[i] < -20) a[i] += 40;

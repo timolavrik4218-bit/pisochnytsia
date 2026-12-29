@@ -21,6 +21,10 @@ import { forestMode, regrowForest, setForest } from '../world/forest.js';
 import { GRASS, grassMode, grassVal, setGrass, setGrassVal } from '../world/grass.js';
 import { gravG, setGravG } from '../world/gravity.js';
 import { setMap } from '../world/map.js';
+import { SNOW, setSnow, setSnowMax, snowMax } from '../world/snow.js';
+import { mpEmit } from '../multiplayer/room.js';
+import { ownColor, setOwn } from './color.js';
+import { choosePaint } from './build-bar.js';
 
 function renderInput() {
   pillRow('#inRow', ['Автоматично', 'ПК', 'Сенсорне'], SET.input || 0, (i) => {
@@ -194,6 +198,10 @@ export function renderWX() {
   });
   $('#sWind').value = SET.wind || 0;
   $('#oWind').textContent = (SET.wind || 0) + ' м/с';
+  Object.assign($('#sSnow'), { min: SNOW.min, max: SNOW.max, step: SNOW.step });
+  $('#sSnow').value = snowMax();
+  $('#oSnow').textContent = snowMax() + ' см';
+  $('#sCol').value = ownColor();
 }
 
 export function renderQ() {
@@ -240,6 +248,26 @@ export function init() {
     SET.wind = +ev.target.value;
     saveSet();
     $('#oWind').textContent = SET.wind + ' м/с';
+  };
+  $('#sSnow').oninput = (ev) => {
+    setSnowMax(+ev.target.value);
+    $('#oSnow').textContent = snowMax() + ' см';
+  };
+  const snowAll = (a) => {
+    setSnow(a);
+    mpEmit('ev', { i: 3, a });
+  };
+  $('#snFill').onclick = () => {
+    snowAll(snowMax() / 100);
+    toast('Усе в снігу');
+  };
+  $('#snClear').onclick = () => {
+    snowAll(0);
+    toast('Сніг прибрано');
+  };
+  $('#sCol').oninput = (ev) => {
+    setOwn(ev.target.value);
+    choosePaint('own');
   };
   for (const k in GRASS)
     $('#s' + k[0].toUpperCase() + k[1]).oninput = (ev) => {

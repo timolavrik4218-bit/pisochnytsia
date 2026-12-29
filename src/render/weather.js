@@ -17,10 +17,21 @@ export const WX = (() => {
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(a, 3));
+  // Кругла м'яка пляма замість квадратної точки.
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 32;
+  const q = cv.getContext('2d'),
+    gr = q.createRadialGradient(16, 16, 2, 16, 16, 15);
+  gr.addColorStop(0, '#fff');
+  gr.addColorStop(0.55, '#ffffffd0');
+  gr.addColorStop(1, '#ffffff00');
+  q.fillStyle = gr;
+  q.fillRect(0, 0, 32, 32);
   const pt = new THREE.Points(
     g,
     new THREE.PointsMaterial({
       color: 0xaac8ff,
+      map: new THREE.CanvasTexture(cv),
       size: 0.07,
       transparent: true,
       opacity: 0.75,

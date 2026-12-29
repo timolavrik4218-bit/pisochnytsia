@@ -15,6 +15,7 @@ import { world } from '../physics/world.js';
 import { MT } from '../render/materials.js';
 import { puff } from '../render/particles.js';
 import { cam, scene } from '../render/renderer.js';
+import { snowCap } from './snow.js';
 import { ground, slope } from './terrain.js';
 
 const FAR = 70, // далі рослини не хитаються
@@ -156,7 +157,7 @@ let MB0 = null;
 
 export function initForest() {
   MB0 = world.bodies[0].material;
-  const leaf = flutter(MT.leaf);
+  const leaf = snowCap(flutter(MT.leaf), 'leaf');
   for (const k in KIND) {
     const list = P.filter((p) => p.k === k),
       col = new THREE.Color(),
@@ -183,7 +184,7 @@ export function initForest() {
   }
   const g = new THREE.CylinderGeometry(1.1, 1.6, 1.4, 9);
   g.translate(0, 0.6, 0);
-  stumps = new THREE.InstancedMesh(g, MT.barkOak.clone(), P.length);
+  stumps = new THREE.InstancedMesh(g, snowCap(MT.barkOak.clone(), 'stump'), P.length);
   stumps.frustumCulled = false;
   stumps.castShadow = stumps.receiveShadow = true;
   scene.add(stumps);

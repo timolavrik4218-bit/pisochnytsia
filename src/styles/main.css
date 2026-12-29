@@ -830,3 +830,30 @@ body.photo #bFx,
 body:has(.sheet.on) #bFx {
   display: none;
 }
+
+#colorPick {
+  position: fixed;
+  left: 50%;
+  bottom: 120px;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.set input[type='color'] {
+  width: 64px;
+  height: 38px;
+  padding: 2px;
+  border: 0;
+  border-radius: 9px;
+  background: #ffffff22;
+}
+#mats {
+  max-width: calc(100vw - 24px);
+  overflow-x: auto;
+}
+#mats button {
+  flex: none;
+}

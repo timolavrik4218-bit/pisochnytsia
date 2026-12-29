@@ -8,7 +8,7 @@ import { makeBlock } from '../entities/blocks.js';
 import { place, sit } from '../entities/catalog.js';
 import { V, ents, removeEnt } from '../entities/core.js';
 import { grenade, rocket } from '../entities/explosives.js';
-import { PAL, addThr, applyPaint, setFire, setFrozen } from '../entities/modifiers.js';
+import { addThr, applyPaint, setFire, setFrozen } from '../entities/modifiers.js';
 import { walk } from '../game/walk.js';
 import { mpClaim } from '../multiplayer/room.js';
 import { addLink, makeJoin } from '../physics/links.js';
@@ -16,7 +16,8 @@ import { api } from '../plugins/api.js';
 import { MT } from '../render/materials.js';
 import { puff } from '../render/particles.js';
 import { cam } from '../render/renderer.js';
-import { bmat } from '../ui/build-bar.js';
+import { snowball } from '../entities/winter.js';
+import { bmat, nextPaint } from '../ui/build-bar.js';
 import { cur } from '../ui/hotbar.js';
 import { findE } from '../ui/icons.js';
 import { topple } from '../entities/plants.js';
@@ -261,6 +262,11 @@ export function tap(x, y) {
     grenade(cam.position.clone().add(d.clone().multiplyScalar(1.2)), d);
     return;
   }
+  if (tool === 'snowball') {
+    const d = h.dir;
+    snowball(cam.position.clone().add(d.clone().multiplyScalar(0.9)), d);
+    return;
+  }
   if (tool === 'detonator') {
     let n = 0;
     for (const e of ents)
@@ -355,7 +361,7 @@ export function tap(x, y) {
   }
   if (tool === 'paint') {
     const e = h.ent;
-    e.paint = ((e.paint || 0) + 1) % PAL.length;
+    e.paint = nextPaint(e.paint || 0);
     applyPaint(e);
     return;
   }

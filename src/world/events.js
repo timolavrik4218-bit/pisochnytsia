@@ -7,7 +7,11 @@ import { place } from '../entities/catalog.js';
 import { ballEnt, bodiesFor, hist } from '../entities/core.js';
 import { slime } from '../entities/npc.js';
 import { forestShake } from './forest.js';
+import { setStorm } from './snow.js';
 import { ground } from './terrain.js';
+import { SET } from '../core/settings.js';
+import { scene, uHaze } from '../render/renderer.js';
+import { WX, setWeather } from '../render/weather.js';
 import { msFwd } from '../missions/missions.js';
 import { MT } from '../render/materials.js';
 import { puff } from '../render/particles.js';
@@ -31,6 +35,47 @@ export function quake() {
         bd.wakeUp();
       });
       if (Math.random() < 0.1) boomSnd(0.08);
+    },
+  });
+}
+
+let blowing = false;
+
+// Хуртовина: густий сніг, сильний вітер, майже нічого не видно. host — той, хто її почав, міняє погоду для всіх.
+export function blizzard(host) {
+  if (blowing) return;
+  blowing = true;
+  toast('Хуртовина!');
+  const wind = SET.wind || 0,
+    was = SET.weather || 0;
+  if (host) {
+    SET.storm = [wind, was];
+    setWeather(2);
+    SET.wind = 15;
+  }
+  setStorm(4);
+  evts.push({
+    t: 45,
+    f() {
+      const k = Math.min(1, (45 - this.t) / 4, Math.max(0, this.t) / 4);
+      scene.fog.near = 70 - 68 * k;
+      scene.fog.far = (SET.weather ? 110 : 190) * (1 - k) + 32 * k;
+      uHaze.value = k * 0.96;
+      if (SET.weather === 2) WX.material.size = 0.14 + 0.1 * k;
+      S.shake = Math.max(S.shake, 0.012 * k);
+      if (this.t > 0) return;
+      blowing = false;
+      setStorm(1);
+      uHaze.value = 0;
+      // Погоду вертаємо, якщо її за цей час не змінили в меню.
+      if (host) {
+        SET.wind = wind;
+        delete SET.storm;
+        setWeather(SET.weather === 2 ? was : SET.weather);
+      }
+      scene.fog.near = 70;
+      scene.fog.far = SET.weather ? 110 : 190;
+      toast('Хуртовина вщухла');
     },
   });
 }
@@ -80,6 +125,10 @@ function startEvent(i) {
     quake();
     mpEmit('ev', { i: 1 });
   }
+  if (i === 4) {
+    mpEmit('ev', { i: 4 });
+    blizzard(true);
+  }
   if (i === 2) {
     toast('Нашестя курчат!');
     for (let k = 0; k < 15; k++) {
@@ -106,7 +155,7 @@ function startEvent(i) {
 export function init() {
   {
     const el = $('#evRow');
-    ['Метеоритний дощ', 'Землетрус', 'Нашестя курчат', 'Слайм-рейд'].forEach((n, i) => {
+    ['Метеоритний дощ', 'Землетрус', 'Нашестя курчат', 'Слайм-рейд', 'Хуртовина'].forEach((n, i) => {
       const b = document.createElement('button');
       b.className = 'pill';
       b.textContent = n;

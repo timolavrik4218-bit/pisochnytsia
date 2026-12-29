@@ -29,6 +29,7 @@ import { init as initInput } from './ui/input.js';
 import { init as initPlugins } from './plugins/plugins.js';
 import { init as initPanels } from './ui/panels.js';
 import { init as initMenu } from './ui/menu.js';
+import { init as initColor } from './ui/color.js';
 import { init as initRoom } from './multiplayer/room.js';
 import { init as initQuality } from './render/quality.js';
 
@@ -39,6 +40,7 @@ initInput();
 initPlugins();
 initPanels();
 initMenu();
+initColor();
 initRoom();
 initQuality();
 

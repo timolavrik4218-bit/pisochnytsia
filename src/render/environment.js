@@ -4,7 +4,7 @@ import { S } from '../core/state.js';
 import { $ } from '../core/dom.js';
 import { SET, saveSet } from '../core/settings.js';
 import { ents } from '../entities/core.js';
-import { hemi, scene, sun } from './renderer.js';
+import { hemi, scene, sun, uHaze } from './renderer.js';
 import { TX } from './textures.js';
 import { renderTOD } from '../ui/menu.js';
 import { lampLights } from '../world/map.js';
@@ -125,6 +125,8 @@ export let sunOff = [25, 50, 18];
 export let curEnv = TOD[0];
 
 const skyU = {
+  uHaze,
+  uFog: { value: scene.fog.color },
   uTop: { value: new THREE.Color() },
   uHor: { value: new THREE.Color() },
   uBot: { value: new THREE.Color() },
@@ -142,7 +144,7 @@ export const skyDome = new THREE.Mesh(
     vertexShader:
       'varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
     fragmentShader:
-      'uniform vec3 uTop;uniform vec3 uHor;uniform vec3 uBot;uniform vec3 uSunC;uniform vec3 uSun;uniform float uSz;varying vec3 vD;void main(){vec3 d=normalize(vD);float h=d.y;vec3 c=h>0.0?mix(uHor,uTop,pow(min(1.0,h*1.6),0.6)):mix(uHor,uBot,min(1.0,-h*4.0));float s=max(0.0,dot(d,uSun));c+=uSunC*(smoothstep(1.0-uSz,1.0-uSz*0.5,s)+pow(s,400.0)*0.5+pow(s,14.0)*0.12);gl_FragColor=vec4(c,1.0);}',
+      'uniform float uHaze;uniform vec3 uFog;uniform vec3 uTop;uniform vec3 uHor;uniform vec3 uBot;uniform vec3 uSunC;uniform vec3 uSun;uniform float uSz;varying vec3 vD;void main(){vec3 d=normalize(vD);float h=d.y;vec3 c=h>0.0?mix(uHor,uTop,pow(min(1.0,h*1.6),0.6)):mix(uHor,uBot,min(1.0,-h*4.0));float s=max(0.0,dot(d,uSun));c+=uSunC*(smoothstep(1.0-uSz,1.0-uSz*0.5,s)+pow(s,400.0)*0.5+pow(s,14.0)*0.12);gl_FragColor=vec4(mix(c,uFog,uHaze),1.0);}',
   }),
 );
 

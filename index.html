@@ -48,6 +48,7 @@
 <div id="hot"></div>
 <div id="dbar"></div>
 <div id="toast"></div>
+<input type="color" id="colorPick" tabindex="-1" aria-label="Колір предмета">
 <div id="rot">
   <svg viewBox="0 0 120 120" fill="none" stroke="#ff7a1a" stroke-width="5" stroke-linejoin="round"><rect x="38" y="14" width="44" height="92" rx="9"/><path d="M54 96h12" stroke-linecap="round"/></svg>
   <h2>Поверни телефон горизонтально</h2>
@@ -97,6 +98,12 @@
   <h3>Погода й вітер</h3>
   <div class="row" id="wxRow"></div>
   <label class="set">Вітер<input type="range" id="sWind" min="0" max="20" step="1"><output id="oWind"></output></label>
+  <label class="set">Глибина снігу<input type="range" id="sSnow"><output id="oSnow"></output></label>
+  <div class="row"><button class="pill" id="snFill">Засипати снігом</button><button class="pill" id="snClear">Прибрати сніг</button></div>
+  <p>Поки йде сніг, він накопичується. У ясну погоду лежить, від дощу й вогню тане.</p>
+  <h3>Фарба</h3>
+  <label class="set">Свій колір<input type="color" id="sCol"></label>
+  <p>Цим кольором фарбує інструмент «Фарба». Льодянку, сани й снігохід можна перефарбувати кнопкою «Колір» під час їзди.</p>
   <h3>Усі предмети</h3>
   <div class="row"><button class="pill" id="aFreeze">Заморозити все</button><button class="pill" id="aThaw">Розморозити все</button><button class="pill" id="aFire">Загасити вогонь</button></div>
   <h3>Якість графіки</h3>

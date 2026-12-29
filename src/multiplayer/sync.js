@@ -13,6 +13,7 @@ import { renderForest, renderTS, renderWX } from '../ui/menu.js';
 import { forestMode, setForest } from '../world/forest.js';
 import { gravG, setGravG } from '../world/gravity.js';
 import { setMap } from '../world/map.js';
+import { setSnow, setSnowMax, snowAmount, snowMax } from '../world/snow.js';
 import { chatLine } from './chat.js';
 
 // Ці предмети живуть і на чужому екрані: крутяться, світяться, тягнуть чи штовхають твої речі й тебе.
@@ -31,6 +32,9 @@ export const LIVE = new Set([
   'Дрон',
   'Гелікоптер',
   'Конвеєр',
+  'Пінгвін',
+  'Новорічна ялинка',
+  'Снігова гармата',
 ]);
 
 const TYPES = new Set(['weld', 'rope', 'spring', 'axle', 'balloon']);
@@ -53,6 +57,7 @@ const now = () => ({
   m: SET.map ? 1 : 0,
   s: SET.slow ? 1 : 0,
   f: forestMode(),
+  q: snowMax(),
 });
 
 let known = {},
@@ -73,6 +78,12 @@ function applyWorld(d, who) {
     saveSet();
     if (open('#menuSheet')) renderWX();
   }
+  if (fin(d.q) && d.q !== snowMax()) {
+    setSnowMax(Math.max(5, Math.min(100, d.q)));
+    if (open('#menuSheet')) renderWX();
+  }
+  // Глибина снігу росте в кожного сама, тож виправляємо лише помітну різницю.
+  if (fin(d.a) && (Math.abs(d.a - snowAmount()) > 0.03 || (!d.a && snowAmount()))) setSnow(d.a);
   if (fin(d.c)) S.cycT = Math.abs(d.c) % 1;
   if (Number.isInteger(d.t) && d.t >= 0 && d.t <= 4 && d.t !== SET.tod) {
     setTOD(d.t);
@@ -96,7 +107,7 @@ function applyWorld(d, who) {
   for (const k in known) if (k in d) known[k] = now()[k];
 }
 
-const wholeWorld = () => ({ ...known, c: r3(S.cycT), r: 1, n: rev });
+const wholeWorld = () => ({ ...known, c: r3(S.cycT), a: r3(snowAmount()), r: 1, n: rev });
 
 function worldTick(emit, host, step) {
   age += step;

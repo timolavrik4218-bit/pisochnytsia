@@ -10,6 +10,7 @@ import { M0, MB, world } from '../physics/world.js';
 import { scene } from '../render/renderer.js';
 import { dropGrab } from '../tools/grab.js';
 import { exitCtl } from '../vehicles/control.js';
+import { rideY } from '../world/terrain.js';
 
 export const ents = [];
 
@@ -32,6 +33,7 @@ export function mkEnt(kind, o) {
 export function addPart(e, obj, body) {
   if (!body.material) body.material = M0;
   const idx = e.parts.length;
+  body.position.y += rideY(body);
   obj.traverse((o) => {
     o.userData.ent = e;
     o.userData.part = idx;
@@ -54,6 +56,7 @@ export function addPart(e, obj, body) {
 export function removeEnt(e) {
   if (!e || e.dead) return;
   e.dead = true;
+  if (e.onGone) e.onGone();
   if (e.mid) {
     MP.byMid.delete(e.mid);
     if (MP.on && !MP.applying) mpEmit('del', { id: e.mid, w: e.shatter ? 1 : e.pop ? 2 : 0 });

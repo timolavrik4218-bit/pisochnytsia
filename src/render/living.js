@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { SET, saveSet } from '../core/settings.js';
 import { MT } from './materials.js';
-import { scene, sun } from './renderer.js';
+import { scene, sun, uHaze } from './renderer.js';
 
 export const livingOn = () => SET.living !== 0;
 
@@ -57,6 +57,7 @@ const U = {
   uSun: { value: new THREE.Vector3(0, 1, 0) },
   uCol: { value: new THREE.Color() },
   uFog: { value: new THREE.Color() },
+  uHaze,
   uLit: { value: 1 },
 };
 
@@ -70,7 +71,7 @@ const clouds = new THREE.Mesh(
     vertexShader:
       'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * viewMatrix * vec4(position + cameraPosition, 1.0); }',
     fragmentShader: `
-uniform float uTime, uLit; uniform vec3 uSun, uCol, uFog; varying vec3 d;
+uniform float uTime, uLit, uHaze; uniform vec3 uSun, uCol, uFog; varying vec3 d;
 ${N2}
 // Кожен шар повернутий, тож клітинки шуму не складаються в ґратку.
 const mat2 M = mat2(1.62, 1.22, -1.22, 1.62);
@@ -104,7 +105,7 @@ void main(){
   // Тонкі високі пасма.
   float thin = smoothstep(0.5, 0.9, puffs(mat2(0.9, 0.44, -0.44, 0.9) * p * vec2(0.5, 2.2) + 60.0 + uTime * 0.006)) * 0.28;
   float al = max(k * 0.94, thin);
-  gl_FragColor = vec4(mix(lit * uLit, c, k), al * smoothstep(0.02, 0.24, r.y));
+  gl_FragColor = vec4(mix(lit * uLit, c, k), al * smoothstep(0.02, 0.24, r.y) * (1.0 - uHaze));
 }`,
   }),
 );

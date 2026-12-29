@@ -9,6 +9,7 @@ import { cam } from '../render/renderer.js';
 import { exitCtl } from '../vehicles/control.js';
 import { goneList, regrowForest, restoreForest } from '../world/forest.js';
 import { gravG, setGrav, setGravG } from '../world/gravity.js';
+import { setSnow, snowAmount } from '../world/snow.js';
 import { ground } from '../world/terrain.js';
 
 export function clearAll() {
@@ -27,6 +28,7 @@ export function snapshot() {
     cam: [cam.position.x, cam.position.y, cam.position.z, S.yaw, S.pitch].map(r),
     gg: gravG,
     hl: 1,
+    sn: r(snowAmount()),
     tr: goneList(),
     e: list.map((e) => [
       e.sid,
@@ -49,6 +51,7 @@ export function snapshot() {
       e.parts.flatMap((p, i) =>
         (p.thr || []).map((t) => [i, t.lp.x, t.lp.y, t.lp.z, t.ld.x, t.ld.y, t.ld.z].map(r)),
       ),
+      ...(e.keep ? [e.aux()] : []),
     ]),
     l: links
       .map((l) => ({
@@ -95,9 +98,10 @@ export function restore(sv) {
   }
   if (sv.gg != null) setGravG(sv.gg);
   else if (sv.g != null) setGrav(sv.g);
-  const made = (sv.e || []).map(([id, parts, on, paint, thr]) => {
+  const made = (sv.e || []).map(([id, parts, on, paint, thr, aux]) => {
     const e = place(id, new CANNON.Vec3(0, 0, 0));
-    if (!e) return null;
+    if (!e || !e.parts) return null;
+    if (aux && e.setAux) e.setAux(aux);
     e.parts.forEach((p, i) => {
       const q = parts[i];
       if (!q) return;
@@ -147,6 +151,7 @@ export function restore(sv) {
     if (l.h) L.h = l.h;
   }
   restoreForest(sv.tr);
+  if (sv.sn != null) setSnow(sv.sn);
   hist.length = 0;
 }
 

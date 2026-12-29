@@ -11,6 +11,7 @@ import { pace } from '../render/pace.js';
 import { hiQ } from '../render/quality.js';
 import { cam, scene } from '../render/renderer.js';
 import { mapSolids } from './map.js';
+import { DRIFT, drift, melt, press, snowAmount, snowBlock, snowCell, snowDrift, snowTick, snowTop, snowWindow, uSA } from './snow.js';
 import { LAND, ground, isFlat } from './terrain.js';
 
 const N = 256, // клітинок на сторону
@@ -18,7 +19,9 @@ const N = 256, // клітинок на сторону
   L = N * C,
   M = N - 1;
 
-let H = 0.6; // висота трави, м (з меню)
+let sink = 0, // сани трохи вминають сніг, щоб він не ліз крізь дно
+  H = 0.6, // висота трави, м (з меню)
+  HH = 0.6; // докуди є що прим'яти: трава або сніг
 
 const bx = new Float32Array(N * N), // нахил
   bz = new Float32Array(N * N),
@@ -54,6 +57,7 @@ const U = {
   uHigh: { value: H },
   uVar: { value: 0 }, // наскільки стебла різні: 0 — однакові
   uWide: { value: 1 },
+  uSA, // середня глибина снігу
 };
 
 function touch(i) {
@@ -161,13 +165,14 @@ function bend(i, p, dx, dz, k) {
 
 function disc(x, z, r, y, v, k) {
   const low = 1 - Math.max(0, y) / H;
-  if (low <= 0) return;
+  if (y > HH) return;
   const R = r + 0.2;
   cells(x - R, z - R, x + R, z + R, (i, cx, cz) => {
     const dx = cx - x,
       dz = cz - z,
       d = Math.hypot(dx, dz);
     if (d < R) bend(i, low * Math.min(1, (R - d) / 0.2), dx / r + v.x * 0.3, dz / r + v.z * 0.3, k);
+    if (d < r) press(i, y, dx, dz);
   });
 }
 
@@ -181,10 +186,12 @@ function pressBox(p, q, h, v, k) {
   cells(p.x - ex, p.z - ez, p.x + ex, p.z + ez, (i, x, z) => {
     const y = boxAt(x, z) - gy[i];
     if (y < H && outY > gy[i]) bend(i, 1 - Math.max(0, y) / H, x - p.x + v.x * 0.4, z - p.z + v.z * 0.4, k);
+    if (y < HH && outY > gy[i]) press(i, y - sink, x - p.x, z - p.z);
   });
 }
 
 function pressBody(e, b, dt) {
+  sink = b.ride ? 0.07 : 0;
   const v = b.velocity,
     flat = isFlat(b.position.x, b.position.z, b.boundingRadius),
     k = Math.min(1, dt * Math.min(25, 0.5 + (b.mass || 10) * 0.15));
@@ -199,14 +206,15 @@ function pressBody(e, b, dt) {
     p0.vadd(b.position, p0);
     if (s.type === CANNON.Shape.types.SPHERE) {
       const r = s.radius;
-      if (p0.y - r - (flat ? 0 : ground(p0.x, p0.z) + r * 0.7) > H) return;
-      const R = flat ? Math.sqrt(Math.max(0.01, r * r - Math.max(0, p0.y - H) ** 2)) : r;
+      if (p0.y - r - (flat ? 0 : ground(p0.x, p0.z) + r * 0.7) > HH) return;
+      const R = flat ? Math.sqrt(Math.max(0.01, r * r - Math.max(0, p0.y - HH) ** 2)) : r;
       cells(p0.x - R - 0.1, p0.z - R - 0.1, p0.x + R + 0.1, p0.z + R + 0.1, (i, x, z) => {
         const dx = x - p0.x,
           dz = z - p0.z,
           d = Math.max(0, Math.hypot(dx, dz) - 0.1);
         if (d >= r) return;
         const y = p0.y - Math.sqrt(r * r - d * d) - gy[i];
+        press(i, y, dx, dz);
         bend(i, 1 - Math.max(0, y) / H, dx / r + v.x * 0.3, dz / r + v.z * 0.3, k);
       });
       return;
@@ -216,7 +224,7 @@ function pressBody(e, b, dt) {
     else if (s.calculateWorldAABB) {
       s.calculateWorldAABB(p0, q0, lo, hi);
       const g0 = flat ? 0 : ground(p0.x, p0.z);
-      if (lo.y - g0 > H || hi.y < g0) return;
+      if (lo.y - g0 > HH || hi.y < g0) return;
       const cx = (lo.x + hi.x) / 2,
         cz = (lo.z + hi.z) / 2,
         ax = (hi.x - lo.x) / 2 + 0.05,
@@ -225,7 +233,9 @@ function pressBody(e, b, dt) {
       cells(lo.x, lo.z, hi.x, hi.z, (i, x, z) => {
         const dx = (x - cx) / ax,
           dz = (z - cz) / az;
-        if (dx * dx + dz * dz < 1) bend(i, p, dx + v.x * 0.3, dz + v.z * 0.3, k);
+        if (dx * dx + dz * dz >= 1) return;
+        bend(i, p, dx + v.x * 0.3, dz + v.z * 0.3, k);
+        press(i, lo.y - g0, dx, dz);
       });
     }
   });
@@ -239,7 +249,7 @@ const none = { x: 0, z: 0 };
 
 function feet(id, x, y, z, yaw, dt) {
   y -= ground(x, z);
-  if (y > H) return;
+  if (y > HH) return;
   let s = steps.get(id);
   if (!s) steps.set(id, (s = { x, z, d: 0 }));
   const dx = x - s.x,
@@ -294,8 +304,11 @@ function air(e, dt) {
     blow(p.x, p.z, 0.9, (i, x, z, k) => {
       ht[i] = Math.max(Math.min(ht[i], 0.15), ht[i] - dt * k);
       burn[i] = Math.min(1, burn[i] + dt * k * 2);
+      melt(i, dt * k * 0.5);
       touch(i);
     });
+  if (snowTop() && y < 1.5 && ((e.kind === 'Лава' && !e.cooled) || e.fire > 0))
+    blow(p.x, p.z, e.kind === 'Лава' ? 3 : 1.5, (i, x, z, k) => melt(i, dt * k * 0.4));
 }
 
 const waves = [];
@@ -311,6 +324,7 @@ export function grassBlast(p, power) {
     const s = Math.min(1, k * (1.4 + Math.random() * 0.8));
     ht[i] = Math.min(ht[i], full[i] * Math.max(0.08, 1 - s * 1.1));
     burn[i] = Math.max(burn[i], s);
+    melt(i, s * 0.9);
     touch(i);
   });
 }
@@ -340,7 +354,13 @@ function heights(x0, z0, x1, z1) {
   const K = 4;
   for (let n = Math.floor(z0 / K); n * K <= z1; n++)
     for (let m = Math.floor(x0 / K); m * K <= x1; m++) {
-      const at = (i, j) => ground((i * K + 0.5) * C, (j * K + 0.5) * C),
+      const X = (i) => (i * K + 0.5) * C,
+        at = (i, j) => ground(X(i), X(j)),
+        sw = (i, j) => drift(X(i), X(j)),
+        e = sw(m, n),
+        f = sw(m, n + 1),
+        g = sw(m + 1, n),
+        h = sw(m + 1, n + 1),
         a = m === Math.floor(x0 / K) ? at(m, n) : right[0],
         b = m === Math.floor(x0 / K) ? at(m, n + 1) : right[1],
         c = (right[0] = at(m + 1, n)),
@@ -350,6 +370,7 @@ function heights(x0, z0, x1, z1) {
           const u = i / K - m,
             v = j / K - n;
           gy[cell(i, j)] = (a + (c - a) * u) * (1 - v) + (b + (d - b) * u) * v;
+          snowDrift(cell(i, j), (e + (g - e) * u) * (1 - v) + (f + (h - f) * u) * v);
         }
     }
 }
@@ -362,6 +383,7 @@ function fresh(x0, z0, x1, z1) {
       const c = cell(i, j);
       bx[c] = bz[c] = vx[c] = vz[c] = rx[c] = rz[c] = burn[c] = 0;
       ht[c] = full[c] = 1;
+      snowCell(c, i, j);
       pack(c);
     }
   heights(x0, z0, x1, z1);
@@ -376,6 +398,7 @@ function fresh(x0, z0, x1, z1) {
       (c, x, z) => {
         if (boxAt(x, z) < 0.2 && outY > 0) {
           ht[c] = full[c] = 0;
+          snowBlock(c);
           pack(c);
         }
       },
@@ -401,6 +424,7 @@ function scroll() {
     if (dz > 0) fresh(ox, oz + N - dz, ox + M, oz + M);
     if (dz < 0) fresh(ox, oz, ox + M, oz - dz - 1);
   }
+  snowWindow(ox, oz);
   U.uMid.value.set((ox + N / 2) * C, (oz + N / 2) * C);
 }
 
@@ -513,6 +537,7 @@ uniform float uWide;
 uniform float uTime;
 uniform float uWind;
 varying vec4 vG;
+uniform float uSA;
 ${FIELD}${LAND}`,
       )
       .replace(
@@ -531,7 +556,7 @@ float t = position.y, cr = cos(aOff.z), sr = sin(aOff.z);
 mat2 rot = mat2(cr, sr, -sr, cr);
 float patches = 0.5 + 0.25 * sin(root.x * 0.9 + sin(root.y * 0.7) * 1.6) + 0.25 * sin(root.y * 1.1 + sin(root.x * 0.6) * 1.9);
 float tall = 0.3 + (0.35 + 1.05 * aOff.w * aOff.w) * (0.45 + 1.1 * patches);
-float h = uHigh * mix(1.0, tall, uVar) * aLean.z * f.z * fade;
+float h = uHigh * mix(1.0, tall, uVar) * aLean.z * f.z * fade * (1.0 - 0.72 * min(1.0, uSA * 2.8));
 float gust = sin(root.x * 0.45 - uTime * 1.7 + sin(root.y * 0.3)) * 0.5 + sin(root.x * 1.9 + root.y * 1.3 - uTime * 3.7) * 0.25;
 vec2 sway = vec2(0.05 + gust * 0.06, gust * 0.03) + uWind * vec2(0.045 + gust * 0.03, gust * 0.012);
 float down = min(1.0, length(f.xy));
@@ -551,7 +576,7 @@ vG = vec4(t, fract(aOff.w * 37.3), f.w, down);`,
         `vec3 g0 = mix(vec3(0.035, 0.085, 0.014), vec3(0.055, 0.1, 0.018), vG.y);
 vec3 g1 = mix(vec3(0.13, 0.27, 0.045), vec3(0.24, 0.31, 0.07), vG.y * vG.y);
 vec3 gc = mix(g0, g1, vG.x) * (1.0 - vG.w * 0.3);
-gc = mix(gc, vec3(0.8, 0.85, 0.9), uSnow * smoothstep(0.35, 0.9, vG.x + vG.w * 0.2) * 0.8);
+gc = mix(gc, vec3(0.42, 0.45, 0.5), uSnow * smoothstep(0.35, 0.9, vG.x + vG.w * 0.2) * 0.8);
 diffuseColor.rgb = mix(gc, vec3(0.018, 0.014, 0.01), vG.z);`,
       )
       .replace(
@@ -575,17 +600,20 @@ export function groundShader(mat) {
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', `#include <common>\nvarying vec2 vGP;\nvarying vec3 vLay;\n${LAND}`)
+      .replace('#include <common>', `#include <common>\nvarying vec2 vGP;\nvarying vec3 vLay;\nvarying float vFar;\nuniform vec2 uMid;\n${LAND}${DRIFT}`)
       .replace(
         '#include <beginnormal_vertex>',
         `vGP = position.xz + modelMatrix[3].xz;
 vLay = land(vGP);
 vec3 objectNormal = normalize(vec3(-vLay.y, 1.0, -vLay.z));
-vMapUv = vec2(vGP.x, -vGP.y) / 8.0;`,
+vMapUv = vec2(vGP.x, -vGP.y) / 8.0;
+vec2 gm = abs(vGP - uMid);
+vFar = max(gm.x, gm.y);`,
       )
-      .replace('#include <begin_vertex>', 'vec3 transformed = vec3(position.x, vLay.x, position.z);');
+      .replace('#include <begin_vertex>', // Далі від камери немає сітки снігу, тож піднімається сама земля.
+        'vec3 transformed = vec3(position.x, vLay.x + snowBase(vGP) * smoothstep(21.0, 24.5, vFar), position.z);');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec2 vGP;\nvarying vec3 vLay;\nuniform float uSnow;\n${FIELD}`)
+      .replace('#include <common>', `#include <common>\nvarying vec2 vGP;\nvarying vec3 vLay;\nvarying float vFar;\n${FIELD}${DRIFT}`)
       .replace(
         '#include <map_fragment>',
         `#include <map_fragment>
@@ -595,9 +623,10 @@ diffuseColor.rgb *= 1.0 + big * 0.13;
 // Вершини світліші й сухіші, круті схили темніші.
 diffuseColor.rgb *= mix(vec3(1.0), vec3(1.16, 1.08, 0.86), smoothstep(6.0, 17.0, vLay.x));
 diffuseColor.rgb *= 1.0 - 0.25 * smoothstep(0.2, 0.5, length(vLay.yz));
-diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.66, 0.7), uSnow * 0.55);
 diffuseColor.rgb *= 1.0 - 0.48 * smoothstep(0.12, 0.85, length(gf.xy));
-diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.02, 0.016, 0.012), gf.w * 0.85);`,
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.02, 0.016, 0.012), gf.w * 0.85);
+float sw = drift(vGP);
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.34, 0.37, 0.425) * (0.93 + sw * 0.12), smoothstep(0.0, 0.05, snowBase(vGP)) * smoothstep(21.5, 24.0, vFar));`,
       );
   };
   mat.customProgramCacheKey = () => 'ground';
@@ -648,7 +677,8 @@ export function grassTick(dt) {
   time += dt;
   U.uTime.value = time;
   U.uWind.value = SET.wind || 0;
-  U.uSnow.value += ((SET.weather === 2 ? 1 : 0) - U.uSnow.value) * Math.min(1, dt * 0.4);
+  U.uSnow.value += (Math.min(1, snowAmount() * 8) - U.uSnow.value) * Math.min(1, dt * 2);
+  HH = Math.max(H, snowTop());
   const near = (p, r) => Math.abs(p.x - U.uMid.value.x) < L / 2 + r && Math.abs(p.z - U.uMid.value.y) < L / 2 + r;
   for (const e of ents) {
     if (e.dead) continue;
@@ -675,6 +705,7 @@ export function grassTick(dt) {
     if (a.g.visible) feet(id, a.g.position.x, a.g.position.y, a.g.position.z, a.g.rotation.y, dt);
   waveTick(dt);
   springs(dt);
+  snowTick(dt);
   if (dirty) {
     tex.needsUpdate = true;
     dirty = false;
