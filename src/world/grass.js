@@ -7,6 +7,7 @@ import { SET, saveSet } from '../core/settings.js';
 import { ents } from '../entities/core.js';
 import { walk } from '../game/walk.js';
 import { MP } from '../multiplayer/room.js';
+import { pace } from '../render/pace.js';
 import { hiQ } from '../render/quality.js';
 import { cam, scene } from '../render/renderer.js';
 import { mapSolids } from './map.js';
@@ -558,28 +559,8 @@ export function setGrass(i) {
 
 const fwd = new THREE.Vector3();
 
-let part = 0.7, // частка стебел, яку встигає намалювати цей пристрій
-  most = 1, // більше цього він уже не встигав
-  avg = 25,
-  prev = 0,
-  check = 0;
-
-function adapt() {
-  const now = performance.now(),
-    ms = now - prev;
-  prev = now;
-  if (ms > 250) return;
-  avg += (ms - avg) * 0.05;
-  if (now < check) return;
-  check = now + 500;
-  most = Math.min(1, most + 0.001);
-  if (avg > 40) part = most = Math.max(0.35, part * 0.88);
-  else if (avg < 35) part = Math.min(most, part * 1.04);
-}
-
 export function grassTick(dt) {
   scroll();
-  adapt();
   time += dt;
   U.uTime.value = time;
   U.uWind.value = SET.wind || 0;
@@ -615,7 +596,7 @@ export function grassTick(dt) {
   cam.getWorldDirection(fwd);
   for (const l of layers) {
     l.m.visible = g < 2 && cam.position.y < 45;
-    l.m.geometry.instanceCount = Math.round((l.density[g] || 0) * part);
+    l.m.geometry.instanceCount = Math.round((l.density[g] || 0) * pace.grass);
     // Зсуваємо латку вперед, щоб не малювати траву за спиною.
     l.at.set(cam.position.x + fwd.x * l.R * 0.55, cam.position.z + fwd.z * l.R * 0.55);
   }
@@ -624,5 +605,5 @@ export function grassTick(dt) {
 // Для перевірок: стан трави в точці.
 export function grassAt(x, z) {
   const i = cell(Math.floor(x / C), Math.floor(z / C));
-  return { bend: Math.hypot(bx[i], bz[i]), dir: [bx[i], bz[i]], rest: Math.hypot(rx[i], rz[i]), h: ht[i], burn: burn[i], active: count, part };
+  return { bend: Math.hypot(bx[i], bz[i]), dir: [bx[i], bz[i]], rest: Math.hypot(rx[i], rz[i]), h: ht[i], burn: burn[i], active: count };
 }

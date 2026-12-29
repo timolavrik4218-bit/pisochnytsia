@@ -6,6 +6,7 @@ import { toast } from '../core/dom.js';
 import { addPart, bodiesFor, mesh, mkEnt, removeEnt } from './core.js';
 import { walk } from '../game/walk.js';
 import { world } from '../physics/world.js';
+import { Glow } from '../render/lights.js';
 import { MT } from '../render/materials.js';
 import { puff } from '../render/particles.js';
 import { TX } from '../render/textures.js';
@@ -272,7 +273,7 @@ export function lava(p) {
   b.lava = true;
   addPart(e, m, b);
   m.castShadow = false;
-  const L = new THREE.PointLight(0xff6a1a, 1.3, 9, 1.5);
+  const L = new Glow(0xff6a1a, 1.3, 9, 1.5);
   L.position.y = 0.8;
   m.add(L);
   e.m = m;

@@ -8,6 +8,7 @@ import { grenade } from '../entities/explosives.js';
 import { setFire, setFrozen } from '../entities/modifiers.js';
 import { walk } from './walk.js';
 import { MP, mpEmit, r2 } from '../multiplayer/room.js';
+import { Glow } from '../render/lights.js';
 import { MT } from '../render/materials.js';
 import { fx, puff, scG, scorches } from '../render/particles.js';
 import { cam, scene } from '../render/renderer.js';
@@ -82,7 +83,7 @@ export function explode(p, power) {
       o.m.material.dispose();
     }
   }
-  const L = new THREE.PointLight(0xffa040, 4, r * 5, 1);
+  const L = new Glow(0xffa040, 4, r * 5, 1);
   L.position.copy(m.position);
   scene.add(L);
   fx.push({ m, L, t: 0, r });

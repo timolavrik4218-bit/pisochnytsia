@@ -1,11 +1,11 @@
 // Ліхтарик на камері.
-import * as THREE from 'three';
 import { $ } from '../core/dom.js';
 import { SET, saveSet } from '../core/settings.js';
+import { Glow } from './lights.js';
 import { cam, scene } from './renderer.js';
 import { renderFl } from '../ui/menu.js';
 
-const flash = new THREE.SpotLight(0xfff4dd, 0, 45, 0.42, 0.5, 1.2);
+const flash = new Glow(0xfff4dd, 0, 45, 1.2, 0.42, 0.5);
 
 scene.add(cam);
 

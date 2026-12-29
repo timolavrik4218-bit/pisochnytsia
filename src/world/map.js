@@ -4,6 +4,7 @@ import { CANNON } from '../physics/cannon.js';
 import { $ } from '../core/dom.js';
 import { SET, saveSet } from '../core/settings.js';
 import { M0, world } from '../physics/world.js';
+import { Glow } from '../render/lights.js';
 import { MT, std } from '../render/materials.js';
 import { scene } from '../render/renderer.js';
 import { NM, RM, TX } from '../render/textures.js';
@@ -93,7 +94,7 @@ function lamp(x, z) {
   );
   bulb.position.set(x, 4.16, z);
   scene.add(bulb);
-  const L = new THREE.PointLight(0xffd9a0, 0, 24, 1.5);
+  const L = new Glow(0xffd9a0, 0, 24, 1.5);
   L.position.set(x, 3.9, z);
   scene.add(L);
   lampLights.push({ L, bulb });

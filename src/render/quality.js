@@ -1,6 +1,8 @@
 // Рівень якості графіки.
 import { MT } from './materials.js';
-import { R, resize, scene, sun } from './renderer.js';
+import { warm } from './lights.js';
+import { setSharp } from './pace.js';
+import { R, scene, sun } from './renderer.js';
 import { renderQ } from '../ui/menu.js';
 
 export let hiQ = true;
@@ -18,7 +20,7 @@ export function setQ(h) {
   try {
     localStorage.setItem('pis_q', h ? 'hi' : 'lo');
   } catch (e) {}
-  R.setPixelRatio(h ? Math.min(devicePixelRatio || 1, 2) : 1);
+  setSharp(h ? Math.min(devicePixelRatio || 1, 2) : 1);
   R.shadowMap.enabled = h;
   sun.castShadow = h;
   scene.traverse((o) => {
@@ -29,8 +31,8 @@ export function setQ(h) {
       }
   });
   for (const m of Object.values(MT)) setRelief(m, h);
-  resize();
   renderQ();
+  warm();
 }
 
 export function init() {

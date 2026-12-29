@@ -12,6 +12,7 @@ import { addLink } from './physics/links.js';
 import { plugins, runPlugin } from './plugins/plugins.js';
 import { setTOD } from './render/environment.js';
 import { setFlash } from './render/flashlight.js';
+import { warm } from './render/lights.js';
 import { MT } from './render/materials.js';
 import { hiQ, setQ } from './render/quality.js';
 import { cam } from './render/renderer.js';
@@ -108,4 +109,5 @@ toast(
     ? 'Клацни, щоб керувати мишею. Права кнопка на дроні чи машині садить за кермо'
     : 'Вибери «Дію» (клітинка 2) і торкнись дрона чи машини',
 );
+warm();
 requestAnimationFrame(frame);

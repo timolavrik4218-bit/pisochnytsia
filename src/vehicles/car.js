@@ -6,6 +6,7 @@ import { beep } from '../audio/audio.js';
 import { addPart, mesh, mkEnt } from '../entities/core.js';
 import { MC, UP } from '../physics/world.js';
 import { curEnv } from '../render/environment.js';
+import { Glow } from '../render/lights.js';
 import { MT } from '../render/materials.js';
 import { puff } from '../render/particles.js';
 import { joy } from '../ui/input.js';
@@ -68,7 +69,7 @@ export function car(p) {
   addPart(e, g, b);
   b.isCar = e;
   {
-    const sl = new THREE.SpotLight(0xfff2cc, curEnv.car, 32, 0.55, 0.5, 1);
+    const sl = new Glow(0xfff2cc, curEnv.car, 32, 1, 0.55, 0.5);
     sl.position.set(0, 0.25, -1.6);
     sl.target.position.set(0, -0.6, -9);
     g.add(sl, sl.target);
