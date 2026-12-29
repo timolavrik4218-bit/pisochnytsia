@@ -91,8 +91,8 @@ function applyWorld(d, who) {
 
 const wholeWorld = () => ({ ...known, c: r3(S.cycT), r: 1, n: rev });
 
-function worldTick(emit, host) {
-  age += 0.15;
+function worldTick(emit, host, step) {
+  age += step;
   if (!ready) {
     // Ніхто не відповів: лишаємо свій світ.
     if (age > 5) {
@@ -110,7 +110,7 @@ function worldTick(emit, host) {
     d.n = ++rev;
     emit('world', d);
   }
-  beat += 0.15;
+  beat += step;
   if (beat > 4) {
     beat = 0;
     if (host) emit('world', wholeWorld());
@@ -203,7 +203,7 @@ function makeLink(m, byMid) {
   return true;
 }
 
-function linkTick(emit, MP) {
+function linkTick(emit, MP, step) {
   const alive = new Set(links);
   for (const [id, l] of byLid)
     if (!alive.has(l)) {
@@ -226,7 +226,7 @@ function linkTick(emit, MP) {
       eq.minForce = -f;
     }
   }
-  wait = wait.filter((w) => !makeLink(w.m, MP.byMid) && (w.t -= 0.15) > 0);
+  wait = wait.filter((w) => !makeLink(w.m, MP.byMid) && (w.t -= step) > 0);
 }
 
 // Усе, що жорстко скріплено з предметом: має належати одному гравцеві.
@@ -311,8 +311,8 @@ export function syncFrame() {
   for (const e of ents) if (e.remote && (e.lit || e.fuse != null)) sparks(e);
 }
 
-// Кожні 0,15 с, після розсилання нових предметів.
-export function syncTick(emit, MP, host) {
+// Кілька разів на секунду, після розсилання нових предметів.
+export function syncTick(emit, MP, step, host) {
   for (const e of ents) {
     if (!e.mid || e.own !== MP.me) continue;
     const s = sig(e);
@@ -321,8 +321,8 @@ export function syncTick(emit, MP, host) {
       emit('mod', encMod(e));
     }
   }
-  linkTick(emit, MP);
-  worldTick(emit, host);
+  linkTick(emit, MP, step);
+  worldTick(emit, host, step);
 }
 
 export function syncStart(first) {

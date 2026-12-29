@@ -34,6 +34,8 @@ export const MP = {
   sendT: 0,
   fullT: 0,
   presT: 0,
+  slowT: 0,
+  frameAt: 0, // коли востаннє малювали кадр
   applying: false,
   net: false, // кімната на власному сервері
   code: '',
@@ -48,6 +50,8 @@ const newCode = () => [...crypto.getRandomValues(new Uint8Array(5))].map((n) => 
 const MPC = ['#ff7a1a', '#2f8fff', '#34c759', '#e8483b', '#b05be0', '#f4c430'];
 
 export const r2 = (n) => Math.round(n * 100) / 100;
+
+const r1 = (n) => Math.round(n * 10) / 10 || 0;
 
 const r3 = (n) => Math.round(n * 1000) / 1000;
 
@@ -65,6 +69,9 @@ function mpParts(e) {
       r3(b.quaternion.z),
       r3(b.quaternion.w),
       p.frozen ? 1 : 0,
+      r1(b.velocity.x),
+      r1(b.velocity.y),
+      r1(b.velocity.z),
     ];
   });
 }
@@ -186,10 +193,10 @@ function mpApply(e, ps, snap) {
     const p = e.parts[i];
     if (!p) return;
     if (!!q[7] !== p.frozen) setFrozen(p, !!q[7], e.block);
-    // Швидкість між двома повідомленнями, щоб рух був плавним.
+    // Швидкість надсилає власник; для старої версії гри рахуємо її між двома повідомленнями.
     const now = performance.now(),
       dt = (now - (p.tt || 0)) / 1000;
-    p.tv = p.tgt && dt > 0.04 && dt < 0.4 ? [0, 1, 2].map((k) => (q[k] - p.tgt[k]) / Math.max(dt, 0.12)) : [0, 0, 0];
+    p.tv = q.length > 10 && q.slice(8, 11).every(fin) ? q.slice(8, 11).map((n) => Math.max(-60, Math.min(60, n))) : p.tgt && dt > 0.04 && dt < 0.4 ? [0, 1, 2].map((k) => (q[k] - p.tgt[k]) / Math.max(dt, 0.12)) : [0, 0, 0];
     p.tt = now;
     p.tgt = q;
     if (snap) {
@@ -334,8 +341,9 @@ function mpAdopt(gone) {
 
 function mpPos() {
   if (walk) {
-    const q = walk.b.position;
-    return [r2(q.x), r2(q.y - 0.4), r2(q.z), r2(S.yaw)];
+    const q = walk.b.position,
+      v = walk.b.velocity;
+    return [r2(q.x), r2(q.y - 0.4), r2(q.z), r2(S.yaw), r1(v.x), r1(v.y), r1(v.z)];
   }
   if (S.ctl) {
     const q = S.ctl.parts[0].body.position;
@@ -423,10 +431,17 @@ function mpAvatars(dt) {
     }
     mpLabel(a, nick, col);
     a.g.visible = !st.v;
-    a.g.position.lerp(new THREE.Vector3(st.p[0], st.p[1], st.p[2]), Math.min(1, dt * 10));
+    if (a.last !== st.p) {
+      a.last = st.p;
+      a.at = performance.now();
+    }
+    const far = st.p.length > 6 && st.p.slice(4, 7).every(fin) ? Math.min(0.2, (performance.now() - a.at) / 1000 + LAG) : 0,
+      to = new THREE.Vector3(st.p[0], st.p[1], st.p[2]);
+    if (far) to.add(new THREE.Vector3(st.p[4], 0, st.p[6]).clampLength(0, 30).multiplyScalar(far));
+    a.g.position.lerp(to, Math.min(1, dt * 16));
     let dy = st.p[3] - a.g.rotation.y;
     dy = ((((dy + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)) - Math.PI;
-    a.g.rotation.y += dy * Math.min(1, dt * 10);
+    a.g.rotation.y += dy * Math.min(1, dt * 16);
   }
   for (const [k, a] of MP.av)
     if (!seen.has(k)) {
@@ -434,6 +449,8 @@ function mpAvatars(dt) {
       MP.av.delete(k);
     }
 }
+
+const LAG = 0.07; // типовий шлях через сервер, с
 
 function mpFollow(dt) {
   const now = performance.now();
@@ -449,9 +466,11 @@ function mpFollow(dt) {
       }
       const v = p.tv || [0, 0, 0],
         ago = (now - (p.tt || 0)) / 1000,
-        k = ago < 0.4 ? Math.min(0.25, ago) : 0,
+        // Показуємо, де предмет зараз, а не де він був, коли повідомлення вирушило.
+        k = ago < 0.4 ? Math.min(0.25, ago + LAG) : 0,
+        ky = v[1] < -1 && q[1] < 1.5 ? 0 : k,
         dx = q[0] + v[0] * k - b.position.x,
-        dy = q[1] + v[1] * k - b.position.y,
+        dy = q[1] + v[1] * ky - b.position.y,
         dz = q[2] + v[2] * k - b.position.z,
         far = 5 + Math.hypot(v[0], v[1], v[2]) * 0.3,
         go = k ? 1 : 0;
@@ -459,12 +478,12 @@ function mpFollow(dt) {
         b.position.set(q[0], q[1], q[2]);
         b.velocity.set(v[0] * go, v[1] * go, v[2] * go);
       } else {
-        b.velocity.set(v[0] * go + dx * 10, v[1] * go + dy * 10, v[2] * go + dz * 10);
+        b.velocity.set(v[0] * go + dx * 16, v[1] * (ky ? 1 : 0) + dy * 16, v[2] * go + dz * 16);
         b.wakeUp();
       }
       const cq = new THREE.Quaternion(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w).slerp(
         new THREE.Quaternion(q[3], q[4], q[5], q[6]).normalize(),
-        Math.min(1, dt * 12),
+        Math.min(1, dt * 18),
       );
       b.quaternion.set(cq.x, cq.y, cq.z, cq.w);
       b.angularVelocity.set(0, 0, 0);
@@ -472,35 +491,88 @@ function mpFollow(dt) {
   }
 }
 
+// Гравці, чиї вкладки зараз малюють кадри. Ті, хто згорнув гру, не можуть рухати предмети.
+const awake = () =>
+  mpPlayers()
+    .filter((p) => !p.presence.z)
+    .map((p) => p.peer)
+    .sort();
+
+let sent = '';
+
+function sendPresence(idle) {
+  const p = {
+      mp: 1,
+      n: MP.nick,
+      c: MP.col,
+      p: mpPos(),
+      v: S.ctl ? S.ctl.mid || 1 : 0,
+      h: S.grab ? S.grab.ent.mid || 0 : 0,
+      z: idle ? 1 : 0,
+    },
+    s = JSON.stringify(p);
+  if (s === sent) return;
+  sent = s;
+  MP.room.presence(p).catch(() => {});
+}
+
+// Нові предмети, стан, з'єднання.
+function share(step, first) {
+  for (const c of mpChunks(mpShare().map(mpEnc))) mpEmit('ents', { e: c });
+  syncTick(mpEmit, MP, step, first);
+}
+
 export function mpTick(dt, pdt) {
+  MP.frameAt = performance.now();
   mpFollow(pdt);
   syncFrame();
   mpAvatars(dt);
   MP.presT -= dt;
   if (MP.presT <= 0) {
-    MP.presT = 0.1;
-    MP.room.presence({ mp: 1, n: MP.nick, c: MP.col, p: mpPos(), v: S.ctl ? S.ctl.mid || 1 : 0, h: S.grab ? S.grab.ent.mid || 0 : 0 }).catch(() => {});
+    MP.presT = 0.05;
+    sendPresence(false);
   }
   MP.sendT -= dt;
   if (MP.sendT > 0) return;
-  MP.sendT = 0.15;
-  for (const c of mpChunks(mpShare().map(mpEnc))) mpEmit('ents', { e: c });
-  const ids = mpPlayers().map((p) => p.peer);
-  syncTick(mpEmit, MP, ids.length > 1 && ids.sort()[0] === MP.me);
-  MP.fullT -= 0.15;
-  const full = MP.fullT <= 0;
+  const step = 0.05;
+  MP.sendT = Math.max(0, MP.sendT + step);
+  const up = awake(),
+    first = up[0] === MP.me;
+  // Предмети гравця, який згорнув гру, веде інший, щоб вони не завмирали.
+  if (first)
+    for (const pr of mpPlayers())
+      if (pr.presence.z && pr.peer !== MP.me) for (const e of ents) if (e.own === pr.peer && !e.dead) mpClaim(e);
+  share(step, first && MP.room.peers().length > 1);
+  MP.fullT -= step;
+  MP.slowT -= step;
+  const full = MP.fullT <= 0,
+    slow = MP.slowT <= 0;
   if (full) MP.fullT = 3;
+  if (slow) MP.slowT = 0.15;
+  // Коли летить надто багато уламків, надсилаємо рідше, щоб не забити зв'язок.
+  let moving = 0;
+  if (!slow) for (const e of ents) if (e.own === MP.me) for (const p of e.parts) if (p.body.velocity.lengthSquared() > 1) moving++;
+  if (moving > 80 && !full) return;
   const items = [];
   for (const e of ents) {
     if (!e.mid || e.own !== MP.me || e.dead) continue;
-    if (
-      !full &&
-      !e.parts.some((p) => p.body.type !== CANNON.Body.STATIC && p.body.sleepState !== CANNON.Body.SLEEPING)
-    )
-      continue;
-    items.push(e.aux ? [e.mid, e.paint || 0, mpParts(e), e.aux()] : [e.mid, e.paint || 0, mpParts(e)]);
+    // Швидкі предмети надсилаємо 20 разів на секунду, повільні — 7, нерухомі — ні.
+    if (!full && !slow && e !== S.ctl && !e.parts.some((p) => p.body.velocity.lengthSquared() > 1)) continue;
+    const it = [e.mid, e.paint || 0, mpParts(e)];
+    if (e.aux) it.push(e.aux());
+    const key = it.join();
+    if (!full && key === e.sentKey) continue;
+    e.sentKey = key;
+    items.push(it);
   }
   for (const c of mpChunks(items)) mpEmit('st', full ? { s: c, full: 1 } : { s: c });
+}
+
+// Вкладку згорнуто або сховано, кадри не малюються: попереджаємо друзів і далі передаємо нові предмети.
+function mpIdle() {
+  if (!MP.on || !MP.room || performance.now() - MP.frameAt < 700) return;
+  sendPresence(true);
+  share(0.3, false);
 }
 
 function saveNick() {
@@ -587,6 +659,8 @@ async function mpStart() {
   const others = (MP.net ? MP.room.peers() : mpPlayers()).filter((p) => !(p.isMe && p.sameTab));
   MP.on = true;
   syncStart(!others.length);
+  sent = '';
+  MP.frameAt = performance.now();
   MP.sendT = 0.3;
   MP.fullT = 0;
   await MP.room.presence({ mp: 1, n: MP.nick, c: MP.col, p: mpPos(), v: 0 }).catch(() => {});
@@ -610,7 +684,7 @@ function mpDisconnect() {
     MP.room = null;
     MP.net = false;
     MP.invite = MP.code;
-  } else MP.room.presence({ mp: null, n: null, c: null, p: null, v: null, h: null }).catch(() => {});
+  } else MP.room.presence({ mp: null, n: null, c: null, p: null, v: null, h: null, z: null }).catch(() => {});
   for (const e of ents) {
     if (e.remote) makeLocal(e);
     e.own = null;
@@ -779,6 +853,7 @@ export function mpChat() {
 
 export function init() {
   initChat();
+  setInterval(mpIdle, 300);
   try {
     const ms = JSON.parse(localStorage.getItem('pis_mp') || '{}');
     MP.nick = typeof ms.nick === 'string' ? ms.nick : '';
