@@ -44,6 +44,7 @@ sun.castShadow = true;
 sun.shadow.mapSize.setScalar(pc() ? 2048 : 1024);
 
 sun.shadow.bias = -0.0005;
+sun.shadow.normalBias = 0.04; // без смужок на похилих поверхнях
 
 {
   const s = sun.shadow.camera;

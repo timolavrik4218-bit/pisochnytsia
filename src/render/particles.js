@@ -17,7 +17,7 @@ export const fx = [];
 
 export const puffs = [];
 
-const puffG = new THREE.SphereGeometry(1, 7, 5);
+const puffG = new THREE.SphereGeometry(1, 14, 10);
 
 export function puff(x, y, z, col, s, life, vy, vx, vz) {
   if (puffs.length > 420) return;

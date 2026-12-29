@@ -7,6 +7,7 @@ import { place } from '../entities/catalog.js';
 import { ents, hist, mesh, removeEnt } from '../entities/core.js';
 import { applyPaint, okPaint, setFrozen } from '../entities/modifiers.js';
 import { explode, nukeFX } from '../game/explosions.js';
+import { autosave } from '../game/autosave.js';
 import { clearAll } from '../game/saves.js';
 import { walk } from '../game/walk.js';
 import { endMission, mission } from '../missions/missions.js';
@@ -631,7 +632,7 @@ async function mpJoin(code, create) {
     MP.code = code;
     bindRoom(r);
     MP.busy = '';
-    await mpStart();
+    await mpStart(create);
     return true;
   } catch (e) {
     busy('');
@@ -655,7 +656,7 @@ async function mpConnect() {
   if (saveNick()) await mpStart();
 }
 
-async function mpStart() {
+async function mpStart(own) {
   const meP = MP.room.peers().find((p) => p.isMe && p.sameTab);
   if (!meP) {
     toast('Ще з’єднуюсь… спробуй за секунду');
@@ -671,6 +672,10 @@ async function mpStart() {
   MP.fullT = 0;
   await MP.room.presence({ mp: 1, n: MP.nick, c: MP.col, p: mpPos(), v: 0 }).catch(() => {});
   if (others.length) {
+    if (!own && !MP.guest) {
+      autosave();
+      MP.guest = true;
+    }
     if (S.ctl) exitCtl();
     if (mission) endMission(false, true);
     MP.applying = true;

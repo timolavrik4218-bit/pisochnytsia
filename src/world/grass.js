@@ -180,7 +180,7 @@ function disc(x, z, r, y, v, k) {
 const half = new CANNON.Vec3();
 
 function pressBox(p, q, h, v, k) {
-  setBox(p, q, h, 0.07);
+  setBox(p, q, h, sink ? 0.15 : 0.07);
   const m = box.m,
     ex = Math.abs(m[0]) * box.hx + Math.abs(m[3]) * box.hy + Math.abs(m[6]) * box.hz,
     ez = Math.abs(m[2]) * box.hx + Math.abs(m[5]) * box.hy + Math.abs(m[8]) * box.hz;
@@ -564,9 +564,9 @@ float h = uHigh * mix(1.0, tall, uVar) * aLean.z * f.z * fade;
 // Сніг: стебло лягає під його вагою, а щойно шар стає товщим — зникає під ним. Утоптане не встає.
 vec4 sc = vec4(0.0);
 vec2 md = abs(root - uMid);
-if (max(md.x, md.y) < 25.0) sc = texelFetch(uSD, ivec2(floor(root / ${C})) & ${M}, 0);
+if (max(md.x, md.y) < 25.0) sc = textureLod(uSD, root / ${L.toFixed(1)}, 0.0);
 float deep = uSA > 0.0 || sc.r > 0.0 ? max(0.0, snowBase(root) + sc.r) : 0.0;
-float cov = max(smoothstep(0.004, 0.05 + 0.06 * aOff.w, deep), step(0.004, deep) * smoothstep(0.04, 0.22, sc.g));
+float cov = max(smoothstep(0.004, 0.05 + 0.06 * aOff.w, deep), step(0.004, deep) * max(smoothstep(0.04, 0.22, sc.g), smoothstep(0.12, 0.3, uSA)));
 h *= 1.0 - step(0.99, cov);
 float gust = sin(root.x * 0.45 - uTime * 1.7 + sin(root.y * 0.3)) * 0.5 + sin(root.x * 1.9 + root.y * 1.3 - uTime * 3.7) * 0.25;
 vec2 sway = vec2(0.05 + gust * 0.06, gust * 0.03) + uWind * vec2(0.045 + gust * 0.03, gust * 0.012);
@@ -626,7 +626,7 @@ vFar = max(gm.x, gm.y);`,
       .replace('#include <begin_vertex>', // Далі від камери немає сітки снігу, тож піднімається сама земля.
         'vec3 transformed = vec3(position.x, vLay.x + snowBase(vGP) * smoothstep(21.0, 24.5, vFar), position.z);');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec2 vGP;\nvarying vec3 vLay;\nvarying float vFar;\n${FIELD}${DRIFT}`)
+      .replace('#include <common>', `#include <common>\nvarying vec2 vGP;\nvarying vec3 vLay;\nvarying float vFar;\nuniform highp sampler2D uSD;\n${FIELD}${DRIFT}`)
       .replace(
         '#include <map_fragment>',
         `#include <map_fragment>
@@ -639,7 +639,9 @@ diffuseColor.rgb *= 1.0 - 0.25 * smoothstep(0.2, 0.5, length(vLay.yz));
 diffuseColor.rgb *= 1.0 - 0.48 * smoothstep(0.12, 0.85, length(gf.xy));
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.02, 0.016, 0.012), gf.w * 0.85);
 float sw = drift(vGP);
-diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.34, 0.37, 0.425) * (0.93 + sw * 0.12), smoothstep(0.0, 0.05, snowBase(vGP)) * smoothstep(21.5, 24.0, vFar));`,
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.34, 0.37, 0.425) * (0.93 + sw * 0.12), smoothstep(0.0, 0.05, snowBase(vGP)) * smoothstep(21.5, 24.0, vFar));
+// Під сіткою снігу земля теж біла, щоб на краях не просвічувала зелень.
+if (vFar < 24.5 && uSA > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.31, 0.34, 0.395), smoothstep(0.004, 0.04, snowBase(vGP) + texture2D(uSD, vGP / ${L.toFixed(1)}).r));`,
       );
   };
   mat.customProgramCacheKey = () => 'ground';

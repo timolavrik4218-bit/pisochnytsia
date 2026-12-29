@@ -22,12 +22,24 @@ let A = 0, // середня глибина, м
   ox = 0,
   oz = 0,
   ready = false,
-  dirty = true,
+  dirty = true, // щось змінилося
   marks = false, // чи є де-небудь сліди або насипане
   storm = 1,
   now = 0,
   step = 0.016,
   fillT = 0;
+
+const rows = new Uint8Array(N).fill(1); // які рядки сітки перерахувати для відеокарти
+
+function mark(i) {
+  rows[i >> 8] = 1;
+  marks = dirty = true;
+}
+
+function markAll() {
+  rows.fill(1);
+  dirty = true;
+}
 
 export const SNOW = { min: 5, max: 100, step: 5, def: 35 };
 
@@ -48,7 +60,7 @@ export function setSnow(a) {
     K.fill(0);
     old.clear();
     marks = false;
-    dirty = true;
+    markAll();
   }
 }
 
@@ -110,32 +122,41 @@ const old = new Map(); // сліди, від яких камера від'їха
 
 const key = (x, z) => (x + 32768) * 65536 + z + 32768;
 
+const code = (c) => Math.round(K[c] * 100) * 10 + Math.max(-4, D[c]) + 4;
+
+// Повернути в клітинку слід, який тут був.
+function recall(c) {
+  const k = key(wx[c], wz[c]),
+    d = old.get(k);
+  if (d === undefined) return;
+  K[c] = Math.floor(d / 10) / 100;
+  D[c] = (d % 10) - 4;
+  old.delete(k);
+}
+
 // Клітинка c тепер показує місце (x, z) світу.
 export function snowCell(c, x, z) {
   // Одне число на клітинку: сотні — утрамбованість, решта — зміна глибини.
   if (ready && (Math.abs(D[c]) > 0.015 || K[c] > 0.05) && D[c] !== SOLID) {
-    old.set(key(wx[c], wz[c]), Math.round(K[c] * 100) * 10 + Math.max(-4, D[c]) + 4);
+    old.set(key(wx[c], wz[c]), code(c));
     if (old.size > 120000) old.delete(old.keys().next().value);
   }
   wx[c] = x;
   wz[c] = z;
   D[c] = K[c] = 0;
   T[c] = -9;
-  if (old.size) {
-    const k = key(x, z),
-      d = old.get(k);
-    if (d !== undefined) {
-      K[c] = Math.floor(d / 10) / 100;
-      D[c] = (d % 10) - 4;
-      old.delete(k);
-    }
-  }
+  if (old.size) recall(c);
+  rows[c >> 8] = 1;
   dirty = true;
 }
 
 export const snowDrift = (c, v) => (V[c] = v);
 
-export const snowBlock = (c) => (D[c] = SOLID);
+export function snowBlock(c) {
+  D[c] = SOLID;
+  rows[c >> 8] = 1;
+  dirty = true;
+}
 
 export function snowWindow(x, z) {
   ox = x;
@@ -157,7 +178,7 @@ export function press(i, y, dx, dz, sink = 0) {
   if (now - T[i] > 0.35) K[i] = Math.min(1, K[i] + 0.27);
   else if (K[i] < 0.5) K[i] += step * 0.12;
   T[i] = now;
-  marks = dirty = true;
+  mark(i);
   const to = Math.max(y - sink * (1 - firm(i)), was > b ? b * 0.3 : b * 0.14, Math.min(b, 0.03));
   if (was <= to + 0.004) return;
   D[i] = to - b;
@@ -165,7 +186,10 @@ export function press(i, y, dx, dz, sink = 0) {
   if (cut < 0.02) return;
   const l = Math.hypot(dx, dz) || 1,
     n = ((((i >> 8) + Math.round((dz / l) * 2)) & M) << 8) | ((i + Math.round((dx / l) * 2)) & M);
-  if (D[n] > -0.02 && D[n] < b * 0.3) D[n] += Math.min(cut * 0.22, 0.05);
+  if (D[n] > -0.02 && D[n] < b * 0.3) {
+    D[n] += Math.min(cut * 0.22, 0.05);
+    mark(n);
+  }
 }
 
 // Крок обвалює сніг довкола сліду, тож за кілька проходів виходить рівна стежка.
@@ -177,7 +201,7 @@ export function trample(i) {
   if (was < 0.012) return;
   if (to < was) D[i] = to - b;
   K[i] = Math.min(1, K[i] + 0.12);
-  marks = dirty = true;
+  mark(i);
 }
 
 export function melt(i, m) {
@@ -186,7 +210,7 @@ export function melt(i, m) {
   if (b + D[i] <= 0) return;
   D[i] = Math.max(-b - 0.03, D[i] - m);
   K[i] = Math.max(0, K[i] - m * 3);
-  marks = dirty = true;
+  mark(i);
 }
 
 const at = (x, z) => {
@@ -222,8 +246,8 @@ export function pile(x, z, r, h) {
       if (h < 0 && D[c] > was) D[c] = was;
       if (h > 0) K[c] = Math.max(0, K[c] - h * k * 4);
       got += was - D[c];
+      mark(c);
     }
-  marks = dirty = true;
   return got;
 }
 
@@ -236,32 +260,64 @@ export function snowAhead(b, r) {
 
 /* Поверхня */
 
-const DK = new Float32Array(N * N * 2),
-  tex = new THREE.DataTexture(DK, N, N, THREE.RGFormat, THREE.FloatType);
+// Глибина, утрамбованість і споруди. Половинна точність: її згладжують і телефони.
+const half = THREE.DataUtils.toHalfFloat,
+  DK = new Uint16Array(N * N * 4),
+  tex = new THREE.DataTexture(DK, N, N, THREE.RGBAFormat, THREE.HalfFloatType);
+tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+tex.magFilter = tex.minFilter = THREE.LinearFilter;
 
 export const uSD = { value: tex };
 
+function upload() {
+  const one = half(1);
+  for (let j = 0; j < N; j++) {
+    if (!rows[j]) continue;
+    rows[j] = 0;
+    for (let i = j * N, e = i + N; i < e; i++) {
+      const solid = D[i] === SOLID;
+      DK[i * 4] = solid || !D[i] ? 0 : half(Math.max(D[i], -base(V[i]) - 0.02));
+      DK[i * 4 + 1] = K[i] ? half(K[i]) : 0;
+      DK[i * 4 + 2] = solid ? one : 0;
+    }
+  }
+  tex.needsUpdate = true;
+  dirty = false;
+}
+
 const uO = { value: new THREE.Vector2() };
 
-function surface() {
-  const step = pc() ? 1 : 2,
-    n = N / step,
-    pos = new Float32Array(n * n * 3),
+// Сітка навколо камери: поруч дрібна, далі рідша. rings: [пів сторони, крок] у клітинках.
+function rings(list) {
+  const pos = [],
     idx = [];
-  for (let j = 0; j < n; j++)
-    for (let i = 0; i < n; i++) {
-      pos[(j * n + i) * 3] = i * step;
-      pos[(j * n + i) * 3 + 2] = j * step;
-      if (i && j) {
-        const a = j * n + i;
+  let inner = 0;
+  for (const [R, step] of list) {
+    const n = (R * 2) / step + 1,
+      s = pos.length / 3,
+      hole = inner - 2; // кільця трохи заходять одне на одне, щоб не було щілин
+    for (let j = 0; j < n; j++)
+      for (let i = 0; i < n; i++) {
+        const x = i * step - R,
+          z = j * step - R;
+        pos.push(x, 0, z);
+        if (!i || !j) continue;
+        if (Math.max(Math.abs(x), Math.abs(x - step), Math.abs(z), Math.abs(z - step)) <= hole) continue;
+        const a = s + j * n + i;
         idx.push(a - n - 1, a - 1, a, a - n - 1, a, a - n);
       }
-    }
+    inner = R;
+  }
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n * n * 3), 3));
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(pos.length), 3));
   g.setIndex(idx);
-  const mat = new THREE.MeshStandardMaterial({ roughness: 1 });
+  return g;
+}
+
+function surface() {
+  const g = rings(pc() ? [[40, 0.5], [126, 1]] : [[24, 0.5], [64, 1], [126, 2]]),
+    mat = new THREE.MeshStandardMaterial({ roughness: 1 });
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { uSA, uO, uD: uSD });
     s.vertexShader = s.vertexShader
@@ -271,44 +327,64 @@ function surface() {
 uniform highp sampler2D uD;
 uniform vec2 uO;
 varying vec4 vS;
-varying float vK;
+varying vec2 vK;
 ${LAND}${DRIFT}
-float cellD(vec2 c) { return texelFetch(uD, ivec2(c) & ${M}, 0).r; }`,
+// Кубічне згладжування сліду: клітинок не видно, лишаються м'які форми.
+vec2 soft(vec2 p) {
+  p -= 0.5;
+  vec2 i = floor(p), f = p - i, f2 = f * f, f3 = f2 * f, o = 1.0 - f;
+  vec2 w0 = o * o * o / 6.0, w1 = (4.0 - 6.0 * f2 + 3.0 * f3) / 6.0, w3 = f3 / 6.0;
+  vec2 a = w0 + w1, b = 1.0 - a;
+  vec2 u = (i - 0.5 + w1 / a) / ${N}.0, v = (i + 1.5 + w3 / b) / ${N}.0;
+  return a.y * (a.x * textureLod(uD, u, 0.0).rg + b.x * textureLod(uD, vec2(v.x, u.y), 0.0).rg)
+    + b.y * (a.x * textureLod(uD, vec2(u.x, v.y), 0.0).rg + b.x * textureLod(uD, v, 0.0).rg);
+}`,
       )
       .replace(
         '#include <beginnormal_vertex>',
-        `vec2 sc = position.xz + uO, sp = (sc + 0.5) * ${C};
+        `vec2 sc = position.xz + uO, sp = sc * ${C};
 vec3 sl = land(sp);
-float sb = snowBase(sp), sd = max(cellD(sc), -sb), low = -sb;
-vec2 sg = vec2(max(cellD(sc + vec2(1.0, 0.0)), low) - max(cellD(sc - vec2(1.0, 0.0)), low), max(cellD(sc + vec2(0.0, 1.0)), low) - max(cellD(sc - vec2(0.0, 1.0)), low)) / ${2 * C};
+float sb = snowBase(sp), low = -sb;
+vec2 sk = soft(sc);
+float sd = max(sk.x, low);
+vec2 sg = vec2(max(soft(sc + vec2(0.5, 0.0)).x, low) - max(soft(sc - vec2(0.5, 0.0)).x, low), max(soft(sc + vec2(0.0, 0.5)).x, low) - max(soft(sc - vec2(0.0, 0.5)).x, low)) / ${C};
 sg = clamp(sg, -1.4, 1.4) + (vec2(snowBase(sp + vec2(0.3, 0.0)), snowBase(sp + vec2(0.0, 0.3))) - sb) / 0.3;
 vec3 objectNormal = normalize(vec3(-sl.y - sg.x, 1.0, -sl.z - sg.y));
 vS = vec4(sp, sb + sd, sd);
-vK = texelFetch(uD, ivec2(sc) & ${M}, 0).g;`,
+vK = vec2(sk.y, textureLod(uD, sc / ${N}.0, 0.0).b);`,
       )
-      .replace('#include <begin_vertex>', 'vec3 transformed = vec3(sp.x, sl.x + vS.z + (vS.z > 0.0 ? 0.012 : -0.06), sp.y);');
+      .replace('#include <begin_vertex>', 'vec3 transformed = vec3(sp.x, sl.x + vS.z + mix(-0.05, 0.012, smoothstep(0.0, 0.012, vS.z)), sp.y);');
     s.fragmentShader = s.fragmentShader
       .replace(
         '#include <common>',
         `#include <common>
 varying vec4 vS;
-varying float vK;
-float grain(vec2 p) { p = fract(p * vec2(0.1031, 0.1130)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 7.13); }`,
+varying vec2 vK;
+float grain(vec2 p) { p = fract(p * vec2(0.1031, 0.1130)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 7.13); }
+float fluff(vec2 p) {
+  vec2 i = floor(p), f = p - i;
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(grain(i), grain(i + vec2(1.0, 0.0)), f.x), mix(grain(i + vec2(0.0, 1.0)), grain(i + 1.0), f.x), f.y);
+}`,
       )
       .replace(
         '#include <color_fragment>',
-        `float gr = grain(floor(vS.xy * 90.0));
-if (vS.z < 0.002 + gr * 0.012) discard;
-// Прим'ятий сніг синюватий, свіжий білий з іскорками.
+        `float gr = fluff(vS.xy * 14.0);
+if (vK.y > 0.7 || vS.z < 0.002 + gr * 0.012) discard;
+// Прим'ятий сніг синюватий, свіжий білий.
 diffuseColor.rgb = mix(vec3(0.20, 0.25, 0.34), vec3(0.34, 0.37, 0.425), smoothstep(-0.22, 0.0, vS.w));
 // Збитий сірішає й гладшає, далі береться льодом.
-float hard = smoothstep(0.05, 0.5, vK);
+float hard = smoothstep(0.05, 0.5, vK.x);
 float wob = sin(vS.x * 5.1 + sin(vS.y * 3.7) * 1.4) * sin(vS.y * 4.3 + sin(vS.x * 2.9) * 1.7);
-float icy = smoothstep(0.5, 0.9, vK + wob * 0.07);
+float icy = smoothstep(0.5, 0.9, vK.x + wob * 0.07);
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.25, 0.285, 0.345), hard * 0.75);
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.105, 0.165, 0.222) * (1.0 + wob * 0.18), icy * 0.85);
-diffuseColor.rgb *= 0.975 + gr * 0.05 * (1.0 - icy);
-if (gr > 0.994) diffuseColor.rgb *= 1.0 + 0.35 * (1.0 - hard);`,
+diffuseColor.rgb *= 0.97 + gr * 0.06 * (1.0 - icy);
+// Іскорки: маленькі круглі блискітки, що зникають удалині, а не миготять.
+vec2 sq = vS.xy * 34.0, si = floor(sq);
+float seed = grain(si), px = max(fwidth(sq.x), fwidth(sq.y));
+vec2 sc = 0.3 + 0.4 * vec2(fract(seed * 91.7), fract(seed * 47.3));
+diffuseColor.rgb *= 1.0 + 0.5 * step(0.985, seed) * (1.0 - smoothstep(0.08, 0.2 + px, length(sq - si - sc))) * (1.0 - smoothstep(0.4, 1.2, px)) * (1.0 - hard);`,
       )
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(roughness, 0.13, icy);')
       .replace(
@@ -354,8 +430,12 @@ vCap = normalize((modelMatrix * capN).xyz + 1e-5).y;`,
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
-diffuseColor.rgb = mix(diffuseColor.rgb, ${mat.isMeshLambertMaterial ? 'vec3(0.52, 0.56, 0.62)' : 'vec3(0.34, 0.37, 0.425)'}, smoothstep(0.2, 0.62, vCap) * min(1.0, uSA * 6.0) * 0.92);`,
-      );
+float cap = smoothstep(0.2, 0.62, vCap) * min(1.0, uSA * 6.0);
+diffuseColor.rgb = mix(diffuseColor.rgb, ${mat.isMeshLambertMaterial ? 'vec3(0.52, 0.56, 0.62)' : 'vec3(0.34, 0.37, 0.425)'}, cap * 0.92);`,
+      )
+      // Під снігом не видно ні рельєфу бетону, ні блиску металу.
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor *= 1.0 - cap;\nroughnessFactor = mix(roughnessFactor, 1.0, cap);')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(mix(normal, nonPerturbedNormal, cap));');
   };
   mat.customProgramCacheKey = () => 'cap-' + name;
   return mat;
@@ -385,11 +465,11 @@ export function snowTick(dt) {
         if (p) {
           if (p > 0.25 && p < 1 && w !== 1 && d < -0.6 * base(V[i])) K[i] = Math.min(1, p + fillT / 45);
           else if (fall) K[i] = p < 0.02 ? 0 : p * Math.exp((-fillT * fall) / 50);
-          if (K[i] !== p) dirty = true;
+          if (K[i] !== p) mark(i);
         }
         if (d && fall) {
           D[i] = Math.abs(d) < 0.004 ? 0 : d * Math.exp((-fillT * fall) / (70 * (1 + p * 1.5)));
-          dirty = true;
+          mark(i);
         }
       }
       marks = any || old.size > 0;
@@ -398,15 +478,60 @@ export function snowTick(dt) {
   }
   uSA.value = A;
   sheet.visible = A > 0.001 || marks;
-  uO.value.set(ox, oz);
-  if (dirty && sheet.visible) {
-    for (let i = 0, j = 0; i < D.length; i++) {
-      DK[j++] = D[i];
-      DK[j++] = K[i];
+  // Вершини стоять на місці, коли камера їде: центр зсувається лише на крок найрідшої сітки.
+  uO.value.set(Math.floor((ox + N / 2) / 2) * 2, Math.floor((oz + N / 2) / 2) * 2);
+  if (dirty && sheet.visible) upload();
+}
+
+/* Стежки й лід у збереженнях */
+
+const LIMIT = 60000; // клітинок; більше не влізе в пам'ять браузера
+
+// Смужки сусідніх клітинок: x, z, довжина, далі пари «глибина в сантиметрах, утрамбованість».
+export function snowMarks() {
+  const all = new Map(old);
+  for (let c = 0; c < D.length; c++)
+    if (ready && D[c] !== SOLID && (Math.abs(D[c]) > 0.015 || K[c] > 0.05)) all.set(key(wx[c], wz[c]), code(c));
+  if (!all.size) return '';
+  const out = [];
+  let last = -9,
+    len = 0;
+  // Ключі впорядковані за x, потім за z.
+  for (const k of [...all.keys()].slice(-LIMIT).sort((a, b) => a - b)) {
+    const v = all.get(k);
+    if (k !== last + 1 || out[len] === 255) {
+      const x = Math.floor(k / 65536),
+        z = k % 65536;
+      out.push(x >> 8, x & 255, z >> 8, z & 255, 0);
+      len = out.length - 1;
     }
-    tex.needsUpdate = true;
-    dirty = false;
+    out.push(Math.max(0, Math.min(255, Math.round(((v % 10) - 4) * 100) + 180)), Math.round((Math.floor(v / 10) / 100) * 255));
+    out[len]++;
+    last = k;
   }
+  let s = '';
+  for (let i = 0; i < out.length; i += 4096) s += String.fromCharCode(...out.slice(i, i + 4096));
+  return btoa(s);
+}
+
+export function loadMarks(t) {
+  old.clear();
+  D.forEach((d, i) => d !== SOLID && (D[i] = 0));
+  K.fill(0);
+  T.fill(-9);
+  marks = false;
+  markAll();
+  if (typeof t !== 'string' || !t) return;
+  const s = atob(t),
+    b = (i) => s.charCodeAt(i);
+  for (let i = 0; i + 5 < s.length; ) {
+    const k = (b(i) * 256 + b(i + 1)) * 65536 + b(i + 2) * 256 + b(i + 3),
+      n = b(i + 4);
+    i += 5;
+    for (let j = 0; j < n && i + 1 < s.length; j++, i += 2) old.set(k + j, Math.round((b(i + 1) / 255) * 100) * 10 + (b(i) - 180) / 100 + 4);
+  }
+  marks = old.size > 0;
+  if (ready) for (let c = 0; c < D.length; c++) if (D[c] !== SOLID) recall(c);
 }
 
 // Для перевірок: утрамбованість у точці.

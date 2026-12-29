@@ -145,7 +145,7 @@ function renderSaves() {
     bs.textContent = 'Зберегти';
     bs.onclick = () => {
       try {
-        localStorage.setItem('pis_save_' + i, JSON.stringify(snapshot()));
+        localStorage.setItem('pis_save_' + i, JSON.stringify(snapshot(true)));
         toast('Збережено в слот ' + i);
         renderSaves();
       } catch (e) {

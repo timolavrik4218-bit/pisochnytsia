@@ -9,7 +9,7 @@ import { cam } from '../render/renderer.js';
 import { exitCtl } from '../vehicles/control.js';
 import { goneList, regrowForest, restoreForest } from '../world/forest.js';
 import { gravG, setGrav, setGravG } from '../world/gravity.js';
-import { setSnow, snowAmount } from '../world/snow.js';
+import { loadMarks, setSnow, snowAmount, snowMarks } from '../world/snow.js';
 import { ground } from '../world/terrain.js';
 
 export function clearAll() {
@@ -19,7 +19,8 @@ export function clearAll() {
   regrowForest();
 }
 
-export function snapshot() {
+// tracks — зі стежками й льодом: для коду сцени вони завеликі.
+export function snapshot(tracks) {
   const list = ents.filter((e) => e.sid && !e.dead),
     ix = (e) => list.indexOf(e),
     r = (n) => Math.round(n * 1000) / 1000;
@@ -29,6 +30,7 @@ export function snapshot() {
     gg: gravG,
     hl: 1,
     sn: r(snowAmount()),
+    ...(tracks ? { sm: snowMarks(), ct: S.ctl ? ix(S.ctl) : undefined } : {}),
     tr: goneList(),
     e: list.map((e) => [
       e.sid,
@@ -152,7 +154,11 @@ export function restore(sv) {
   }
   restoreForest(sv.tr);
   if (sv.sn != null) setSnow(sv.sn);
+  try {
+    loadMarks(sv.sm);
+  } catch (e) {}
   hist.length = 0;
+  return made;
 }
 
 export function readSave(i) {
