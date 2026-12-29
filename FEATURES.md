@@ -58,7 +58,7 @@
 ## Плагіни
 
 - Додавання, вмикання, видалення; два приклади (`plugins/`).
-- API: `addEntity`, `addTool`, `box`, `ball`, `custom`, `explode`, `remove`, `entities`, `onTick`, `toast`, `textures`, `materials`, `THREE`, `CANNON`, `scene`, `world`, `camera`.
+- API: `addEntity`, `addTool`, `box`, `ball`, `custom`, `explode`, `remove`, `entities`, `groundY`, `onTick`, `toast`, `textures`, `materials`, `THREE`, `CANNON`, `scene`, `world`, `camera`.
 
 ## Гра разом
 
