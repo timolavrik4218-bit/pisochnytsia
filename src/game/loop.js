@@ -16,7 +16,8 @@ import { walk } from './walk.js';
 import { mission, renderMsHud } from '../missions/missions.js';
 import { MP, mpContacts, mpPlayers, mpTick } from '../multiplayer/room.js';
 import { LIVE } from '../multiplayer/sync.js';
-import { links } from '../physics/links.js';
+import { linkVis } from '../physics/links.js';
+import { remoteTick } from '../tools/remote.js';
 import { world } from '../physics/world.js';
 import { applyEnv, cycEnv, skyDome, stars, sunOff } from '../render/environment.js';
 import { lightsTick } from '../render/lights.js';
@@ -413,19 +414,8 @@ export function frame(now) {
     f.m.material.opacity = 1 - k;
     f.L.intensity = 4 * (1 - k);
   }
-  for (const l of links) {
-    if (!l.line) continue;
-    const a = l.A.ent.parts[l.A.part].body.position,
-      bp = l.B ? l.B.ent.parts[l.B.part].body.position : l.anchor.position,
-      ar = l.line.geometry.attributes.position.array;
-    ar[0] = a.x;
-    ar[1] = a.y - (l.type === 'balloon' ? 0.58 : 0);
-    ar[2] = a.z;
-    ar[3] = bp.x;
-    ar[4] = bp.y;
-    ar[5] = bp.z;
-    l.line.geometry.attributes.position.needsUpdate = true;
-  }
+  linkVis();
+  remoteTick(dt);
   if (S.ctl) {
     const b = S.ctl.parts[0].body;
     if (S.ctl.engF) {

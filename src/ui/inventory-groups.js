@@ -17,6 +17,6 @@ export const CATS = {
   tool: {
     Рухати: ['grab', 'use', 'push', 'gravgun', 'freeze', 'antigrav', 'balloon', 'teleport'],
     Стріляти: ['launcher', 'grenade', 'icegren', 'snowball', 'laser', 'water', 'fire', 'detonator'],
-    Будувати: ['build', 'weld', 'rope', 'axle', 'spring', 'thr', 'copy', 'paint', 'remove'],
+    Будувати: ['build', 'weld', 'clamp', 'remote', 'rope', 'axle', 'spring', 'thr', 'copy', 'paint', 'remove'],
   },
 };

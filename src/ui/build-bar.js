@@ -1,9 +1,10 @@
-// Смужка над панеллю: матеріали для «Будівництва» або кольори для «Фарби».
+// Смужка над панеллю: матеріали для «Будівництва» кольори для «Фарби» або кнопки «Пульта».
 import { S } from '../core/state.js';
 import { $ } from '../core/dom.js';
 import { BM } from '../entities/blocks.js';
 import { PAL } from '../entities/modifiers.js';
 import { ownColor, ownPaint, pickOwn } from './color.js';
+import { remoteBar } from '../tools/remote.js';
 import { curTool } from './hotbar.js';
 
 export let bmat = 0;
@@ -37,6 +38,10 @@ function button(on, color, name, f) {
 export function renderMats() {
   const el = $('#mats');
   el.innerHTML = '';
+  if (curTool() === 'remote') {
+    el.append(...remoteBar(button, renderMats));
+    return;
+  }
   if (curTool() !== 'paint') {
     BM.forEach((B, i) =>
       el.append(
@@ -68,7 +73,7 @@ let shown = '';
 
 export function updMats() {
   const t = S.ctl ? '' : curTool(),
-    on = t === 'build' || t === 'paint';
+    on = t === 'build' || t === 'paint' || t === 'remote';
   document.body.classList.toggle('building', on);
   if (on && t !== shown) renderMats();
   shown = t;

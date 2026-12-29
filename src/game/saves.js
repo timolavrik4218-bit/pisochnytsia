@@ -4,8 +4,9 @@ import { S } from '../core/state.js';
 import { place } from '../entities/catalog.js';
 import { ents, hist, removeEnt } from '../entities/core.js';
 import { addThr, applyPaint, setFrozen } from '../entities/modifiers.js';
-import { addLink, links, mkAnchor, mkHinge, mkSpring, removeLink } from '../physics/links.js';
+import { addLink, links, mkAnchor, mkClamp, mkHinge, mkSpring, removeLink } from '../physics/links.js';
 import { cam } from '../render/renderer.js';
+import { CH, bindLink, packRemote, unpackRemote } from '../tools/remote.js';
 import { exitCtl } from '../vehicles/control.js';
 import { goneList, regrowForest, restoreForest } from '../world/forest.js';
 import { gravG, setGrav, setGravG } from '../world/gravity.js';
@@ -63,8 +64,10 @@ export function snapshot(tracks) {
         w: l.anchor ? [l.anchor.position.x, l.anchor.position.y, l.anchor.position.z].map(r) : null,
         d: r(l.c.distance || l.c.restLength || 0),
         h: l.h || undefined,
+        c: l.ch,
       }))
       .filter((l) => l.a[0] >= 0 && (!l.b || l.b[0] >= 0)),
+    rc: packRemote(ix, r),
   };
 }
 
@@ -140,18 +143,22 @@ export function restore(sv) {
       anchor = mkAnchor(l.w);
       bb = anchor;
     }
-    if (l.t === 'axle' && (!l.h || !B)) continue;
+    if ((l.t === 'axle' && (!l.h || !B)) || (l.t === 'clamp' && !B)) continue;
     const c =
       l.t === 'weld'
         ? new CANNON.LockConstraint(ba, bb)
-        : l.t === 'axle'
+        : l.t === 'clamp'
+          ? mkClamp(ba, bb)
+          : l.t === 'axle'
           ? mkHinge(ba, bb, l.h)
           : l.t === 'spring'
             ? mkSpring(ba, bb, l.d || ba.position.distanceTo(bb.position))
             : new CANNON.DistanceConstraint(ba, bb, l.d || ba.position.distanceTo(bb.position));
     const L = addLink(l.t, { ent: A, part: l.a[1] }, B ? { ent: B, part: l.b[1] } : null, c, anchor);
     if (l.h) L.h = l.h;
+    if (CH[l.c]) bindLink(L, l.c);
   }
+  unpackRemote(sv.rc, made);
   restoreForest(sv.tr);
   if (sv.sn != null) setSnow(sv.sn);
   try {

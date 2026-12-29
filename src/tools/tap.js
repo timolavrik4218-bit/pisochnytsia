@@ -25,6 +25,7 @@ import { awaken, nudge } from '../world/forest.js';
 import { shove } from '../world/snow-fly.js';
 import { snowRay } from '../world/snow.js';
 import { ground } from '../world/terrain.js';
+import { bindTap, makeClamp } from './remote.js';
 import { makeAxle, tryRig } from '../vehicles/rig.js';
 
 function spawn(d, x, y) {
@@ -61,7 +62,7 @@ function spawn(d, x, y) {
 
 // Ці інструменти перетворюють рослину лісу на звичайний предмет.
 const WAKE = new Set(
-  'rope spring weld axle balloon push gravgun antigrav fire thr copy paint freeze remove'.split(' '),
+  'rope spring weld clamp axle balloon push gravgun antigrav fire thr copy paint freeze remove'.split(' '),
 );
 
 // Дія з предметом: сісти за кермо, увімкнути, підпалити гніт.
@@ -106,8 +107,8 @@ export function tap(x, y) {
       h.part = 0;
     }
   }
-  if (h.ent && o.id !== 'copy' && o.id !== 'teleport')
-    mpClaim(h.ent, ['rope', 'spring', 'weld', 'axle', 'balloon'].includes(o.id));
+  if (h.ent && o.id !== 'copy' && o.id !== 'teleport' && o.id !== 'remote')
+    mpClaim(h.ent, ['rope', 'spring', 'weld', 'clamp', 'axle', 'balloon'].includes(o.id));
   if (o.onTap) {
     try {
       o.onTap(h.point ? h : null, h);
@@ -122,12 +123,20 @@ export function tap(x, y) {
     rocket(cam.position.clone().add(d.clone().multiplyScalar(1.6)), d, true);
     return;
   }
-  if (tool === 'rope' || tool === 'weld' || tool === 'spring' || tool === 'axle') {
+  if (tool === 'remote') {
+    bindTap(h);
+    return;
+  }
+  if (tool === 'rope' || tool === 'weld' || tool === 'clamp' || tool === 'spring' || tool === 'axle') {
     if (!h.point) {
       toast('Торкнись предмета або землі');
       return;
     }
     const X = h.ent ? { ent: h.ent, part: h.part } : null;
+    if (tool === 'clamp' && !X) {
+      toast('Кріплення з’єднує два предмети: торкнись предмета');
+      return;
+    }
     if ((tool === 'weld' || tool === 'axle') && !X) {
       toast(tool === 'axle' ? 'Вісь ставиться між двома предметами' : 'Зварювати можна лише предмети');
       return;
@@ -155,6 +164,10 @@ export function tap(x, y) {
     }
     if (tool === 'axle') {
       makeAxle(A, X);
+      return;
+    }
+    if (tool === 'clamp') {
+      if (!A.X.ent.dead) makeClamp(A, { X, pt: h.point, n: h.normal });
       return;
     }
     makeJoin(tool, A.X, A.pt, X, h.point);

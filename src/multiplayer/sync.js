@@ -37,7 +37,7 @@ export const LIVE = new Set([
   'Снігова гармата',
 ]);
 
-const TYPES = new Set(['weld', 'rope', 'spring', 'axle', 'balloon']);
+const TYPES = new Set(['weld', 'clamp', 'rope', 'spring', 'axle', 'balloon']);
 
 const fin = (n) => typeof n === 'number' && isFinite(n);
 
@@ -159,7 +159,7 @@ function encLink(l) {
     w: l.anchor ? vec(l.anchor.position) : 0,
     d: r3(l.c.distance || l.c.restLength || 0),
     h: h ? [vec(h.pa), vec(h.aa), vec(h.pb), vec(h.ab)] : 0,
-    q: l.type === 'weld' ? [pose(a.parts[l.A.part].body), pose(b ? b.parts[l.B.part].body : l.anchor)] : 0,
+    q: l.type === 'weld' || l.type === 'clamp' ? [pose(a.parts[l.A.part].body), pose(b ? b.parts[l.B.part].body : l.anchor)] : 0,
     k: a.hook === l ? 1 : 0,
   };
 }
@@ -188,7 +188,8 @@ const validLink = (m) =>
   (m.b ? Array.isArray(m.b) : nums(m.w, 3)) &&
   fin(m.d) &&
   (m.t !== 'axle' || (m.b && Array.isArray(m.h) && m.h.length === 4 && m.h.every((v) => nums(v, 3)))) &&
-  (m.t !== 'weld' || (Array.isArray(m.q) && m.q.length === 2 && m.q.every((v) => nums(v, 7))));
+  (m.t !== 'clamp' || m.b) &&
+  ((m.t !== 'weld' && m.t !== 'clamp') || (Array.isArray(m.q) && m.q.length === 2 && m.q.every((v) => nums(v, 7))));
 
 // Повертає false, якщо одного з предметів ще немає.
 function makeLink(m, byMid) {
@@ -204,13 +205,14 @@ function makeLink(m, byMid) {
     bb = B ? pb.body : anchor,
     h = m.h ? { pa: m.h[0], aa: m.h[1], pb: m.h[2], ab: m.h[3] } : null,
     c =
-      m.t === 'weld'
+      m.t === 'weld' || m.t === 'clamp'
         ? lockAt(ba, bb, m.q)
         : m.t === 'axle'
           ? mkHinge(ba, bb, h)
           : m.t === 'spring'
             ? mkSpring(ba, bb, m.d)
             : new CANNON.DistanceConstraint(ba, bb, m.d);
+  if (m.t === 'clamp') c.collideConnected = false;
   const l = addLink(m.t, { ent: A, part: m.a[1] }, B ? { ent: B, part: m.b[1] } : null, c, anchor);
   if (h) l.h = h;
   if (m.k) A.hook = l;

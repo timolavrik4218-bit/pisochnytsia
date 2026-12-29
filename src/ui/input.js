@@ -14,6 +14,7 @@ import { setFlash } from '../render/flashlight.js';
 import { cv } from '../render/renderer.js';
 import { lz } from '../tools/beams.js';
 import { beam, dropGrab } from '../tools/grab.js';
+import { pressRemote } from '../tools/remote.js';
 import { tap, useAt } from '../tools/tap.js';
 import { exitCtl } from '../vehicles/control.js';
 import { awaken } from '../world/forest.js';
@@ -125,6 +126,9 @@ const HOTKEYS = {
   KeyG: () => setFlash(!SET.flash),
   KeyB: nextFx,
   KeyH: toggleKeys,
+  KeyJ: () => pressRemote(0),
+  KeyK: () => pressRemote(1),
+  KeyL: () => pressRemote(2),
   KeyT: mpChat,
   Escape: closeSheets,
 };

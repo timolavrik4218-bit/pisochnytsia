@@ -324,6 +324,8 @@ body > div {
   left: 50%;
   transform: translateX(-50%);
   bottom: calc(var(--sb) + var(--s) + 24px);
+  width: max-content;
+  scrollbar-width: none;
   display: none;
   gap: 4px;
   padding: 4px;
@@ -334,7 +336,7 @@ body.building #mats {
   display: flex;
 }
 body.building #hint {
-  bottom: calc(var(--sb) + var(--s) + 78px);
+  bottom: calc(var(--sb) + var(--s) + 82px);
 }
 #mats button {
   display: flex;
@@ -1002,7 +1004,7 @@ body.pc .sheet .pill:hover:not(.on, .red, :disabled) {
 }
 
 /* З відкритою панеллю зайве ховається, а повідомлення видно поверх неї. */
-body:has(.sheet.on) :is(#joy, #lift, #hint, #mats, #cross, #look, #legend) {
+body:has(.sheet.on) :is(#joy, #lift, #remote, #hint, #mats, #cross, #look, #legend) {
   display: none !important;
 }
 #toast {
@@ -1047,4 +1049,46 @@ body:has(.sheet.on) #toast {
     height: 28px;
     margin: 9px;
   }
+}
+
+/* Пульт: кнопки праворуч, доступні й за кермом */
+#remote {
+  position: fixed;
+  right: calc(var(--sr) + 10px);
+  bottom: calc(var(--sb) + 138px);
+  display: grid;
+  gap: 5px;
+  justify-items: end;
+}
+body.pc #remote {
+  right: 12px;
+  bottom: 12px;
+}
+#remote button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 12px 0 7px;
+  border-radius: 22px;
+  background: var(--pan);
+  box-shadow: 0 2px 8px #0006;
+  font-size: 13px;
+  font-weight: 600;
+  touch-action: manipulation;
+}
+#remote button:active {
+  transform: scale(0.96);
+}
+#remote b {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  color: #0d1116;
+  font-weight: 700;
+}
+body.photo #remote {
+  display: none;
 }

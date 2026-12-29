@@ -7,6 +7,8 @@ import { toast } from '../core/dom.js';
 import { addPart, bodiesFor, mesh, mkEnt } from './core.js';
 import { UP, world } from '../physics/world.js';
 import { MT, std } from '../render/materials.js';
+import { cluster } from '../multiplayer/sync.js';
+import { links } from '../physics/links.js';
 import { puff } from '../render/particles.js';
 import { TX } from '../render/textures.js';
 
@@ -113,20 +115,35 @@ export function magnet(p) {
   b.addShape(new CANNON.Box(new CANNON.Vec3(0.45, 0.36, 0.2)));
   b.position.set(p.x, p.y + 0.37, p.z);
   addPart(e, magnetVis(), b);
+  const mine = () => {
+    const s = cluster(e);
+    for (const l of links) if (l.B && (l.A.ent === e || l.B.ent === e)) s.add(l.A.ent).add(l.B.ent);
+    return s;
+  };
   e.use = () => {
     e.on = !e.on;
     toast(e.on ? 'Магніт увімкнено' : 'Магніт вимкнено');
   };
   e.tick = (dt) => {
     if (!e.on) return;
+    const own = mine();
     bodiesFor((bd, ms, t) => {
-      if (t === e) return;
+      if (own.has(t)) return;
       const q = bd.position,
         dx = b.position.x - q.x,
         dy = b.position.y - q.y,
         dz = b.position.z - q.z,
         d = Math.hypot(dx, dy, dz);
-      if (d < 0.9 || d > 12) return;
+      if (d > 12) return;
+      // Поруч тримає міцно: легке летить разом із магнітом, коли той рухається.
+      if (t && d < 2) {
+        const k = Math.min(1, 40 / Math.max(ms, 1)),
+          m = Math.min(1, dt * 14) * k;
+        bd.velocity.x += (b.velocity.x - bd.velocity.x) * m;
+        bd.velocity.y += (b.velocity.y - bd.velocity.y) * m - world.gravity.y * dt * k;
+        bd.velocity.z += (b.velocity.z - bd.velocity.z) * m;
+      }
+      if (d < (t ? 0.3 : 0.9)) return;
       const a = (45 * (1 - d / 12) * Math.min(1, 8 / Math.max(ms, 1)) * dt) / d;
       bd.velocity.x += dx * a;
       bd.velocity.y += dy * a;
