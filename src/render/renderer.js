@@ -1,5 +1,6 @@
 // Рендерер, сцена, камера, сонце й розсіяне світло.
 import * as THREE from 'three';
+import { pc } from '../core/device.js';
 import { $ } from '../core/dom.js';
 
 export const cv = $('#c');
@@ -40,7 +41,7 @@ export const sun = new THREE.DirectionalLight(0xfff3e0, 1.35);
 
 sun.castShadow = true;
 
-sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.mapSize.setScalar(pc() ? 2048 : 1024);
 
 sun.shadow.bias = -0.0005;
 

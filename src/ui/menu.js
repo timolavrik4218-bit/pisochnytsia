@@ -1,4 +1,5 @@
 // Меню гри.
+import { setInput } from '../core/device.js';
 import { S } from '../core/state.js';
 import { $, toast } from '../core/dom.js';
 import { SET, saveSet } from '../core/settings.js';
@@ -13,8 +14,18 @@ import { hiQ, setQ } from '../render/quality.js';
 import { cam } from '../render/renderer.js';
 import { WXN, setWeather } from '../render/weather.js';
 import { closeSheets, pillRow, toggle } from './panels.js';
+import { refreshPointer } from './pointer.js';
 import { gravG, setGravG } from '../world/gravity.js';
 import { setMap } from '../world/map.js';
+
+function renderInput() {
+  pillRow('#inRow', ['Автоматично', 'ПК', 'Сенсорне'], SET.input || 0, (i) => {
+    setInput(i);
+    refreshPointer();
+    renderInput();
+    toast(['Керування: автоматично', 'Режим ПК: миша й клавіатура', 'Сенсорне керування'][i]);
+  });
+}
 
 export function renderFl() {
   pillRow('#flRow', ['Вимкнено', 'Увімкнено'], SET.flash ? 1 : 0, (i) => {
@@ -249,6 +260,7 @@ export function init() {
   };
   $('#bMenu').onclick = () => {
     mpRenderBox();
+    renderInput();
     renderFl();
     renderMs();
     renderMap();

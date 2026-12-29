@@ -50,6 +50,25 @@ function spawn(d, x, y) {
   }
 }
 
+// Дія з предметом: сісти за кермо, увімкнути, підпалити гніт.
+function useEnt(h) {
+  const e = h.ent;
+  if (tryRig(e)) return;
+  if (e.hasThr) {
+    e.thrOn = !e.thrOn;
+    toast(e.thrOn ? 'Двигуни увімкнено' : 'Двигуни вимкнено');
+  } else if (e.use) e.use(h);
+  else toast(e.kind + ': нічого вмикати');
+}
+
+// Права кнопка миші: «Дія» без зміни інструмента.
+export function useAt(x, y) {
+  const h = hitAt(x, y);
+  if (!h.ent) return;
+  mpClaim(h.ent);
+  useEnt(h);
+}
+
 export function tap(x, y) {
   const s = cur();
   if (!s) return;
@@ -315,12 +334,7 @@ export function tap(x, y) {
   const e = h.ent,
     part = e.parts[h.part];
   if (tool === 'use') {
-    if (tryRig(e)) return;
-    if (e.hasThr) {
-      e.thrOn = !e.thrOn;
-      toast(e.thrOn ? 'Двигуни увімкнено' : 'Двигуни вимкнено');
-    } else if (e.use) e.use(h);
-    else toast(e.kind + ': нічого вмикати');
+    useEnt(h);
   } else if (tool === 'push') {
     if (part.frozen || part.mass <= 0) return;
     const b = part.body,

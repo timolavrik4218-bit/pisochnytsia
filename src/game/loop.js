@@ -84,20 +84,18 @@ export function frame(now) {
     requestAnimationFrame(frame);
     return;
   }
-  let jx = joy.x,
-    jy = joy.y;
-  if (kb.KeyW) jy = 1;
-  if (kb.KeyS) jy = -1;
-  if (kb.KeyA) jx = -1;
-  if (kb.KeyD) jx = 1;
-  const kUp = keys.up || kb.Space,
-    kDn = keys.dn || kb.ShiftLeft || kb.KeyC;
-  if (S.ctl) {
-    joy.x = jx;
-    joy.y = jy;
-    keys.up = kUp;
-    keys.dn = kDn;
-  }
+  let jx = joy.tx,
+    jy = joy.ty;
+  if (kb.KeyW || kb.ArrowUp) jy = 1;
+  if (kb.KeyS || kb.ArrowDown) jy = -1;
+  if (kb.KeyA || kb.ArrowLeft) jx = -1;
+  if (kb.KeyD || kb.ArrowRight) jx = 1;
+  const kUp = keys.tup || kb.Space,
+    kDn = keys.tdn || kb.ShiftLeft || kb.KeyC;
+  joy.x = jx;
+  joy.y = jy;
+  keys.up = kUp;
+  keys.dn = kDn;
   if (!S.ctl && walk) {
     const b = walk.b,
       v = b.velocity,
@@ -433,7 +431,7 @@ export function frame(now) {
       const ef = S.ctl.engF();
       engSet(ef[0], ef[1]);
     }
-    if (S.ctl.getYaw && !ptrs.size && !S.ctl.keepLook) S.ctl.look *= 0.96;
+    if (S.ctl.getYaw && !ptrs.size && !S.ctl.keepLook && now - S.lookT > 1500) S.ctl.look *= 0.96;
     const cy = (S.ctl.getYaw ? S.ctl.getYaw() : S.ctl.yaw) + (S.ctl.look || 0),
       s = Math.sin(cy),
       c = Math.cos(cy),

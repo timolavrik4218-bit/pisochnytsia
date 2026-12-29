@@ -1,8 +1,17 @@
 // Рівень якості графіки.
+import { MT } from './materials.js';
 import { R, resize, scene, sun } from './renderer.js';
 import { renderQ } from '../ui/menu.js';
 
 export let hiQ = true;
+
+// Рельєф вимикається на низькій якості й повертається на високій.
+const reliefs = new WeakMap();
+
+function setRelief(m, h) {
+  if (m.normalMap) reliefs.set(m, m.normalMap);
+  if (reliefs.has(m)) m.normalMap = h ? reliefs.get(m) : null;
+}
 
 export function setQ(h) {
   hiQ = h;
@@ -13,8 +22,13 @@ export function setQ(h) {
   R.shadowMap.enabled = h;
   sun.castShadow = h;
   scene.traverse((o) => {
-    if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true;
+    if (o.material)
+      for (const m of [].concat(o.material)) {
+        setRelief(m, h);
+        m.needsUpdate = true;
+      }
   });
+  for (const m of Object.values(MT)) setRelief(m, h);
   resize();
   renderQ();
 }

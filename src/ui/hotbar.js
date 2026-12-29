@@ -1,4 +1,5 @@
 // Хотбар, інвентар, підказки.
+import { words } from '../core/device.js';
 import { S } from '../core/state.js';
 import { $, toast } from '../core/dom.js';
 import { SP } from '../entities/catalog.js';
@@ -72,6 +73,8 @@ export function selectSlot(i) {
   if ($('#invSheet').classList.contains('on')) $('#invHelp').textContent = helpTxt();
 }
 
+export const stepSlot = (d) => selectSlot((sel + d + 9) % 9);
+
 export const cur = () => hot[sel] || null;
 
 export const curTool = () => {
@@ -82,7 +85,7 @@ export const curTool = () => {
 let invTab = 'item';
 
 const helpTxt = () =>
-  `Торкнись предмета, щоб покласти його в клітинку ${sel + 1}. Іншу клітинку вибирай у панелі внизу.`;
+  `Вибери предмет, щоб покласти його в клітинку ${sel + 1}. Іншу клітинку вибирай у панелі внизу.`;
 
 export function renderInv() {
   $('#tItems').classList.toggle('on', invTab === 'item');
@@ -113,7 +116,7 @@ export function renderInv() {
 
 export function showHint(t) {
   const h = $('#hint');
-  h.textContent = t;
+  h.textContent = words(t);
   h.style.opacity = t ? 1 : 0;
   clearTimeout(showHint.t);
   showHint.t = setTimeout(() => (h.style.opacity = 0), 4500);

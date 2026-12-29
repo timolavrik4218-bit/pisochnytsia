@@ -1,5 +1,6 @@
 // Процедурні текстури, намальовані на canvas.
 import * as THREE from 'three';
+import { applyPhotos } from './photos.js';
 import { ANI } from './renderer.js';
 
 function cnv(w, h, draw, lin) {
@@ -208,7 +209,10 @@ TX.metal = cnv(256, 256, (g, w, h) => {
 });
 
 function barrelTex(col, haz) {
-  return cnv(256, 128, (g, w, h) => {
+  return cnv(512, 256, (g, W, H) => {
+    g.scale(2, 2);
+    const w = W / 2,
+      h = H / 2;
     g.fillStyle = col;
     g.fillRect(0, 0, w, h);
     const gr = g.createLinearGradient(0, 0, w, 0);
@@ -618,4 +622,22 @@ TX.sky = cnv(4, 256, (g, w, h) => {
   gr.addColorStop(1, '#d9ebf7');
   g.fillStyle = gr;
   g.fillRect(0, 0, w, h);
+});
+
+// Земля: чотири плити бетону. Фотоверсію малює applyPhotos.
+TX.ground = cnv(1024, 1024, (g) => {
+  for (let i = 0; i < 4; i++) g.drawImage(TX.concrete.image, (i % 2) * 512, (i >> 1) * 512);
+});
+
+// Карти рельєфу й шорсткості (порожні, якщо фото не завантажились).
+export const NM = {};
+
+export const RM = {};
+
+applyPhotos(TX, NM, RM, (im) => {
+  const t = new THREE.Texture(im);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = ANI;
+  t.needsUpdate = true;
+  return t;
 });

@@ -1,10 +1,12 @@
 // Доступ до елементів сторінки та спливні повідомлення.
 
+import { words } from './device.js';
+
 export const $ = (s) => document.querySelector(s);
 
 export const toast = (m) => {
   const t = $('#toast');
-  t.textContent = m;
+  t.textContent = words(m);
   t.classList.add('on');
   clearTimeout(toast.t);
   toast.t = setTimeout(() => t.classList.remove('on'), 2400);

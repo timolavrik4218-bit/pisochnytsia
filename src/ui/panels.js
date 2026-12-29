@@ -5,16 +5,21 @@ import { ents, hist, removeEnt } from '../entities/core.js';
 import { clearAll } from '../game/saves.js';
 import { renderPl } from '../plugins/plugins.js';
 import { renderInv } from './hotbar.js';
+import { unlock } from './pointer.js';
 
 export function closeSheets() {
   for (const s of ['#invSheet', '#plugSheet', '#menuSheet']) $(s).classList.remove('on');
   for (const b of ['#bInv', '#bPlug', '#bMenu']) $(b).classList.remove('on');
 }
 
+export const sheetOpen = () => !!document.querySelector('.sheet.on');
+
 export function toggle(sheet, btn) {
   const on = !$(sheet).classList.contains('on');
   closeSheets();
+  if (document.activeElement) document.activeElement.blur();
   if (on) {
+    unlock();
     $(sheet).classList.add('on');
     $(btn).classList.add('on');
   }

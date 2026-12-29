@@ -1,5 +1,6 @@
-// Джойстик, клавіатура, дотики.
+// Джойстик, клавіатура, миша, дотики.
 import * as THREE from 'three';
+import { pc, toggleKeys } from '../core/device.js';
 import { S } from '../core/state.js';
 import { audioInit } from '../audio/audio.js';
 import { $ } from '../core/dom.js';
@@ -7,17 +8,21 @@ import { hitAt } from '../core/raycast.js';
 import { SET } from '../core/settings.js';
 import { setFrozen } from '../entities/modifiers.js';
 import { setWalk, walk } from '../game/walk.js';
-import { mpClaim } from '../multiplayer/room.js';
+import { mpChat, mpClaim } from '../multiplayer/room.js';
+import { setFlash } from '../render/flashlight.js';
 import { cv } from '../render/renderer.js';
 import { lz } from '../tools/beams.js';
 import { beam, dropGrab } from '../tools/grab.js';
-import { tap } from '../tools/tap.js';
-import { curTool, selectSlot } from './hotbar.js';
-import { closeSheets } from './panels.js';
+import { tap, useAt } from '../tools/tap.js';
+import { exitCtl } from '../vehicles/control.js';
+import { curTool, selectSlot, stepSlot } from './hotbar.js';
+import { closeSheets, sheetOpen } from './panels.js';
+import { canLock, initPointer, lock, locked } from './pointer.js';
 
-export const joy = { x: 0, y: 0, id: null };
+// x, y, up, dn — підсумок із клавіатурою (рахує головний цикл); t* — лише дотики.
+export const joy = { x: 0, y: 0, tx: 0, ty: 0, id: null };
 
-export const keys = { up: false, dn: false };
+export const keys = { up: false, dn: false, tup: false, tdn: false };
 
 export const kb = {};
 
@@ -35,25 +40,28 @@ function jmove(ev) {
     dx *= m / l;
     dy *= m / l;
   }
-  joy.x = dx / m;
-  joy.y = -dy / m;
+  joy.tx = dx / m;
+  joy.ty = -dy / m;
   jk.style.transform = `translate(${dx}px,${dy}px)`;
 }
 
 const jend = (ev) => {
   if (ev.pointerId === joy.id) {
     joy.id = null;
-    joy.x = joy.y = 0;
+    joy.tx = joy.ty = 0;
     jk.style.transform = '';
   }
 };
 
 export const ptrs = new Map();
 
+let wheelT = 0;
+
 const pend = (ev) => {
   const p = ptrs.get(ev.pointerId);
   if (!p) return;
   ptrs.delete(ev.pointerId);
+  if (p.done) return;
   if (p.hold) {
     if (S.hold && S.hold.id === ev.pointerId) {
       S.hold = null;
@@ -74,6 +82,50 @@ const pend = (ev) => {
     tap(p.x, p.y);
 };
 
+// Кнопка техніки: будь-яка за номером або n-та бойова (червона).
+function press(sel, n) {
+  const b = document.querySelectorAll('#dbar ' + sel)[n];
+  if (b) b.click();
+}
+
+function look(dx, dy, k) {
+  if (S.ctl) {
+    S.lookT = performance.now();
+    if (S.ctl.getYaw) S.ctl.look -= dx * 1.2 * k;
+    else S.ctl.yaw -= dx * 1.2 * k;
+    S.dpitch = Math.max(-1.1, Math.min(0.5, S.dpitch - dy * 0.8 * k));
+  } else {
+    S.yaw -= dx * k;
+    S.pitch = Math.max(-1.5, Math.min(1.5, S.pitch - dy * k));
+  }
+}
+
+// Вікно втратило курсор чи фокус: нічого не має лишитися натиснутим.
+function release() {
+  for (const k in kb) kb[k] = false;
+  if (S.grab) dropGrab();
+  S.hold = null;
+  lz.visible = false;
+  ptrs.clear();
+}
+
+// Панель відкривається з вільним курсором, після закриття миша знову керує оглядом.
+function sheetKey(btn) {
+  $(btn).click();
+  if (!sheetOpen()) lock();
+}
+
+const HOTKEYS = {
+  KeyE: () => sheetKey('#bInv'),
+  KeyM: () => sheetKey('#bMenu'),
+  KeyF: () => (S.ctl ? exitCtl() : setWalk(!walk)),
+  KeyZ: () => $('#bUndo').click(),
+  KeyG: () => setFlash(!SET.flash),
+  KeyH: toggleKeys,
+  KeyT: mpChat,
+  Escape: closeSheets,
+};
+
 export function init() {
   jb.addEventListener('pointerdown', (ev) => {
     audioInit();
@@ -87,8 +139,8 @@ export function init() {
   jb.addEventListener('pointerup', jend);
   jb.addEventListener('pointercancel', jend);
   for (const [id, k] of [
-    ['#bUp', 'up'],
-    ['#bDn', 'dn'],
+    ['#bUp', 'tup'],
+    ['#bDn', 'tdn'],
   ]) {
     const el = $(id);
     const on = (ev) => {
@@ -107,31 +159,82 @@ export function init() {
   }
   addEventListener('keydown', (ev) => {
     if (ev.target.closest && ev.target.closest('textarea,input')) return;
+    if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
     kb[ev.code] = true;
+    if (/^(Arrow|Space)/.test(ev.code) && !sheetOpen()) ev.preventDefault();
+    if (ev.repeat) return;
     const m = /^Digit([1-9])$/.exec(ev.code);
-    if (m && !S.ctl) selectSlot(+m[1] - 1);
-    if (ev.code === 'KeyE') $('#bInv').click();
+    if (m && S.ctl) press('button', +m[1] - 1);
+    else if (m) selectSlot(+m[1] - 1);
+    if (HOTKEYS[ev.code]) {
+      ev.preventDefault();
+      HOTKEYS[ev.code]();
+    }
   });
   addEventListener('keyup', (ev) => {
     kb[ev.code] = false;
   });
+  initPointer(release);
+  addEventListener('blur', release);
+  cv.addEventListener('contextmenu', (ev) => ev.preventDefault());
+  // Права кнопка: «Дія», а з предметом у хапачі — закріпити його в повітрі.
+  cv.addEventListener('mousedown', (ev) => {
+    if (ev.button !== 2 || !pc()) return;
+    const lk = locked();
+    if (!lk && canLock()) return;
+    if (S.ctl) press('.red', 1);
+    else if (S.grab) {
+      setFrozen(S.grab.part, true);
+      dropGrab();
+    } else useAt(lk ? innerWidth / 2 : ev.clientX, lk ? innerHeight / 2 : ev.clientY);
+  });
+  addEventListener(
+    'wheel',
+    (ev) => {
+      if (ev.target.closest && ev.target.closest('.sheet,textarea,input')) return;
+      const far = ev.deltaY < 0;
+      if (S.grab) {
+        S.grab.dist = Math.max(1.5, Math.min(45, S.grab.dist * (far ? 1.12 : 0.89)));
+        return;
+      }
+      if (S.ctl) {
+        S.ctl.camDist = Math.max(3, Math.min(20, (S.ctl.camDist || 4.5) * (far ? 0.9 : 1.1)));
+        return;
+      }
+      const now = performance.now();
+      if (now - wheelT < 70 || !ev.deltaY) return;
+      wheelT = now;
+      stepSlot(far ? -1 : 1);
+    },
+    { passive: true },
+  );
   cv.addEventListener('pointerdown', (ev) => {
     audioInit();
     closeSheets();
+    const mouse = ev.pointerType === 'mouse',
+      lk = locked();
+    if (mouse && ev.button) return;
+    // Перше клацання на ПК лише захоплює курсор.
+    if (mouse && !lk && canLock()) {
+      lock();
+      return;
+    }
+    const X = lk ? innerWidth / 2 : ev.clientX,
+      Y = lk ? innerHeight / 2 : ev.clientY;
     try {
       cv.setPointerCapture(ev.pointerId);
     } catch (e) {}
     const p = {
-      x: ev.clientX,
-      y: ev.clientY,
-      sx: ev.clientX,
-      sy: ev.clientY,
+      x: X,
+      y: Y,
+      sx: X,
+      sy: Y,
       t: performance.now(),
       grab: false,
     };
     ptrs.set(ev.pointerId, p);
     if (!S.ctl && curTool() === 'grab' && !S.grab) {
-      const h = hitAt(ev.clientX, ev.clientY);
+      const h = hitAt(X, Y);
       if (h.ent) {
         const part = h.ent.parts[h.part];
         if (part && part.mass > 0) {
@@ -154,8 +257,19 @@ export function init() {
       S.hold = { id: ev.pointerId, tool: curTool() };
       p.hold = true;
     }
+    if (lk && !p.grab && !p.hold) {
+      p.done = true;
+      if (S.ctl) press('.red', 0);
+      else tap(X, Y);
+    }
   });
   cv.addEventListener('pointermove', (ev) => {
+    if (locked()) {
+      // Браузер іноді віддає один хибний стрибок миші.
+      if (Math.abs(ev.movementX) < 400 && Math.abs(ev.movementY) < 400)
+        look(ev.movementX, ev.movementY, 0.0022 * SET.sens);
+      return;
+    }
     const p = ptrs.get(ev.pointerId);
     if (!p) return;
     const dx = ev.clientX - p.x,
@@ -163,15 +277,7 @@ export function init() {
     p.x = ev.clientX;
     p.y = ev.clientY;
     if (p.grab || p.hold) return;
-    const k = SET.sens;
-    if (S.ctl) {
-      if (S.ctl.getYaw) S.ctl.look -= dx * 0.006 * k;
-      else S.ctl.yaw -= dx * 0.006 * k;
-      S.dpitch = Math.max(-1.1, Math.min(0.5, S.dpitch - dy * 0.004 * k));
-    } else {
-      S.yaw -= dx * 0.005 * k;
-      S.pitch = Math.max(-1.5, Math.min(1.5, S.pitch - dy * 0.005 * k));
-    }
+    look(dx, dy, 0.005 * SET.sens);
   });
   cv.addEventListener('pointerup', pend);
   cv.addEventListener('pointercancel', pend);
@@ -184,7 +290,4 @@ export function init() {
       },
       true,
     );
-  addEventListener('keydown', (ev) => {
-    if (ev.code === 'KeyF' && !(ev.target.closest && ev.target.closest('textarea,input'))) setWalk(!walk);
-  });
 }

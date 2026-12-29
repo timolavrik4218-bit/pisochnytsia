@@ -13,4 +13,5 @@ export const S = {
   shake: 0,
   cycT: 0.05,
   msHudT: 0,
+  lookT: 0,
 };

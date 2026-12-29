@@ -1,4 +1,4 @@
-// «Гра разом» через кімнату Claude (claude.use("room")).
+// «Гра разом»: власний сервер кімнат (net.js) або кімната Claude (claude.use("room")).
 import * as THREE from 'three';
 import { CANNON } from '../physics/cannon.js';
 import { S } from '../core/state.js';
@@ -14,6 +14,8 @@ import { MT, std } from '../render/materials.js';
 import { cam, scene } from '../render/renderer.js';
 import { dropGrab } from '../tools/grab.js';
 import { exitCtl } from '../vehicles/control.js';
+import { chatLine, initChat, openChat } from './chat.js';
+import { openRoom } from './net.js';
 
 export const MP = {
   room: null,
@@ -28,7 +30,15 @@ export const MP = {
   fullT: 0,
   presT: 0,
   applying: false,
+  net: false, // кімната на власному сервері
+  code: '',
+  invite: '',
+  busy: '',
 };
+
+const ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+
+const newCode = () => [...crypto.getRandomValues(new Uint8Array(5))].map((n) => ABC[n % ABC.length]).join('');
 
 const MPC = ['#ff7a1a', '#2f8fff', '#34c759', '#e8483b', '#b05be0', '#f4c430'];
 
@@ -180,6 +190,17 @@ function mpCreate(it, owner) {
   makeRemote(e);
 }
 
+// Дає номери ще не спільним предметам і повертає їх.
+function mpShare() {
+  const fresh = ents.filter((e) => e.sid && !e.mid && !e.ms && !e.dead);
+  for (const e of fresh) {
+    e.mid = MP.me + '.' + ++MP.seq;
+    e.own = MP.me;
+    MP.byMid.set(e.mid, e);
+  }
+  return fresh;
+}
+
 function mpOn(t, d, msg) {
   if (!d || typeof d !== 'object') return;
   if (t === 'ents') {
@@ -219,10 +240,15 @@ function mpOn(t, d, msg) {
       MP.applying = false;
     }
   } else if (t === 'hello') {
+    // Згорнута вкладка не малює кадрів, тож номери могли ще не з'явитися.
+    mpShare();
     const items = ents.filter((e) => e.mid && e.own === MP.me && !e.dead).map(mpEnc);
     for (const c of mpChunks(items)) mpEmit('ents', { e: c });
   } else if (t === 'chat') {
-    if (typeof d.t === 'string' && d.t.trim()) toast(mpName(msg.peer) + ': ' + d.t.slice(0, 140));
+    if (typeof d.t === 'string' && d.t.trim()) {
+      const p = MP.room.peers().find((q) => q.peer === msg.peer);
+      chatLine(mpName(msg.peer) + ': ' + d.t.slice(0, 140), p && p.presence.c);
+    }
   }
 }
 
@@ -385,15 +411,7 @@ export function mpTick(dt, pdt) {
   MP.sendT -= dt;
   if (MP.sendT > 0) return;
   MP.sendT = 0.15;
-  const fresh = [];
-  for (const e of ents)
-    if (e.sid && !e.mid && !e.ms && !e.dead) {
-      e.mid = MP.me + '.' + ++MP.seq;
-      e.own = MP.me;
-      MP.byMid.set(e.mid, e);
-      fresh.push(mpEnc(e));
-    }
-  for (const c of mpChunks(fresh)) mpEmit('ents', { e: c });
+  for (const c of mpChunks(mpShare().map(mpEnc))) mpEmit('ents', { e: c });
   MP.fullT -= 0.15;
   const full = MP.fullT <= 0;
   if (full) MP.fullT = 3;
@@ -410,27 +428,88 @@ export function mpTick(dt, pdt) {
   for (const c of mpChunks(items)) mpEmit('st', { s: c });
 }
 
-async function mpConnect() {
-  if (!MP.room) {
-    toast('Гра разом недоступна в цьому вікні');
-    return;
-  }
+function saveNick() {
   const nk = ($('#mpNick').value || '').trim().slice(0, 20);
   if (!nk) {
     toast('Введи свій нікнейм');
-    return;
+    return false;
   }
   MP.nick = nk;
   try {
     localStorage.setItem('pis_mp', JSON.stringify({ nick: MP.nick, col: MP.col }));
   } catch (e) {}
+  return true;
+}
+
+function bindRoom(r) {
+  MP.room = r;
+  for (const t of ['ents', 'st', 'own', 'del', 'boom', 'hello', 'chat'])
+    r.on(t, (msg) => {
+      if (!MP.on || (msg.isMe && msg.sameTab)) return;
+      try {
+        mpOn(t, msg.data, msg);
+      } catch (err) {}
+    });
+  r.onPeers((ch) => {
+    if (!MP.on) return;
+    for (const pr of ch.left) mpAdopt(pr.peer);
+    if (MP.net) {
+      for (const pr of ch.joined) chatLine(mpName(pr.peer) + ' тепер у грі', pr.presence.c);
+      for (const pr of ch.left) if (pr.presence.mp) chatLine(String(pr.presence.n).slice(0, 20) + ' більше не в грі', pr.presence.c);
+    }
+    if ($('#menuSheet').classList.contains('on')) mpRenderList();
+  });
+}
+
+const busy = (t) => {
+  MP.busy = t;
+  if ($('#menuSheet').classList.contains('on')) mpRenderBox();
+};
+
+// Вхід у кімнату на власному сервері.
+async function mpJoin(code, create) {
+  busy('З’єднуюсь…');
+  try {
+    const r = await openRoom(code, create, {
+      onSlow: () => busy('Сервер прокидається. Це може тривати до хвилини…'),
+      onLost: () => mpLost(code),
+    });
+    MP.net = true;
+    MP.code = code;
+    bindRoom(r);
+    MP.busy = '';
+    await mpStart();
+    return true;
+  } catch (e) {
+    busy('');
+    toast(e.message);
+    return false;
+  }
+}
+
+// Зв'язок обірвався: світ лишається, пробуємо повернутися в ту саму кімнату.
+async function mpLost(code) {
+  mpDisconnect();
+  toast('Зв’язок утрачено. Під’єднуюсь знову…');
+  for (const s of [1, 3, 8]) {
+    await new Promise((ok) => setTimeout(ok, s * 1000));
+    if (MP.on || MP.busy) return;
+    if (await mpJoin(code, true)) return;
+  }
+}
+
+async function mpConnect() {
+  if (saveNick()) await mpStart();
+}
+
+async function mpStart() {
   const meP = MP.room.peers().find((p) => p.isMe && p.sameTab);
   if (!meP) {
     toast('Ще з’єднуюсь… спробуй за секунду');
     return;
   }
   MP.me = meP.peer;
-  const others = mpPlayers().filter((p) => !(p.isMe && p.sameTab));
+  const others = (MP.net ? MP.room.peers() : mpPlayers()).filter((p) => !(p.isMe && p.sameTab));
   MP.on = true;
   MP.sendT = 0.3;
   MP.fullT = 0;
@@ -443,14 +522,19 @@ async function mpConnect() {
     MP.applying = false;
     mpEmit('hello', {});
     toast('Підключено! Завантажую світ друзів…');
-  } else toast('Ти перший у грі. Друзі, які під’єднаються, побачать твій світ');
+  } else toast(MP.net ? 'Кімната ' + MP.code + ' готова. Надішли друзям посилання' : 'Ти перший у грі. Друзі, які під’єднаються, побачать твій світ');
   mpRenderBox();
 }
 
 function mpDisconnect() {
   if (!MP.on) return;
   MP.on = false;
-  MP.room.presence({ mp: null, n: null, c: null, p: null, v: null }).catch(() => {});
+  if (MP.net) {
+    MP.room.close();
+    MP.room = null;
+    MP.net = false;
+    MP.invite = MP.code;
+  } else MP.room.presence({ mp: null, n: null, c: null, p: null, v: null }).catch(() => {});
   for (const e of ents) {
     if (e.remote) makeLocal(e);
     e.own = null;
@@ -486,15 +570,17 @@ export function mpRenderBox() {
   if (!el) return;
   el.innerHTML = '';
   const p = document.createElement('p');
-  if (!MP.room) {
-    p.textContent =
-      'Гра разом працює, коли пісочницю відкрито в Claude і ти в мережі. Тут з’єднання поки немає.';
+  const own = MP.net || !MP.room;
+  if (MP.busy) {
+    p.textContent = MP.busy;
     el.append(p);
     return;
   }
   p.textContent = MP.on
     ? 'Ти в грі. Друзі бачать тебе й усе, що ти ставиш.'
-    : 'Запроси друзів: «Поділитися» у Claude → їхня пошта з правом редагувати. Вони відкривають пісочницю зі свого акаунта Claude, вводять нік і тиснуть «Підключитися». За публічним посиланням гра разом не працює.';
+    : own
+      ? 'Створи кімнату й надішли друзям посилання або введи код, який дав друг. У кімнаті до 8 гравців. Коли заходиш до друга, твоя сцена зміниться на його.'
+      : 'Запроси друзів: «Поділитися» у Claude → їхня пошта з правом редагувати. Вони відкривають пісочницю зі свого акаунта Claude, вводять нік і тиснуть «Підключитися». За публічним посиланням гра разом не працює.';
   el.append(p);
   if (!MP.on) {
     const inp = document.createElement('input');
@@ -519,11 +605,56 @@ export function mpRenderBox() {
     }
     el.append(sw);
   }
+  if (MP.on && MP.net) {
+    const c = document.createElement('div');
+    c.className = 'row code';
+    const b = document.createElement('strong');
+    b.textContent = MP.code;
+    const cp = document.createElement('button');
+    cp.className = 'pill on';
+    cp.textContent = 'Скопіювати посилання';
+    cp.onclick = () => {
+      const u = location.origin + location.pathname + '#room=' + MP.code;
+      navigator.clipboard.writeText(u).then(
+        () => toast('Посилання скопійовано. Надішли його друзям'),
+        () => toast('Код кімнати: ' + MP.code),
+      );
+    };
+    c.append(b, cp);
+    el.append(c);
+  }
   const list = document.createElement('div');
   list.id = 'mpList';
-  el.append(list);
+  if (MP.on || !own) el.append(list);
   const row = document.createElement('div');
   row.className = 'row';
+  if (!MP.on && own) {
+    const code = document.createElement('input');
+    code.type = 'text';
+    code.id = 'mpCode';
+    code.maxLength = 8;
+    code.placeholder = 'Код';
+    code.autocomplete = 'off';
+    code.value = MP.invite;
+    const join = document.createElement('button');
+    join.className = 'pill' + (MP.invite ? ' on' : '');
+    join.textContent = 'Приєднатися';
+    join.onclick = () => {
+      const c = code.value.trim().toUpperCase();
+      if (!/^[A-Z0-9]{4,8}$/.test(c)) toast('Введи код кімнати від друга');
+      else if (saveNick()) mpJoin(c, false);
+    };
+    code.onkeydown = (ev) => {
+      if (ev.key === 'Enter') join.click();
+    };
+    const make = document.createElement('button');
+    make.className = 'pill' + (MP.invite ? '' : ' on');
+    make.textContent = 'Створити кімнату';
+    make.onclick = () => saveNick() && mpJoin(newCode(), true);
+    row.append(make, code, join);
+    el.append(row);
+    return;
+  }
   const bt = document.createElement('button');
   bt.className = 'pill on';
   bt.textContent = MP.on ? 'Від’єднатися' : 'Підключитися';
@@ -545,8 +676,7 @@ export function mpRenderBox() {
     const send = () => {
       const t = ci.value.trim();
       if (!t) return;
-      mpEmit('chat', { t });
-      toast('Я: ' + t);
+      say(t);
       ci.value = '';
     };
     sb.onclick = send;
@@ -559,7 +689,19 @@ export function mpRenderBox() {
   mpRenderList();
 }
 
+const say = (t) => {
+  t = t.slice(0, 140);
+  mpEmit('chat', { t });
+  chatLine('Я: ' + t, MP.col);
+};
+
+// Клавіша T.
+export function mpChat() {
+  if (MP.on) openChat(say);
+}
+
 export function init() {
+  initChat();
   try {
     const ms = JSON.parse(localStorage.getItem('pis_mp') || '{}');
     MP.nick = typeof ms.nick === 'string' ? ms.nick : '';
@@ -573,19 +715,8 @@ export function init() {
           .use('room')
           .then((r) => {
             if (!r) return;
-            MP.room = r;
-            for (const t of ['ents', 'st', 'own', 'del', 'boom', 'hello', 'chat'])
-              r.on(t, (msg) => {
-                if (!MP.on || (msg.isMe && msg.sameTab)) return;
-                try {
-                  mpOn(t, msg.data, msg);
-                } catch (err) {}
-              });
-            r.onPeers((ch) => {
-              if (!MP.on) return;
-              for (const pr of ch.left) mpAdopt(pr.peer);
-              if ($('#menuSheet').classList.contains('on')) mpRenderList();
-            });
+            if (MP.on || MP.busy) return;
+            bindRoom(r);
             if ($('#menuSheet').classList.contains('on')) mpRenderBox();
           })
           .catch(() => {});
@@ -593,4 +724,10 @@ export function init() {
     };
     setTimeout(go, 300);
   })();
+  const inv = /^#room=([a-z0-9]{4,8})$/i.exec(location.hash);
+  if (inv) {
+    MP.invite = inv[1].toUpperCase();
+    history.replaceState(null, '', location.pathname + location.search);
+    setTimeout(() => $('#bMenu').click(), 0);
+  }
 }

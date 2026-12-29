@@ -1,6 +1,6 @@
 // Спільні матеріали.
 import * as THREE from 'three';
-import { TX } from './textures.js';
+import { NM, RM, TX } from './textures.js';
 
 export const std = (o) => new THREE.MeshStandardMaterial(Object.assign({ roughness: 0.85, metalness: 0 }, o));
 
@@ -85,3 +85,11 @@ Object.assign(MT, {
     depthWrite: false,
   }),
 });
+
+for (const k of ['crate', 'plank', 'concrete', 'brick', 'brick1', 'metal', 'woodb']) {
+  if (NM[k]) MT[k].normalMap = NM[k];
+  if (RM[k]) {
+    MT[k].roughnessMap = RM[k];
+    MT[k].roughness = 1;
+  }
+}

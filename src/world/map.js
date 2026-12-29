@@ -6,7 +6,7 @@ import { SET, saveSet } from '../core/settings.js';
 import { M0, world } from '../physics/world.js';
 import { MT, std } from '../render/materials.js';
 import { scene } from '../render/renderer.js';
-import { TX } from '../render/textures.js';
+import { NM, RM, TX } from '../render/textures.js';
 import { renderMap } from '../ui/menu.js';
 
 export const statics = [];
@@ -14,10 +14,9 @@ export const statics = [];
 const SCN = [];
 
 {
-  const t = TX.concrete.clone();
-  t.needsUpdate = true;
-  t.repeat.set(1000, 1000);
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), std({ map: t, roughness: 0.95 }));
+  TX.ground.repeat.set(500, 500);
+  if (NM.ground) NM.ground.repeat.set(1000, 1000);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), std({ map: TX.ground, normalMap: NM.ground || null, roughness: 0.95 }));
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
   scene.add(ground);
@@ -29,12 +28,22 @@ const SCN = [];
 }
 
 function sbox(w, h, d, x, y, z, tx, rep, rz = 0) {
-  const t = TX[tx].clone();
-  t.needsUpdate = true;
-  t.repeat.set(Math.max(1, Math.max(w, d) / rep), Math.max(1, h / rep));
+  const tile = (src) => {
+    if (!src) return null;
+    const t = src.clone();
+    t.needsUpdate = true;
+    t.repeat.set(Math.max(1, Math.max(w, d) / rep), Math.max(1, h / rep));
+    return t;
+  };
   const m = new THREE.Mesh(
     new THREE.BoxGeometry(w, h, d),
-    std({ map: t, roughness: tx === 'metal' ? 0.5 : 0.95, metalness: tx === 'metal' ? 0.5 : 0 }),
+    std({
+      map: tile(TX[tx]),
+      normalMap: tile(NM[tx]),
+      roughnessMap: tile(RM[tx]),
+      roughness: RM[tx] ? 1 : tx === 'metal' ? 0.5 : 0.95,
+      metalness: tx === 'metal' ? 0.5 : 0,
+    }),
   );
   m.position.set(x, y, z);
   m.rotation.z = rz;

@@ -27,6 +27,20 @@
 <div id="mission"></div>
 <button id="unphoto" class="pill">Показати інтерфейс</button>
 <div id="cross"></div>
+<div id="free">Клацни, щоб керувати мишею · Esc звільняє курсор</div>
+<div id="clog" aria-live="polite"></div>
+<input type="text" id="chat" maxlength="140" placeholder="Повідомлення. Enter — надіслати" autocomplete="off">
+<div id="legend">
+  <div><kbd>WASD</kbd> рух</div>
+  <div><kbd>Пробіл</kbd> <kbd>Shift</kbd> вгору, вниз</div>
+  <div><kbd>ЛКМ</kbd> інструмент, постріл</div>
+  <div><kbd>ПКМ</kbd> дія, сісти за кермо</div>
+  <div><kbd>1–9</kbd> <kbd>коліщатко</kbd> клітинка</div>
+  <div><kbd>E</kbd> інвентар <kbd>M</kbd> меню</div>
+  <div><kbd>F</kbd> ходьба, вийти з техніки</div>
+  <div><kbd>Z</kbd> скасувати <kbd>G</kbd> ліхтарик</div>
+  <div><kbd>T</kbd> чат <kbd>H</kbd> сховати це</div>
+</div>
 <div id="hint"></div>
 <div id="joy" aria-label="Джойстик руху"><div id="knob"></div></div>
 <div id="lift"><button id="bUp" aria-label="Вгору">▲</button><button id="bDn" aria-label="Вниз">▼</button></div>
@@ -97,6 +111,7 @@
   <h3>Швидкість часу</h3>
   <div class="row" id="tsRow"></div>
   <h3>Керування й екран</h3>
+  <div class="row" id="inRow"></div>
   <label class="set">Чутливість огляду<input type="range" id="sSens" min="0.4" max="2.5" step="0.1"><output id="oSens"></output></label>
   <label class="set">Поле зору<input type="range" id="sFov" min="50" max="95" step="1"><output id="oFov"></output></label>
   <label class="set chk"><input type="checkbox" id="sFps"> Показувати FPS</label>

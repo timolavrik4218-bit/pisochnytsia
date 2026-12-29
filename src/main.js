@@ -2,6 +2,7 @@
 import './styles/main.css';
 import './render/legacy-look.js';
 import { CANNON } from './physics/cannon.js';
+import { applyDevice, pc } from './core/device.js';
 import { $, toast } from './core/dom.js';
 import { SET } from './core/settings.js';
 import { SP, place } from './entities/catalog.js';
@@ -29,6 +30,7 @@ import { init as initMenu } from './ui/menu.js';
 import { init as initRoom } from './multiplayer/room.js';
 import { init as initQuality } from './render/quality.js';
 
+applyDevice();
 initEvents();
 initHotbar();
 initInput();
@@ -101,5 +103,9 @@ for (const pl of plugins)
   }
 renderHot();
 $('#load').remove();
-toast('Вибери «Дію» (клітинка 2) і торкнись дрона чи машини');
+toast(
+  pc()
+    ? 'Клацни, щоб керувати мишею. Права кнопка на дроні чи машині садить за кермо'
+    : 'Вибери «Дію» (клітинка 2) і торкнись дрона чи машини',
+);
 requestAnimationFrame(frame);

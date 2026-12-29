@@ -686,3 +686,134 @@ input[type='text'] {
   height: 22px;
   accent-color: var(--acc);
 }
+
+/* Режим ПК */
+#legend,
+#free {
+  display: none;
+}
+body.pc #joy,
+body.pc #lift {
+  display: none;
+}
+body.pc #legend {
+  position: fixed;
+  left: 12px;
+  bottom: 12px;
+  display: grid;
+  gap: 3px;
+  font-size: 12px;
+  color: #fff;
+  text-shadow: 0 1px 2px #000;
+  pointer-events: none;
+}
+#legend kbd {
+  display: inline-block;
+  min-width: 20px;
+  padding: 0 5px;
+  border-radius: 5px;
+  background: var(--pan);
+  font: 600 11px/18px Rubik, system-ui, sans-serif;
+  text-align: center;
+  text-shadow: none;
+}
+body.pc.free #free {
+  position: fixed;
+  left: 50%;
+  top: calc(50% + 40px);
+  transform: translateX(-50%);
+  display: block;
+  padding: 6px 14px;
+  border-radius: 10px;
+  background: #000a;
+  font-size: 13px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+body.pc.nokeys #legend,
+body.photo #legend,
+body.photo #free,
+body:has(.sheet.on) #free {
+  display: none;
+}
+body.pc #dbar {
+  counter-reset: k;
+}
+body.pc #dbar .pill::before {
+  counter-increment: k;
+  content: counter(k) ' ';
+  opacity: 0.65;
+}
+body.pc .pill:hover:not(.on, .red, :disabled),
+body.pc .it:hover,
+body.pc .slot:hover:not(.on) {
+  background: #3a424d;
+}
+@media (max-width: 1000px) {
+  body.pc #legend {
+    bottom: calc(var(--s) + 28px);
+  }
+}
+
+/* Вузьке вікно: кнопки вгорі не налазять на назву */
+@media (max-width: 700px) {
+  #top {
+    flex-wrap: wrap;
+  }
+  .brand {
+    width: 100%;
+  }
+  #top .pill {
+    min-height: 36px;
+    padding: 0 9px;
+    font-size: 13px;
+  }
+  #fps {
+    top: calc(var(--st) + 86px);
+  }
+  body.pc #legend {
+    display: none;
+  }
+}
+
+/* Чат */
+#clog {
+  position: fixed;
+  left: calc(var(--sl) + 12px);
+  top: calc(var(--st) + 200px);
+  width: min(300px, 40vw);
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  pointer-events: none;
+}
+#clog div {
+  background: #000a;
+  border-left: 3px solid var(--acc);
+  border-radius: 6px;
+  padding: 3px 8px;
+  overflow-wrap: anywhere;
+}
+body.photo #clog {
+  display: none;
+}
+#chat[type='text'] {
+  position: fixed;
+  z-index: 5;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(var(--sb) + var(--s) + 28px);
+  width: min(460px, 80vw);
+  display: none;
+  margin: 0;
+}
+#mpBox .code strong {
+  font-size: 24px;
+  letter-spacing: 3px;
+  align-self: center;
+}
+#mpBox #mpCode {
+  width: 130px;
+  margin: 0;
+  text-transform: uppercase;
+}
