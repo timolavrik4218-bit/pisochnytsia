@@ -1,0 +1,103 @@
+// Події: метеоритний дощ, землетрус, курчата, слайм-рейд.
+import { CANNON } from '../physics/cannon.js';
+import { S } from '../core/state.js';
+import { boomSnd } from '../audio/audio.js';
+import { $, toast } from '../core/dom.js';
+import { place } from '../entities/catalog.js';
+import { ballEnt, bodiesFor, hist } from '../entities/core.js';
+import { slime } from '../entities/npc.js';
+import { msFwd } from '../missions/missions.js';
+import { MT } from '../render/materials.js';
+import { puff } from '../render/particles.js';
+import { closeSheets } from '../ui/panels.js';
+
+export const evts = [];
+
+function startEvent(i) {
+  closeSheets();
+  const { o } = msFwd();
+  if (i === 0) {
+    toast('Метеоритний дощ!');
+    let n = 0;
+    evts.push({
+      t: 7,
+      k: 0,
+      f(dt) {
+        this.k -= dt;
+        if (this.k > 0 || n >= 14) return;
+        this.k = 0.45;
+        n++;
+        const a = Math.random() * 6.28,
+          r = 4 + Math.random() * 22,
+          x = o.x + Math.cos(a) * r,
+          z = o.z + Math.sin(a) * r;
+        const m = ballEnt('Метеорит', 0.5, { x: x + 8, y: 45, z: z + 4 }, MT.basalt, 30, false);
+        hist.pop();
+        m.power = 1.1;
+        const mb = m.parts[0].body;
+        mb.velocity.set(-8, -30, -4);
+        mb.addEventListener('collide', () => {
+          m.boom = true;
+        });
+        m.tick = () => {
+          puff(
+            mb.position.x,
+            mb.position.y,
+            mb.position.z,
+            Math.random() < 0.5 ? 0xff7a1a : 0xffcc33,
+            0.35,
+            0.5,
+            0,
+          );
+        };
+      },
+    });
+  }
+  if (i === 1) {
+    toast('Землетрус!');
+    evts.push({
+      t: 6,
+      f(dt) {
+        S.shake = Math.max(S.shake, 0.12);
+        bodiesFor((bd, ms, t) => {
+          if (!t) return;
+          bd.velocity.x += (Math.random() - 0.5) * 28 * dt;
+          bd.velocity.z += (Math.random() - 0.5) * 28 * dt;
+          if (Math.random() < 0.08) bd.velocity.y += Math.random() * 2;
+          bd.wakeUp();
+        });
+        if (Math.random() < 0.1) boomSnd(0.08);
+      },
+    });
+  }
+  if (i === 2) {
+    toast('Нашестя курчат!');
+    for (let k = 0; k < 15; k++) {
+      const a = Math.random() * 6.28,
+        r = 3 + Math.random() * 10;
+      place('chicken', new CANNON.Vec3(o.x + Math.cos(a) * r, 0, o.z + Math.sin(a) * r));
+    }
+  }
+  if (i === 3) {
+    toast('Слайм-рейд!');
+    for (let k = 0; k < 4; k++) {
+      const a = Math.random() * 6.28,
+        r = 14 + Math.random() * 8;
+      const sl = slime(new CANNON.Vec3(o.x + Math.cos(a) * r, 0, o.z + Math.sin(a) * r), 3);
+      sl.sid = 'slime';
+    }
+  }
+}
+
+export function init() {
+  {
+    const el = $('#evRow');
+    ['Метеоритний дощ', 'Землетрус', 'Нашестя курчат', 'Слайм-рейд'].forEach((n, i) => {
+      const b = document.createElement('button');
+      b.className = 'pill';
+      b.textContent = n;
+      b.onclick = () => startEvent(i);
+      el.append(b);
+    });
+  }
+}

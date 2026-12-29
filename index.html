@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Пісочниця: ракети й дрони</title>
+<meta name="claude:search" content="Фізична 3D-пісочниця для телефона в горизонтальному режимі і для комп'ютера, у дусі sandbox-ігор. Є інвентар із хотбаром на дев'ять клітинок, ящики, бочки, ляльки, ракети, бомби й дрони з текстурами дерева, металу, цегли й бетону. Предмети можна хапати, кидати, зварювати, зв'язувати мотузкою, піднімати повітряними кульками й підривати, а дроном і машиною можна керувати. Є батут, турель, цегляна стіна, кеглі, динаміт, двигуни, фарба й копіювач, зміна дня і ночі з ліхтарями, сповільнення часу, збереження сцен, сила тяжіння від −3g до +3g, режим ходьби, погода, вітер, вогонь, чорна діра, ядерна бомба, вентилятор, магніт, скло, що б'ється, феєрверки й гранати, торнадо, басейн із плавучістю, портали, гармата, гравібомба, ліфт, лава, мішень з очками, курчата й робот-помічник. Нове: танк, літак, слайми, будівництво блоками, свої машини з коліс і осей, пружини, лазер, водомет, крижана й касетна гранати, небо із сонцем і циклом доби, місії з рекордами, гелікоптер із гаком, ракетна установка, міни, антигравітаційна зона, конвеєр, футбольні ворота, собака, телепорт, джетпак, ліхтарик і події: метеоритний дощ, землетрус, нашестя курчат. Є гра разом: друзі бачать одне одного й спільний світ. Власні плагіни на JavaScript додають нові предмети й інструменти.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+<div id="top">
+  <div class="brand">Пісочниця<small id="mode">Вільна камера</small></div>
+  <button class="pill" id="bInv">Інвентар</button>
+  <button class="pill" id="bPlug">Плагіни</button>
+  <button class="pill" id="bMenu">Меню</button>
+  <button class="pill" id="bWalk">Ходьба</button>
+  <button class="pill" id="bUndo" aria-label="Скасувати останній предмет">Назад</button>
+  <button class="pill" id="bFull" aria-label="На весь екран">⛶</button>
+</div>
+
+<div id="fps"></div>
+<div id="look"></div>
+<button id="score" aria-label="Скинути очки"></button>
+<div id="flash"></div>
+<div id="mats"></div>
+<div id="mission"></div>
+<button id="unphoto" class="pill">Показати інтерфейс</button>
+<div id="cross"></div>
+<div id="hint"></div>
+<div id="joy" aria-label="Джойстик руху"><div id="knob"></div></div>
+<div id="lift"><button id="bUp" aria-label="Вгору">▲</button><button id="bDn" aria-label="Вниз">▼</button></div>
+<div id="hot"></div>
+<div id="dbar"></div>
+<div id="toast"></div>
+<div id="rot">
+  <svg viewBox="0 0 120 120" fill="none" stroke="#ff7a1a" stroke-width="5" stroke-linejoin="round"><rect x="38" y="14" width="44" height="92" rx="9"/><path d="M54 96h12" stroke-linecap="round"/></svg>
+  <h2>Поверни телефон горизонтально</h2>
+  <p>Пісочниця грається лише в горизонтальному режимі. Якщо екран не повертається, вимкни блокування повороту.</p>
+  <button class="pill on" id="bRot">На весь екран і повернути</button>
+</div>
+
+<div class="sheet" id="invSheet">
+  <div class="head">
+    <h2>Інвентар</h2>
+    <div class="tabs"><button class="pill on" id="tItems">Предмети</button><button class="pill" id="tTools">Інструменти</button></div>
+    <button class="pill" id="bClear">Прибрати все</button>
+    <button class="pill" id="bCloseI">Закрити</button>
+  </div>
+  <p id="invHelp"></p>
+  <div class="grid" id="invGrid"></div>
+</div>
+<div class="sheet" id="plugSheet">
+  <div class="head"><h2>Плагіни</h2><button class="pill" id="pClose">Закрити</button></div>
+  <p>Плагіни пишуться на JavaScript і додають нові предмети (вони з'являються в інвентарі), інструменти та логіку. Аддони зі Steam Workshop написані на Lua під рушій Source, тож тут вони не запустяться, але їхню ідею можна переписати як плагін.</p>
+  <div id="plist"></div>
+  <input type="text" id="pName" placeholder="Назва плагіна" maxlength="40">
+  <textarea id="pCode" spellcheck="false" placeholder="api.addEntity('Назва', p => api.box({...}))"></textarea>
+  <div class="err" id="pErr"></div>
+  <div class="row">
+    <button class="pill on" id="pAdd">Додати й запустити</button>
+    <button class="pill" id="pEx">Приклад: батут і метеорит</button>
+    <button class="pill" id="pEx2">Приклад: НЛО</button>
+    <button class="pill" id="pReload">Перезапустити гру</button>
+  </div>
+  <p>API: <code>api.addEntity(назва, p=&gt;предмет, колір)</code>, <code>api.addTool(назва, hit=&gt;{}, підказка)</code>, <code>api.box({size,pos,color,mass,tex})</code> (tex: crate, plank, metal, brick, concrete), <code>api.ball({r,pos,color,mass})</code>, <code>api.explode(pos, сила)</code>, <code>api.onTick(dt=&gt;{})</code>, <code>api.toast(текст)</code>, а також <code>api.THREE</code>, <code>api.CANNON</code>, <code>api.scene</code>, <code>api.world</code>. Вимкнений плагін перестане діяти після перезапуску гри.</p>
+</div>
+<div class="sheet" id="menuSheet">
+  <div class="head"><h2>Меню</h2><button class="pill" id="mClear">Прибрати все</button><button class="pill" id="mClose">Закрити</button></div>
+  <h3>Гра разом</h3>
+  <div id="mpBox"></div>
+  <h3>Місії</h3>
+  <div id="msList"></div>
+  <h3>Події</h3>
+  <div class="row" id="evRow"></div>
+  <h3>Збереження</h3>
+  <div id="saves"></div>
+  <h3>Сила тяжіння</h3>
+  <div class="row" id="gravRow"></div>
+  <label class="set">Своє значення<input type="range" id="sGrav" min="-3" max="3" step="0.05"><output id="oGrav"></output></label>
+  <p>Від'ємне значення тягне все вгору, 0 — невагомість, 1 g — як на Землі.</p>
+  <h3>Погода й вітер</h3>
+  <div class="row" id="wxRow"></div>
+  <label class="set">Вітер<input type="range" id="sWind" min="0" max="20" step="1"><output id="oWind"></output></label>
+  <h3>Усі предмети</h3>
+  <div class="row"><button class="pill" id="aFreeze">Заморозити все</button><button class="pill" id="aThaw">Розморозити все</button><button class="pill" id="aFire">Загасити вогонь</button></div>
+  <h3>Якість графіки</h3>
+  <div class="row" id="qRow"></div>
+  <h3>Мапа</h3>
+  <div class="row" id="mapRow"></div>
+  <h3>Ліхтарик</h3>
+  <div class="row" id="flRow"></div>
+  <h3>Режим фото</h3>
+  <div class="row"><button class="pill" id="bPhoto">Сховати інтерфейс</button></div>
+  <h3>Час доби</h3>
+  <div class="row" id="todRow"></div>
+  <h3>Швидкість часу</h3>
+  <div class="row" id="tsRow"></div>
+  <h3>Керування й екран</h3>
+  <label class="set">Чутливість огляду<input type="range" id="sSens" min="0.4" max="2.5" step="0.1"><output id="oSens"></output></label>
+  <label class="set">Поле зору<input type="range" id="sFov" min="50" max="95" step="1"><output id="oFov"></output></label>
+  <label class="set chk"><input type="checkbox" id="sFps"> Показувати FPS</label>
+  <h3>Поділитися сценою</h3>
+  <p>Скопіюй код і надішли другу. Він вставить його сюди й отримає ту саму сцену.</p>
+  <textarea id="shareCode" spellcheck="false" placeholder="Код сцени" style="height:80px"></textarea>
+  <div class="row"><button class="pill" id="shCopy">Скопіювати код сцени</button><button class="pill" id="shLoad">Завантажити з коду</button></div>
+  <p>Низька якість вимикає тіні й зменшує роздільність, тож гра йде плавніше на слабких телефонах. Збереження лежать лише в цьому браузері.</p>
+</div>
+<div id="load">Завантажую рушій фізики й текстури…</div>
+<canvas id="c"></canvas>
+
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

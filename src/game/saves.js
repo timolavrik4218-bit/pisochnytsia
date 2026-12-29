@@ -1,0 +1,133 @@
+// Знімок сцени, відновлення, код сцени.
+import { CANNON } from '../physics/cannon.js';
+import { S } from '../core/state.js';
+import { place } from '../entities/catalog.js';
+import { ents, hist, removeEnt } from '../entities/core.js';
+import { addThr, applyPaint, setFrozen } from '../entities/modifiers.js';
+import { addLink, links, mkAnchor, mkHinge, mkSpring, removeLink } from '../physics/links.js';
+import { cam } from '../render/renderer.js';
+import { exitCtl } from '../vehicles/control.js';
+import { gravG, setGrav, setGravG } from '../world/gravity.js';
+
+export function clearAll() {
+  for (const e of ents.slice()) removeEnt(e);
+  for (const l of links.slice()) removeLink(l);
+  hist.length = 0;
+}
+
+export function snapshot() {
+  const list = ents.filter((e) => e.sid && !e.dead),
+    ix = (e) => list.indexOf(e),
+    r = (n) => Math.round(n * 1000) / 1000;
+  return {
+    t: Date.now(),
+    cam: [cam.position.x, cam.position.y, cam.position.z, S.yaw, S.pitch].map(r),
+    gg: gravG,
+    e: list.map((e) => [
+      e.sid,
+      e.parts.map((p) => {
+        const b = p.body;
+        return [
+          b.position.x,
+          b.position.y,
+          b.position.z,
+          b.quaternion.x,
+          b.quaternion.y,
+          b.quaternion.z,
+          b.quaternion.w,
+        ]
+          .map(r)
+          .concat(p.frozen ? 1 : 0);
+      }),
+      e.on === false ? 0 : 1,
+      e.paint || 0,
+      e.parts.flatMap((p, i) =>
+        (p.thr || []).map((t) => [i, t.lp.x, t.lp.y, t.lp.z, t.ld.x, t.ld.y, t.ld.z].map(r)),
+      ),
+    ]),
+    l: links
+      .map((l) => ({
+        t: l.type,
+        a: [ix(l.A.ent), l.A.part],
+        b: l.B ? [ix(l.B.ent), l.B.part] : null,
+        w: l.anchor ? [l.anchor.position.x, l.anchor.position.y, l.anchor.position.z].map(r) : null,
+        d: r(l.c.distance || l.c.restLength || 0),
+        h: l.h || undefined,
+      }))
+      .filter((l) => l.a[0] >= 0 && (!l.b || l.b[0] >= 0)),
+  };
+}
+
+export function restore(sv) {
+  if (S.ctl) exitCtl();
+  clearAll();
+  if (sv.cam) {
+    cam.position.set(sv.cam[0], sv.cam[1], sv.cam[2]);
+    S.yaw = sv.cam[3];
+    S.pitch = sv.cam[4];
+  }
+  if (sv.gg != null) setGravG(sv.gg);
+  else if (sv.g != null) setGrav(sv.g);
+  const made = (sv.e || []).map(([id, parts, on, paint, thr]) => {
+    const e = place(id, new CANNON.Vec3(0, 0, 0));
+    if (!e) return null;
+    e.parts.forEach((p, i) => {
+      const q = parts[i];
+      if (!q) return;
+      const b = p.body;
+      b.position.set(q[0], q[1], q[2]);
+      b.quaternion.set(q[3], q[4], q[5], q[6]);
+      b.velocity.set(0, 0, 0);
+      b.angularVelocity.set(0, 0, 0);
+      p.mesh.position.copy(b.position);
+      p.mesh.quaternion.copy(b.quaternion);
+      if (!!q[7] !== p.frozen) setFrozen(p, !!q[7], e.block);
+    });
+    if (e.kind === 'Дрон') {
+      const f = e.parts[0].body.quaternion.vmult(new CANNON.Vec3(0, 0, -1));
+      e.yaw = Math.atan2(-f.x, -f.z);
+      if (on === 0) e.on = false;
+    }
+    if (paint) {
+      e.paint = paint;
+      applyPaint(e);
+    }
+    for (const t of thr || []) addThr(e, t[0], { x: t[1], y: t[2], z: t[3] }, { x: t[4], y: t[5], z: t[6] });
+    return e;
+  });
+  for (const l of sv.l || []) {
+    const A = made[l.a[0]],
+      B = l.b ? made[l.b[0]] : null;
+    if (!A || (l.b && !B)) continue;
+    const ba = A.parts[l.a[1]].body;
+    let bb,
+      anchor = null;
+    if (B) bb = B.parts[l.b[1]].body;
+    else {
+      anchor = mkAnchor(l.w);
+      bb = anchor;
+    }
+    if (l.t === 'axle' && (!l.h || !B)) continue;
+    const c =
+      l.t === 'weld'
+        ? new CANNON.LockConstraint(ba, bb)
+        : l.t === 'axle'
+          ? mkHinge(ba, bb, l.h)
+          : l.t === 'spring'
+            ? mkSpring(ba, bb, l.d || ba.position.distanceTo(bb.position))
+            : new CANNON.DistanceConstraint(ba, bb, l.d || ba.position.distanceTo(bb.position));
+    const L = addLink(l.t, { ent: A, part: l.a[1] }, B ? { ent: B, part: l.b[1] } : null, c, anchor);
+    if (l.h) L.h = l.h;
+  }
+  hist.length = 0;
+}
+
+export function readSave(i) {
+  try {
+    return JSON.parse(localStorage.getItem('pis_save_' + i) || 'null');
+  } catch (e) {
+    return null;
+  }
+}
+
+export const enc = (o) => 'PIS1:' + btoa(unescape(encodeURIComponent(JSON.stringify(o))));

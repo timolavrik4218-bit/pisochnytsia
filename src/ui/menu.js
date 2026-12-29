@@ -1,0 +1,270 @@
+// Меню гри.
+import { S } from '../core/state.js';
+import { $, toast } from '../core/dom.js';
+import { SET, saveSet } from '../core/settings.js';
+import { ents } from '../entities/core.js';
+import { setFrozen } from '../entities/modifiers.js';
+import { clearAll, enc, readSave, restore, snapshot } from '../game/saves.js';
+import { renderMs } from '../missions/missions.js';
+import { mpRenderBox } from '../multiplayer/room.js';
+import { TOD, setTOD } from '../render/environment.js';
+import { setFlash } from '../render/flashlight.js';
+import { hiQ, setQ } from '../render/quality.js';
+import { cam } from '../render/renderer.js';
+import { WXN, setWeather } from '../render/weather.js';
+import { closeSheets, pillRow, toggle } from './panels.js';
+import { gravG, setGravG } from '../world/gravity.js';
+import { setMap } from '../world/map.js';
+
+export function renderFl() {
+  pillRow('#flRow', ['Вимкнено', 'Увімкнено'], SET.flash ? 1 : 0, (i) => {
+    setFlash(i === 1);
+    toast(i ? 'Ліхтарик увімкнено' : 'Ліхтарик вимкнено');
+  });
+}
+
+export function renderTOD() {
+  pillRow('#todRow', TOD.map((t) => t.n).concat('Цикл (4 хв)'), SET.tod, (i) => {
+    setTOD(i);
+    toast(i < 4 ? TOD[i].n : 'Автоматична зміна дня й ночі');
+  });
+}
+
+export function renderMap() {
+  pillRow('#mapRow', ['Полігон', 'Чисте поле'], SET.map ? 1 : 0, (i) => {
+    setMap(i === 1);
+    toast(i ? 'Чисте поле — зручно будувати' : 'Полігон');
+  });
+}
+
+function renderTS() {
+  pillRow('#tsRow', ['Звичайна', 'Сповільнена'], SET.slow ? 1 : 0, (i) => {
+    SET.slow = i === 1;
+    saveSet();
+    renderTS();
+    toast(SET.slow ? 'Сповільнення часу' : 'Звичайний час');
+  });
+}
+
+export function applyView() {
+  cam.fov = SET.fov;
+  cam.updateProjectionMatrix();
+  $('#fps').style.display = 'block';
+}
+
+function syncSet() {
+  $('#sSens').value = SET.sens;
+  $('#oSens').textContent = (+SET.sens).toFixed(1);
+  $('#sFov').value = SET.fov;
+  $('#oFov').textContent = SET.fov + '°';
+  $('#sFps').checked = !!SET.fps;
+}
+
+function renderSaves() {
+  const el = $('#saves');
+  el.innerHTML = '';
+  for (let i = 1; i <= 3; i++) {
+    const sv = readSave(i);
+    const r = document.createElement('div');
+    r.className = 'sv';
+    const t = document.createElement('span');
+    const st = document.createElement('strong');
+    st.textContent = 'Слот ' + i;
+    t.append(
+      st,
+      document.createTextNode(
+        ' · ' +
+          (sv
+            ? new Date(sv.t).toLocaleString('uk-UA', {
+                day: 'numeric',
+                month: 'short',
+                hour: '2-digit',
+                minute: '2-digit',
+              }) +
+              ', предметів: ' +
+              sv.e.length
+            : 'порожньо'),
+      ),
+    );
+    const bs = document.createElement('button');
+    bs.className = 'pill';
+    bs.textContent = 'Зберегти';
+    bs.onclick = () => {
+      try {
+        localStorage.setItem('pis_save_' + i, JSON.stringify(snapshot()));
+        toast('Збережено в слот ' + i);
+        renderSaves();
+      } catch (e) {
+        toast('Не вдалося зберегти: браузер не дав доступу до пам’яті');
+      }
+    };
+    const bl = document.createElement('button');
+    bl.className = 'pill';
+    bl.textContent = 'Завантажити';
+    bl.disabled = !sv;
+    bl.onclick = () => {
+      if (sv) {
+        restore(sv);
+        closeSheets();
+        toast('Слот ' + i + ' завантажено');
+      }
+    };
+    r.append(t, bs, bl);
+    el.append(r);
+  }
+}
+
+const GR = [
+  ['Земля', 1],
+  ['Місяць', 0.17],
+  ['Марс', 0.38],
+  ['Юпітер', 2.5],
+  ['Невагомість', 0],
+  ['Догори', -1],
+];
+
+export function renderGrav() {
+  pillRow(
+    '#gravRow',
+    GR.map((g) => g[0]),
+    GR.findIndex((g) => Math.abs(g[1] - gravG) < 0.001),
+    (i) => {
+      setGravG(GR[i][1]);
+      toast('Сила тяжіння: ' + GR[i][0] + ' (' + GR[i][1] + ' g)');
+    },
+  );
+  $('#sGrav').value = gravG;
+  $('#oGrav').textContent = gravG.toFixed(2) + ' g';
+}
+
+export function renderWX() {
+  pillRow('#wxRow', WXN, SET.weather || 0, (i) => {
+    setWeather(i);
+    toast('Погода: ' + WXN[i]);
+  });
+  $('#sWind').value = SET.wind || 0;
+  $('#oWind').textContent = (SET.wind || 0) + ' м/с';
+}
+
+export function renderQ() {
+  const r = $('#qRow');
+  r.innerHTML = '';
+  for (const [n, v] of [
+    ['Висока', true],
+    ['Низька', false],
+  ]) {
+    const b = document.createElement('button');
+    b.className = 'pill' + (v === hiQ ? ' on' : '');
+    b.textContent = n;
+    b.onclick = () => setQ(v);
+    r.append(b);
+  }
+}
+
+export function init() {
+  $('#bPhoto').onclick = () => {
+    closeSheets();
+    document.body.classList.add('photo');
+    toast('Режим фото. Кнопка вгорі праворуч поверне інтерфейс');
+  };
+  $('#unphoto').onclick = () => document.body.classList.remove('photo');
+  $('#sSens').oninput = (ev) => {
+    SET.sens = +ev.target.value;
+    saveSet();
+    syncSet();
+  };
+  $('#sFov').oninput = (ev) => {
+    SET.fov = +ev.target.value;
+    saveSet();
+    syncSet();
+    applyView();
+  };
+  $('#sFps').onchange = (ev) => {
+    SET.fps = ev.target.checked;
+    saveSet();
+    applyView();
+  };
+  $('#sGrav').oninput = (ev) => setGravG(+ev.target.value);
+  $('#sWind').oninput = (ev) => {
+    SET.wind = +ev.target.value;
+    saveSet();
+    $('#oWind').textContent = SET.wind + ' м/с';
+  };
+  $('#aFreeze').onclick = () => {
+    let n = 0;
+    for (const e of ents)
+      for (const p of e.parts)
+        if (!p.frozen && p.mass > 0) {
+          setFrozen(p, true);
+          n++;
+        }
+    toast('Заморожено частин: ' + n);
+  };
+  $('#aThaw').onclick = () => {
+    for (const e of ents) for (const p of e.parts) if (p.frozen) setFrozen(p, false);
+    toast('Усе розморожено');
+  };
+  $('#aFire').onclick = () => {
+    let n = 0;
+    for (const e of ents)
+      if (e.fire > 0) {
+        e.fire = 0;
+        n++;
+      }
+    toast(n ? 'Загашено: ' + n : 'Нічого не горить');
+  };
+  $('#shCopy').onclick = () => {
+    const c = enc(snapshot());
+    $('#shareCode').value = c;
+    try {
+      navigator.clipboard.writeText(c).then(
+        () => toast('Код сцени скопійовано'),
+        () => toast('Скопіюй код із поля вручну'),
+      );
+    } catch (e) {
+      toast('Скопіюй код із поля вручну');
+    }
+  };
+  $('#shLoad').onclick = () => {
+    const t = $('#shareCode')
+      .value.trim()
+      .replace(/^PIS1:/, '');
+    if (!t) {
+      toast('Встав код сцени в поле');
+      return;
+    }
+    try {
+      const sv = JSON.parse(decodeURIComponent(escape(atob(t))));
+      restore(sv);
+      closeSheets();
+      toast('Сцену завантажено');
+    } catch (e) {
+      toast('Код пошкоджений або неповний');
+    }
+  };
+  $('#score').onclick = () => {
+    S.score = 0;
+    $('#score').style.display = 'none';
+    toast('Очки скинуто');
+  };
+  $('#bMenu').onclick = () => {
+    mpRenderBox();
+    renderFl();
+    renderMs();
+    renderMap();
+    renderSaves();
+    renderGrav();
+    renderWX();
+    renderQ();
+    renderTOD();
+    renderTS();
+    syncSet();
+    toggle('#menuSheet', '#bMenu');
+  };
+  $('#mClose').onclick = closeSheets;
+  $('#mClear').onclick = () => {
+    clearAll();
+    closeSheets();
+    toast('Усе прибрано');
+  };
+}
