@@ -26,6 +26,6 @@ export function setWalk(on) {
     world.removeBody(walk.b);
     walk = null;
   }
-  $('#bWalk').textContent = walk ? 'Політ' : 'Ходьба';
+  $('#bWalk span').textContent = walk ? 'Політ' : 'Ходьба';
   $('#mode').textContent = walk ? 'Ходьба' : 'Вільна камера';
 }

@@ -1,0 +1,22 @@
+// Категорії інвентаря. Предмет може бути в кількох; чого тут немає, те з плагінів.
+import { KIND } from '../entities/plants.js';
+
+export const CATS = {
+  item: {
+    Основне: ['crate', 'bigcrate', 'plank', 'plate', 'barrel', 'wall', 'glass', 'wheel', 'ball', 'bigball'],
+    Техніка: ['car', 'tank', 'drone', 'heli', 'plane', 'mobil', 'sani', 'ledyanka'],
+    Вибухи: ['xbarrel', 'dynamite', 'bomb', 'rocket', 'mine', 'cluster', 'gbomb', 'nuke', 'firework'],
+    Зброя: ['turret', 'cannon', 'salvo', 'snowgun', 'target'],
+    Живі: ['ragdoll', 'dog', 'chicken', 'penguin', 'robot', 'slime'],
+    Механізми: ['fan', 'magnet', 'tramp', 'conveyor', 'elevator', 'portals', 'gzone'],
+    Стихії: ['tornado', 'bhole', 'lava', 'pool'],
+    Розваги: ['bowling', 'goal', 'target', 'ball', 'bigball', 'tramp', 'firework', 'gift'],
+    Зима: ['snowman', 'rollball', 'rink', 'snowgun', 'gift', 'penguin', 'xmas', 'ledyanka', 'sani', 'mobil'],
+    Рослини: Object.keys(KIND),
+  },
+  tool: {
+    Рухати: ['grab', 'use', 'push', 'gravgun', 'freeze', 'antigrav', 'balloon', 'teleport'],
+    Стріляти: ['launcher', 'grenade', 'icegren', 'snowball', 'laser', 'water', 'fire', 'detonator'],
+    Будувати: ['build', 'weld', 'rope', 'axle', 'spring', 'thr', 'copy', 'paint', 'remove'],
+  },
+};

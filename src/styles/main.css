@@ -208,6 +208,7 @@ body > div {
 #dbar .pill {
   min-width: 84px;
 }
+.pill.red,
 #dbar .red {
   background: #c8322b;
 }
@@ -464,21 +465,23 @@ body.photo #mats {
   position: fixed;
   left: 50%;
   transform: translateX(-50%);
-  top: calc(var(--st) + 56px);
-  bottom: calc(var(--sb) + var(--s) + 22px);
-  width: min(94vw, 760px);
-  overflow: auto;
-  background: var(--pan);
+  top: calc(var(--st) + 6px);
+  bottom: calc(var(--sb) + var(--s) + 20px);
+  width: min(96vw, 860px);
+  max-height: 640px;
+  margin: auto 0;
+  overflow: hidden;
+  background: rgba(16, 20, 26, 0.93);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
   border-radius: 16px;
   padding: 12px 14px;
   display: none;
   box-shadow: 0 10px 30px #0007;
-  touch-action: pan-y;
 }
 .sheet.on {
-  display: block;
+  display: flex;
+  flex-direction: column;
 }
 body > .sheet {
   z-index: 4;
@@ -496,19 +499,16 @@ body > .sheet {
   display: flex;
   gap: 8px;
   align-items: center;
-  flex-wrap: wrap;
-  margin-bottom: 4px;
-}
-.head h2 {
-  margin-right: auto;
 }
 .tabs {
   display: flex;
   gap: 6px;
 }
 .tabs .pill {
-  min-height: 36px;
-  font-size: 13px;
+  background: #ffffff14;
+}
+.tabs .pill.on {
+  background: var(--acc);
 }
 .grid {
   display: grid;
@@ -516,6 +516,7 @@ body > .sheet {
   gap: 8px;
 }
 .it {
+  position: relative;
   background: #ffffff10;
   border-radius: 12px;
   padding: 6px 4px 8px;
@@ -525,7 +526,8 @@ body > .sheet {
   font-size: 12px;
   line-height: 1.2;
   text-align: center;
-  min-height: 96px;
+  align-content: start;
+  min-height: 92px;
 }
 .it img,
 .it svg {
@@ -540,6 +542,13 @@ body > .sheet {
 }
 .it:active {
   background: #ffffff26;
+}
+.it b {
+  position: absolute;
+  left: 7px;
+  top: 4px;
+  font-size: 11px;
+  color: var(--acc);
 }
 .it.in {
   box-shadow: inset 0 0 0 2px #ffffff40;
@@ -756,23 +765,35 @@ body.pc .slot:hover:not(.on) {
 }
 
 /* Вузьке вікно: кнопки вгорі не налазять на назву */
-@media (max-width: 700px) {
+@media (max-width: 720px) {
+  #top {
+    gap: 5px;
+  }
+  #top .pill {
+    min-height: 40px;
+    padding: 0 9px;
+    font-size: 13px;
+  }
+  #top .pill.sq {
+    width: 40px;
+    padding: 0;
+  }
+  #top .pill:not(.sq) svg {
+    margin-right: 5px;
+  }
+  body.pc #legend {
+    display: none;
+  }
+}
+@media (max-width: 560px) {
   #top {
     flex-wrap: wrap;
   }
   .brand {
     width: 100%;
   }
-  #top .pill {
-    min-height: 36px;
-    padding: 0 9px;
-    font-size: 13px;
-  }
   #fps {
     top: calc(var(--st) + 86px);
-  }
-  body.pc #legend {
-    display: none;
   }
 }
 
@@ -818,19 +839,6 @@ body.photo #clog {
   text-transform: uppercase;
 }
 
-/* Кнопка шейдера для сенсорного керування: на ПК є клавіша B. */
-#bFx {
-  position: fixed;
-  right: calc(var(--sr) + 8px);
-  top: calc(var(--st) + 58px);
-  z-index: 2;
-}
-body.pc #bFx,
-body.photo #bFx,
-body:has(.sheet.on) #bFx {
-  display: none;
-}
-
 #colorPick {
   position: fixed;
   left: 50%;
@@ -856,4 +864,187 @@ body:has(.sheet.on) #bFx {
 }
 #mats button {
   flex: none;
+}
+
+/* Іконки на кнопках */
+.pill svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vertical-align: -5px;
+  margin-right: 7px;
+}
+.pill.sq {
+  width: 44px;
+  padding: 0;
+  flex: none;
+}
+.pill.sq svg {
+  margin: 0;
+}
+body.drive #bInv,
+body.drive #bWalk {
+  display: none;
+}
+
+/* Інвентар: пошук, категорії, прокрутка лише самих предметів */
+.pane {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-width: thin;
+  scrollbar-color: #ffffff40 transparent;
+}
+#invFind {
+  flex: 1;
+  min-width: 90px;
+  height: 44px;
+  padding: 0 12px;
+  font: 16px Rubik, system-ui, sans-serif;
+  color: var(--ink);
+  background: #0b0e12;
+  border: 1px solid #ffffff22;
+  border-radius: 12px;
+}
+.sheet .head .pill:not(.on, .red),
+.sheet .row .pill:not(.on, .red),
+#menuSheet .pill:not(.on, .red) {
+  background: #ffffff14;
+}
+.cats {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  margin: 8px 0;
+  overflow-x: auto;
+  touch-action: pan-x;
+  scrollbar-width: none;
+}
+.cats::-webkit-scrollbar {
+  display: none;
+}
+.cats button {
+  flex: none;
+  min-height: 38px;
+  padding: 0 13px;
+  border-radius: 19px;
+  background: #ffffff10;
+  font-size: 13px;
+  font-weight: 600;
+}
+.cats button.on {
+  background: var(--ink);
+  color: #14181e;
+}
+
+/* Меню: розділи ліворуч */
+#menuSheet {
+  bottom: calc(var(--sb) + 6px);
+  padding: 0;
+}
+#menuSheet.on {
+  display: grid;
+  grid-template-columns: 158px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+#mNav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px;
+  overflow-y: auto;
+  touch-action: pan-y;
+  scrollbar-width: none;
+  background: #0003;
+}
+#mNav button {
+  flex: 1 0 36px;
+  max-height: 48px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: none;
+  text-align: left;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--dim);
+}
+#mNav button.on {
+  background: var(--acc);
+  color: #1a1006;
+}
+#mPane {
+  padding: 12px 16px 16px;
+}
+#mPane h3:first-child {
+  margin: 0 52px 6px 0;
+  min-height: 32px;
+  font-size: 17px;
+}
+#mPane section > p:first-child {
+  margin-right: 52px;
+}
+#mClose {
+  position: absolute;
+  right: 10px;
+  top: 8px;
+  z-index: 1;
+}
+body.pc .cats button:hover:not(.on),
+body.pc #mNav button:hover:not(.on),
+body.pc .sheet .pill:hover:not(.on, .red, :disabled) {
+  background: #3a424d;
+}
+
+/* З відкритою панеллю зайве ховається, а повідомлення видно поверх неї. */
+body:has(.sheet.on) :is(#joy, #lift, #hint, #mats, #cross, #look, #legend) {
+  display: none !important;
+}
+#toast {
+  z-index: 6;
+}
+body:has(.sheet.on) #toast {
+  top: auto;
+  bottom: calc(var(--sb) + var(--s) + 30px);
+}
+@media (max-width: 620px) {
+  #menuSheet.on {
+    grid-template-columns: 124px minmax(0, 1fr);
+  }
+  #mNav button {
+    padding: 0 8px;
+    font-size: 13px;
+  }
+  #invSheet .head {
+    flex-wrap: wrap;
+  }
+}
+/* На високому екрані верхня панель і клітинки лишаються видимими. */
+@media (min-height: 560px) {
+  .sheet,
+  #menuSheet {
+    top: calc(var(--st) + 58px);
+    bottom: calc(var(--sb) + var(--s) + 22px);
+    margin: 0;
+  }
+}
+@media (max-height: 420px) {
+  .it {
+    min-height: 78px;
+    padding: 4px 4px 6px;
+  }
+  .it img {
+    width: 46px;
+    height: 46px;
+  }
+  .it svg {
+    width: 28px;
+    height: 28px;
+    margin: 9px;
+  }
 }

@@ -5,7 +5,7 @@ import { $, toast } from '../core/dom.js';
 import { SET, saveSet } from '../core/settings.js';
 import { ents } from '../entities/core.js';
 import { setFrozen } from '../entities/modifiers.js';
-import { clearAll, enc, readSave, restore, snapshot } from '../game/saves.js';
+import { enc, readSave, restore, snapshot } from '../game/saves.js';
 import { renderMs } from '../missions/missions.js';
 import { mpRenderBox } from '../multiplayer/room.js';
 import { TOD, setTOD } from '../render/environment.js';
@@ -15,7 +15,9 @@ import { hiQ, setQ } from '../render/quality.js';
 import { cam } from '../render/renderer.js';
 import { FX, fxMode, nextFx, setFx } from '../render/screen-fx.js';
 import { WXN, setWeather } from '../render/weather.js';
-import { closeSheets, pillRow, toggle } from './panels.js';
+import { renderPl } from '../plugins/plugins.js';
+import { resetHot } from './hotbar.js';
+import { closeSheets, pillRow, toggle, twice } from './panels.js';
 import { refreshPointer } from './pointer.js';
 import { forestMode, regrowForest, setForest } from '../world/forest.js';
 import { GRASS, grassMode, grassVal, setGrass, setGrassVal } from '../world/grass.js';
@@ -143,7 +145,7 @@ function renderSaves() {
     const bs = document.createElement('button');
     bs.className = 'pill';
     bs.textContent = 'Зберегти';
-    bs.onclick = () => {
+    const save = () => {
       try {
         localStorage.setItem('pis_save_' + i, JSON.stringify(snapshot(true)));
         toast('Збережено в слот ' + i);
@@ -152,6 +154,9 @@ function renderSaves() {
         toast('Не вдалося зберегти: браузер не дав доступу до пам’яті');
       }
     };
+    // Зайнятий слот перезаписується лише після другого натискання.
+    if (sv) twice(bs, 'Перезаписати?', save);
+    else bs.onclick = save;
     const bl = document.createElement('button');
     bl.className = 'pill';
     bl.textContent = 'Завантажити';
@@ -217,6 +222,17 @@ export function renderQ() {
     b.onclick = () => setQ(v);
     r.append(b);
   }
+}
+
+// Розділ меню; відкритий розділ лишається тим самим до перезапуску.
+function showTab(n) {
+  for (const s of document.querySelectorAll('#mPane section')) s.hidden = s.dataset.tab !== n;
+  for (const b of $('#mNav').children) {
+    const on = b.textContent === n;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-current', on);
+  }
+  $('#mPane').scrollTop = 0;
 }
 
 export function init() {
@@ -342,6 +358,7 @@ export function init() {
   };
   $('#bMenu').onclick = () => {
     mpRenderBox();
+    renderPl();
     renderInput();
     renderFl();
     renderMs();
@@ -360,9 +377,12 @@ export function init() {
     toggle('#menuSheet', '#bMenu');
   };
   $('#mClose').onclick = closeSheets;
-  $('#mClear').onclick = () => {
-    clearAll();
-    closeSheets();
-    toast('Усе прибрано');
-  };
+  $('#hotDef').onclick = resetHot;
+  for (const s of document.querySelectorAll('#mPane section')) {
+    const b = document.createElement('button');
+    b.textContent = s.dataset.tab;
+    b.onclick = () => showTab(s.dataset.tab);
+    $('#mNav').append(b);
+  }
+  showTab('Гра разом');
 }

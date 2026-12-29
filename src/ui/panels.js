@@ -3,13 +3,12 @@ import { S } from '../core/state.js';
 import { $, toast } from '../core/dom.js';
 import { ents, hist, removeEnt } from '../entities/core.js';
 import { clearAll } from '../game/saves.js';
-import { renderPl } from '../plugins/plugins.js';
-import { renderInv } from './hotbar.js';
+import { openInv } from './hotbar.js';
 import { unlock } from './pointer.js';
 
 export function closeSheets() {
-  for (const s of ['#invSheet', '#plugSheet', '#menuSheet']) $(s).classList.remove('on');
-  for (const b of ['#bInv', '#bPlug', '#bMenu']) $(b).classList.remove('on');
+  for (const s of ['#invSheet', '#menuSheet']) $(s).classList.remove('on');
+  for (const b of ['#bInv', '#bMenu']) $(b).classList.remove('on');
 }
 
 export const sheetOpen = () => !!document.querySelector('.sheet.on');
@@ -23,6 +22,29 @@ export function toggle(sheet, btn) {
     $(sheet).classList.add('on');
     $(btn).classList.add('on');
   }
+}
+
+// Кнопка, яка стирає щось: спрацьовує лише з другого натискання.
+export function twice(b, ask, f) {
+  let t = 0,
+    was;
+  const back = () => {
+    t = 0;
+    b.textContent = was;
+    b.classList.remove('red');
+  };
+  b.onclick = () => {
+    if (t) {
+      clearTimeout(t);
+      back();
+      f();
+      return;
+    }
+    was = b.textContent;
+    b.textContent = ask;
+    b.classList.add('red');
+    t = setTimeout(back, 2500);
+  };
 }
 
 function goFull() {
@@ -59,21 +81,15 @@ export const pillRow = (id, items, cur, fn) => {
 
 export function init() {
   $('#bInv').onclick = () => {
-    if (S.ctl) return;
-    renderInv();
-    toggle('#invSheet', '#bInv');
-  };
-  $('#bPlug').onclick = () => {
-    renderPl();
-    toggle('#plugSheet', '#bPlug');
+    if (!S.ctl) openInv();
   };
   $('#bCloseI').onclick = closeSheets;
-  $('#pClose').onclick = closeSheets;
-  $('#bClear').onclick = () => {
-    clearAll();
-    closeSheets();
-    toast('Усе прибрано');
-  };
+  for (const b of ['#bClear', '#mClear'])
+    twice($(b), 'Точно прибрати?', () => {
+      clearAll();
+      closeSheets();
+      toast('Усе прибрано');
+    });
   $('#bUndo').onclick = () => {
     while (hist.length) {
       const e = hist.pop();

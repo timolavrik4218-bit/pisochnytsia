@@ -161,7 +161,10 @@ export function init() {
     el.addEventListener('pointerleave', off);
   }
   addEventListener('keydown', (ev) => {
-    if (ev.target.closest && ev.target.closest('textarea,input')) return;
+    if (ev.target.closest && ev.target.closest('textarea,input')) {
+      if (ev.code === 'Escape' && ev.target.closest('.sheet')) closeSheets();
+      return;
+    }
     if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
     kb[ev.code] = true;
     if (/^(Arrow|Space)/.test(ev.code) && !sheetOpen()) ev.preventDefault();

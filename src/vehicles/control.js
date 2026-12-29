@@ -23,6 +23,7 @@ export function control(e) {
   if (e.engF) engStart();
   closeSheets();
   $('#hot').style.display = 'none';
+  document.body.classList.add('drive');
   const bar = $('#dbar');
   bar.innerHTML = '';
   for (const [n, f, red] of e.buttons) {
@@ -53,6 +54,7 @@ export function exitCtl() {
     }
   }
   $('#hot').style.display = '';
+  document.body.classList.remove('drive');
   $('#dbar').style.display = 'none';
   $('#cross').style.display = '';
   $('#mode').textContent = walk ? 'Ходьба' : 'Вільна камера';
