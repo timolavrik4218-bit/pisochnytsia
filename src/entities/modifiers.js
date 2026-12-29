@@ -79,6 +79,7 @@ export function setFrozen(part, f, noTint) {
     b.wakeUp();
   }
   b.updateMassProperties();
+  if (b.ent && b.ent.plant) return; // рослина в землі не замерзла, а росте
   part.mesh.traverse((o) => {
     if (!o.isMesh || (f && noTint)) return;
     if (!o.userData.own) {

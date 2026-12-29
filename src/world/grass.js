@@ -15,8 +15,9 @@ import { mapSolids } from './map.js';
 const N = 256, // клітинок на сторону
   C = 0.2, // розмір клітинки, м
   L = N * C,
-  M = N - 1,
-  H = 0.34; // висота трави, м
+  M = N - 1;
+
+let H = 0.6; // висота трави, м (з меню)
 
 const bx = new Float32Array(N * N), // нахил
   bz = new Float32Array(N * N),
@@ -48,6 +49,9 @@ const U = {
   uTime: { value: 0 },
   uWind: { value: 0 },
   uSnow: { value: 0 },
+  uHigh: { value: H },
+  uVar: { value: 0 }, // наскільки стебла різні: 0 — однакові
+  uWide: { value: 1 },
 };
 
 function touch(i) {
@@ -243,7 +247,7 @@ function feet(id, x, y, z, yaw, dt) {
     side = Math.floor(s.d / 0.7) % 2 ? 1 : -1,
     v = go ? { x: (dx / m) * 2, z: (dz / m) * 2 } : none;
   for (const f of go ? [side] : [-1, 1])
-    disc(x + Math.cos(yaw) * 0.14 * f, z - Math.sin(yaw) * 0.14 * f, 0.2, y, v, Math.min(1, dt * 28));
+    disc(x + Math.cos(yaw) * 0.14 * f, z - Math.sin(yaw) * 0.14 * f, 0.12 + H * 0.14, y, v, Math.min(1, dt * 28));
 }
 
 /* Повітря: гвинти, вентилятор, торнадо, вибухи */
@@ -406,6 +410,7 @@ function springs(dt) {
 
 function tuft(blades, seg, w) {
   const pos = [],
+    side = [],
     lean = [],
     idx = [];
   for (let b = 0; b < blades; b++) {
@@ -415,13 +420,14 @@ function tuft(blades, seg, w) {
       cz = Math.sin(a) * r,
       wx = -Math.sin(a + 0.6) * w,
       wz = Math.cos(a + 0.6) * w,
-      tall = 0.7 + 0.3 * ((b * 0.37 + 0.4) % 1),
+      tall = 0.62 + 0.38 * ((b * 0.37 + 0.4) % 1),
       s = pos.length / 3;
     for (let j = 0; j <= seg; j++) {
       const t = j / seg,
         k = (1 - t * t) * 0.5;
-      for (const side of j === seg ? [0] : [-1, 1]) {
-        pos.push(cx + wx * k * side, t, cz + wz * k * side);
+      for (const s of j === seg ? [0] : [-1, 1]) {
+        pos.push(cx, t, cz);
+        side.push(wx * k * s, 0, wz * k * s);
         lean.push(Math.cos(a) * 0.32, Math.sin(a) * 0.32, tall);
       }
       if (j < seg - 1) idx.push(s + j * 2, s + j * 2 + 1, s + j * 2 + 2, s + j * 2 + 1, s + j * 2 + 3, s + j * 2 + 2);
@@ -430,11 +436,13 @@ function tuft(blades, seg, w) {
   }
   const g = new THREE.InstancedBufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(side, 3));
   g.setAttribute('aLean', new THREE.Float32BufferAttribute(lean, 3));
   g.setIndex(idx);
   return g;
 }
+
+const MORE = 1.6; // найбільша густота з меню
 
 const FIELD = `
 uniform sampler2D uField;
@@ -447,21 +455,21 @@ vec4 field(vec2 p) {
 }
 `;
 
-function layer(R, blades, seg, width, high, density) {
+function layer(R, blades, seg, width, density) {
   const geo = tuft(blades, seg, width),
-    max = density[0],
+    max = density[0] * MORE,
     off = new Float32Array(max * 4);
   for (let i = 0; i < max; i++) {
     off[i * 4] = Math.random();
     off[i * 4 + 1] = Math.random();
     off[i * 4 + 2] = Math.random() * 6.28;
-    off[i * 4 + 3] = 0.65 + Math.random() * 0.55;
+    off[i * 4 + 3] = Math.random();
   }
   geo.setAttribute('aOff', new THREE.InstancedBufferAttribute(off, 4));
   const at = { value: new THREE.Vector2() };
   const mat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
   mat.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, U, { uAt: at, uR: { value: R }, uHigh: { value: high } });
+    Object.assign(s.uniforms, U, { uAt: at, uR: { value: R } });
     s.vertexShader = s.vertexShader
       .replace(
         '#include <common>',
@@ -471,6 +479,8 @@ attribute vec3 aLean;
 uniform vec2 uAt;
 uniform float uR;
 uniform float uHigh;
+uniform float uVar;
+uniform float uWide;
 uniform float uTime;
 uniform float uWind;
 varying vec4 vG;
@@ -486,7 +496,9 @@ float fade = 1.0 - smoothstep(R * 0.72, R, max(e.x, e.y));
 vec4 f = field(root);
 float t = position.y, cr = cos(aOff.z), sr = sin(aOff.z);
 mat2 rot = mat2(cr, sr, -sr, cr);
-float h = uHigh * aOff.w * aLean.z * f.z * fade;
+float patches = 0.5 + 0.25 * sin(root.x * 0.9 + sin(root.y * 0.7) * 1.6) + 0.25 * sin(root.y * 1.1 + sin(root.x * 0.6) * 1.9);
+float tall = 0.3 + (0.35 + 1.05 * aOff.w * aOff.w) * (0.45 + 1.1 * patches);
+float h = uHigh * mix(1.0, tall, uVar) * aLean.z * f.z * fade;
 float gust = sin(root.x * 0.45 - uTime * 1.7 + sin(root.y * 0.3)) * 0.5 + sin(root.x * 1.9 + root.y * 1.3 - uTime * 3.7) * 0.25;
 vec2 sway = vec2(0.05 + gust * 0.06, gust * 0.03) + uWind * vec2(0.045 + gust * 0.03, gust * 0.012);
 float down = min(1.0, length(f.xy));
@@ -494,7 +506,7 @@ vec2 b = rot * aLean.xy * (1.0 - down * 0.5) + sway * (1.0 - down * 0.8) + f.xy;
 float a = min(length(b), 1.12);
 b /= max(length(b), 1e-4);
 float ang = a * 1.38 * (0.35 + 0.65 * t);
-vec2 q = root + rot * position.xz * step(0.01, h) + b * (h * t * sin(ang));
+vec2 q = root + rot * (position.xz * (1.0 + uHigh) + normal.xz * uWide) * step(0.01, h) + b * (h * t * sin(ang));
 vec3 transformed = vec3(q.x, h * t * cos(ang) + 0.004, q.y);
 vG = vec4(t, fract(aOff.w * 37.3), f.w, down);`,
       );
@@ -522,7 +534,7 @@ diffuseColor.rgb = mix(gc, vec3(0.018, 0.014, 0.01), vG.z);`,
 }
 
 // Ближче густі тонкі стебла, далі рідші й ширші.
-const layers = [layer(8.5, 5, 2, 0.019, H * 1.1, [8000, 3400]), layer(25, 4, 1, 0.05, H, [11000, 5200])];
+const layers = [layer(8.5, 5, 3, 0.021, [8000, 3400]), layer(25, 4, 2, 0.05, [11000, 5200])];
 
 // Землю під травою теж змінює сітка: сліди темніші, згарище чорне.
 export function groundShader(mat) {
@@ -557,6 +569,34 @@ export function setGrass(i) {
   saveSet();
 }
 
+// Повзунки меню: висота в см, решта у відсотках.
+export const GRASS = {
+  gh: { min: 10, max: 200, step: 5, def: 80 },
+  gv: { min: 0, max: 100, step: 5, def: 80 },
+  gd: { min: 20, max: 160, step: 10, def: 100 },
+  gw: { min: 50, max: 250, step: 10, def: 100 },
+};
+
+export const grassVal = (k) => {
+  const { min, max, def } = GRASS[k],
+    v = SET[k];
+  return Number.isFinite(v) ? Math.max(min, Math.min(max, v)) : def;
+};
+
+function applyGrass() {
+  H = U.uHigh.value = grassVal('gh') / 100;
+  U.uVar.value = grassVal('gv') / 100;
+  U.uWide.value = (grassVal('gw') / 100) * Math.sqrt(0.5 + H);
+}
+
+applyGrass();
+
+export function setGrassVal(k, v) {
+  SET[k] = v;
+  saveSet();
+  applyGrass();
+}
+
 const fwd = new THREE.Vector3();
 
 export function grassTick(dt) {
@@ -568,6 +608,7 @@ export function grassTick(dt) {
   const near = (p, r) => Math.abs(p.x - U.uMid.value.x) < L / 2 + r && Math.abs(p.z - U.uMid.value.y) < L / 2 + r;
   for (const e of ents) {
     if (e.dead) continue;
+    if (e.plant && e.parts[0].frozen) continue; // дерево чи кущ росте, траву не мне
     for (const p of e.parts) {
       const b = p.body;
       if (b.position.y > 6 || !near(b.position, 4) || b.collisionFilterGroup === 0) continue;
@@ -575,7 +616,7 @@ export function grassTick(dt) {
       // М'ячі й кулі в траві котяться важче.
       const s = b.shapes[0];
       if (!e.remote && !e.vehicle && p.mass > 0 && !p.frozen && s.radius && !s.height && b.position.y < s.radius + 0.15) {
-        const c = Math.max(0, 1 - 0.55 * dt);
+        const c = Math.max(0, 1 - Math.min(1.4, 0.25 + H * 0.5) * dt);
         b.velocity.x *= c;
         b.velocity.z *= c;
         b.angularVelocity.scale(c, b.angularVelocity);
@@ -596,7 +637,8 @@ export function grassTick(dt) {
   cam.getWorldDirection(fwd);
   for (const l of layers) {
     l.m.visible = g < 2 && cam.position.y < 45;
-    l.m.geometry.instanceCount = Math.round((l.density[g] || 0) * pace.grass);
+    // Висока трава сама густіше закриває землю, тож стебел треба менше.
+    l.m.geometry.instanceCount = Math.round((l.density[g] || 0) * (grassVal('gd') / 100) * pace.grass * Math.min(1, Math.sqrt(0.6 / H)));
     // Зсуваємо латку вперед, щоб не малювати траву за спиною.
     l.at.set(cam.position.x + fwd.x * l.R * 0.55, cam.position.z + fwd.z * l.R * 0.55);
   }

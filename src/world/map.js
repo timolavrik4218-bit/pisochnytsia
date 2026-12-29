@@ -9,6 +9,7 @@ import { MT, std } from '../render/materials.js';
 import { scene } from '../render/renderer.js';
 import { NM, RM, TX } from '../render/textures.js';
 import { renderMap } from '../ui/menu.js';
+import { refreshForest } from './forest.js';
 import { groundShader, regrow } from './grass.js';
 
 export const statics = [];
@@ -127,5 +128,6 @@ export function setMap(clean) {
     if (o.L) o.L.visible = !clean;
   }
   regrow();
+  refreshForest();
   if ($('#menuSheet').classList.contains('on')) renderMap();
 }

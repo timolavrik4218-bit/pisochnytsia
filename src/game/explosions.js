@@ -13,6 +13,7 @@ import { MT } from '../render/materials.js';
 import { fx, puff, scG, scorches } from '../render/particles.js';
 import { cam, scene } from '../render/renderer.js';
 import { exitCtl } from '../vehicles/control.js';
+import { forestBlast } from '../world/forest.js';
 import { grassBlast } from '../world/grass.js';
 
 export function explode(p, power) {
@@ -53,6 +54,7 @@ export function explode(p, power) {
       if (S.ctl === e) exitCtl();
     }
   }
+  forestBlast(p, power);
   const m = new THREE.Mesh(
     new THREE.SphereGeometry(1, 20, 14),
     new THREE.MeshBasicMaterial({ color: 0xffb347, transparent: true, opacity: 1, depthWrite: false }),

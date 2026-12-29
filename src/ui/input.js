@@ -16,6 +16,7 @@ import { lz } from '../tools/beams.js';
 import { beam, dropGrab } from '../tools/grab.js';
 import { tap, useAt } from '../tools/tap.js';
 import { exitCtl } from '../vehicles/control.js';
+import { awaken } from '../world/forest.js';
 import { curTool, selectSlot, stepSlot } from './hotbar.js';
 import { closeSheets, sheetOpen } from './panels.js';
 import { canLock, initPointer, lock, locked } from './pointer.js';
@@ -237,6 +238,10 @@ export function init() {
     ptrs.set(ev.pointerId, p);
     if (!S.ctl && curTool() === 'grab' && !S.grab) {
       const h = hitAt(X, Y);
+      if (h.wild != null) {
+        h.ent = awaken(h.wild);
+        h.part = 0;
+      }
       if (h.ent) {
         const part = h.ent.parts[h.part];
         if (part && part.mass > 0) {

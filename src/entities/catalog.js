@@ -38,6 +38,7 @@ import {
 } from './explosives.js';
 import { blackHole, holeVis, lava, lavaVis, pool, poolVis, tornado, tornadoVis } from './nature.js';
 import { chickVis, chicken, dog, dogVis, robot, robotVis, slime, slimeVis } from './npc.js';
+import { KIND, SIZES, plant, plantVis } from './plants.js';
 import {
   balloon,
   barrel,
@@ -145,6 +146,7 @@ export const SP = [
     vis: () => mesh(new THREE.SphereGeometry(1.5, 28, 18), MT.ball),
     make: (p) => ballEnt('Великий м’яч', 1.5, { x: p.x, y: p.y + 1.55, z: p.z }, MT.ball, 15, true),
   },
+  ...Object.keys(KIND).map((k) => ({ id: k, name: KIND[k].name, vis: () => plantVis(k), make: (p) => plant(p, k) })),
 ];
 
 // Те, чого немає в інвентарі, але має бачити друг.
@@ -168,6 +170,9 @@ const XTRA = {
   pin: { make: (p) => pin(p) },
   bball: { make: (p) => bball(p) },
 };
+
+// Менші й більші рослини з лісу.
+for (const k in KIND) for (const z in SIZES) if (z) XTRA[k + z] = { make: (p) => plant(p, k, SIZES[z]) };
 
 export function place(id, p) {
   const d = SP.find((x) => x.id === id) || XTRA[id];

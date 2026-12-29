@@ -31,6 +31,7 @@ import { joy, kb, keys, ptrs } from '../ui/input.js';
 import { portrait } from '../ui/panels.js';
 import { rigDrive } from '../vehicles/rig.js';
 import { evts } from '../world/events.js';
+import { forestTick, wildName } from '../world/forest.js';
 import { grassTick } from '../world/grass.js';
 
 function contactExtra(c) {
@@ -497,6 +498,7 @@ export function frame(now) {
       const h = hitAt(innerWidth / 2, innerHeight / 2);
       if (h.ent && h.distance < 40)
         t = h.ent.kind + (h.ent.fire > 0 ? ' · горить' : '') + (h.ent.nograv ? ' · невагомий' : '');
+      else if (h.wild != null && h.distance < 40) t = wildName(h.wild);
     }
     const el = $('#look');
     if (el.textContent !== t) el.textContent = t;
@@ -520,6 +522,7 @@ export function frame(now) {
       applyEnv(cycEnv(S.cycT));
     }
   }
+  forestTick(pdt);
   grassTick(pdt);
   livingTick();
   lightsTick();

@@ -9,7 +9,8 @@ import { addLink, links, mkAnchor, mkHinge, mkSpring, removeLink } from '../phys
 import { TOD, setTOD } from '../render/environment.js';
 import { puff } from '../render/particles.js';
 import { WXN, setWeather } from '../render/weather.js';
-import { renderTS, renderWX } from '../ui/menu.js';
+import { renderForest, renderTS, renderWX } from '../ui/menu.js';
+import { forestMode, setForest } from '../world/forest.js';
 import { gravG, setGravG } from '../world/gravity.js';
 import { setMap } from '../world/map.js';
 import { chatLine } from './chat.js';
@@ -51,9 +52,10 @@ const now = () => ({
   t: SET.tod,
   m: SET.map ? 1 : 0,
   s: SET.slow ? 1 : 0,
+  f: forestMode(),
 });
 
-let known = now(),
+let known = {},
   ready = false, // чи отримано світ кімнати
   rev = 0, // номер зміни світу: старіші знімки не застосовуємо
   age = 0,
@@ -85,6 +87,11 @@ function applyWorld(d, who) {
     saveSet();
     if (open('#menuSheet')) renderTS();
     say(d.s ? 'сповільнений час' : 'звичайний час');
+  }
+  if ([0, 1, 2].includes(d.f) && d.f !== forestMode()) {
+    setForest(d.f);
+    if (open('#menuSheet')) renderForest();
+    say(['багато дерев', 'мало дерев', 'без дерев'][d.f]);
   }
   for (const k in known) if (k in d) known[k] = now()[k];
 }

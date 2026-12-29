@@ -16,6 +16,7 @@ import { dropGrab } from '../tools/grab.js';
 import { exitCtl } from '../vehicles/control.js';
 import { popEnt, shatterEnt } from '../entities/props.js';
 import { quake } from '../world/events.js';
+import { forestHello, forestOn } from '../world/forest.js';
 import { chatLine, initChat, openChat } from './chat.js';
 import { openRoom } from './net.js';
 import { cluster, syncFrame, syncHello, syncOn, syncStart, syncStop, syncTick } from './sync.js';
@@ -315,8 +316,10 @@ function mpOn(t, d, msg) {
     const items = ents.filter((e) => e.mid && e.own === MP.me && !e.dead).map(mpEnc);
     for (const c of mpChunks(items)) mpEmit('ents', { e: c });
     syncHello(mpEmit, MP);
+    forestHello(mpEmit);
   } else if (t === 'ev') {
     if (d.i === 1) quake();
+    if (d.i === 2) forestOn(d);
   } else if (t === 'chat') {
     if (typeof d.t === 'string' && d.t.trim()) {
       const p = MP.room.peers().find((q) => q.peer === msg.peer);

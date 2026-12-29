@@ -22,6 +22,7 @@ import { renderHot } from './ui/hotbar.js';
 import { makeIcons } from './ui/icons.js';
 import { applyView } from './ui/menu.js';
 import { setMap } from './world/map.js';
+import { initForest } from './world/forest.js';
 import { init as initEvents } from './world/events.js';
 import { init as initHotbar } from './ui/hotbar.js';
 import { init as initInput } from './ui/input.js';
@@ -41,6 +42,7 @@ initMenu();
 initRoom();
 initQuality();
 
+initForest();
 makeIcons(SP);
 cam.position.set(0, 3.2, 12);
 setQ(hiQ);

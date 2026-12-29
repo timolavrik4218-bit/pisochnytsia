@@ -7,12 +7,14 @@ import { addThr, applyPaint, setFrozen } from '../entities/modifiers.js';
 import { addLink, links, mkAnchor, mkHinge, mkSpring, removeLink } from '../physics/links.js';
 import { cam } from '../render/renderer.js';
 import { exitCtl } from '../vehicles/control.js';
+import { goneList, regrowForest, restoreForest } from '../world/forest.js';
 import { gravG, setGrav, setGravG } from '../world/gravity.js';
 
 export function clearAll() {
   for (const e of ents.slice()) removeEnt(e);
   for (const l of links.slice()) removeLink(l);
   hist.length = 0;
+  regrowForest();
 }
 
 export function snapshot() {
@@ -23,6 +25,7 @@ export function snapshot() {
     t: Date.now(),
     cam: [cam.position.x, cam.position.y, cam.position.z, S.yaw, S.pitch].map(r),
     gg: gravG,
+    tr: goneList(),
     e: list.map((e) => [
       e.sid,
       e.parts.map((p) => {
@@ -119,6 +122,7 @@ export function restore(sv) {
     const L = addLink(l.t, { ent: A, part: l.a[1] }, B ? { ent: B, part: l.b[1] } : null, c, anchor);
     if (l.h) L.h = l.h;
   }
+  restoreForest(sv.tr);
   hist.length = 0;
 }
 

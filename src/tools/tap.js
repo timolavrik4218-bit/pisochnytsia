@@ -19,6 +19,8 @@ import { cam } from '../render/renderer.js';
 import { bmat } from '../ui/build-bar.js';
 import { cur } from '../ui/hotbar.js';
 import { findE } from '../ui/icons.js';
+import { topple } from '../entities/plants.js';
+import { awaken, nudge } from '../world/forest.js';
 import { makeAxle, tryRig } from '../vehicles/rig.js';
 
 function spawn(d, x, y) {
@@ -50,20 +52,28 @@ function spawn(d, x, y) {
   }
 }
 
+// Ці інструменти перетворюють рослину лісу на звичайний предмет.
+const WAKE = new Set(
+  'rope spring weld axle balloon push gravgun antigrav fire thr copy paint freeze remove'.split(' '),
+);
+
 // Дія з предметом: сісти за кермо, увімкнути, підпалити гніт.
 function useEnt(h) {
   const e = h.ent;
   if (tryRig(e)) return;
   if (e.hasThr) {
     e.thrOn = !e.thrOn;
+    if (e.plant && e.thrOn && e.parts[0].frozen) setFrozen(e.parts[0], false);
     toast(e.thrOn ? 'Двигуни увімкнено' : 'Двигуни вимкнено');
-  } else if (e.use) e.use(h);
+  } else if (e.plant) nudge(h, 1.5);
+  else if (e.use) e.use(h);
   else toast(e.kind + ': нічого вмикати');
 }
 
 // Права кнопка миші: «Дія» без зміни інструмента.
 export function useAt(x, y) {
   const h = hitAt(x, y);
+  if (h.wild != null) nudge(h, 1.5);
   if (!h.ent) return;
   mpClaim(h.ent);
   useEnt(h);
@@ -79,6 +89,16 @@ export function tap(x, y) {
     return;
   }
   const h = hitAt(x, y);
+  if (h.wild != null) {
+    if (o.id === 'use') {
+      nudge(h, 1.5);
+      return;
+    }
+    if (WAKE.has(o.id)) {
+      h.ent = awaken(h.wild);
+      h.part = 0;
+    }
+  }
   if (h.ent && o.id !== 'copy' && o.id !== 'teleport')
     mpClaim(h.ent, ['rope', 'spring', 'weld', 'axle', 'balloon'].includes(o.id));
   if (o.onTap) {
@@ -272,6 +292,7 @@ export function tap(x, y) {
   if (tool === 'antigrav') {
     const e = h.ent;
     e.nograv = !e.nograv;
+    if (e.plant && e.nograv && e.parts[0].frozen) setFrozen(e.parts[0], false);
     for (const pt of e.parts) pt.body.wakeUp();
     toast(e.kind + (e.nograv ? ': невагомість' : ': знову важкий'));
     return;
@@ -312,10 +333,12 @@ export function tap(x, y) {
     }
     const n = place(e.sid, new CANNON.Vec3(0, 0, 0));
     if (!n || !n.parts) return;
-    const up = e.parts.length > 1 ? 2.6 : 1.6;
+    const up = e.plant ? 0 : e.parts.length > 1 ? 2.6 : 1.6,
+      aside = e.plant ? (e.plant.k === 'bush' ? 1.6 : 4) : 0;
+    if (e.plant && !e.parts[0].frozen) setFrozen(n.parts[0], false);
     n.parts.forEach((p, i) => {
       const o = e.parts[i] || e.parts[0];
-      p.body.position.set(o.body.position.x, o.body.position.y + up, o.body.position.z);
+      p.body.position.set(o.body.position.x + aside, o.body.position.y + up, o.body.position.z);
       p.body.quaternion.copy(o.body.quaternion);
       p.body.wakeUp();
     });
@@ -337,6 +360,7 @@ export function tap(x, y) {
   if (tool === 'use') {
     useEnt(h);
   } else if (tool === 'push') {
+    if (e.plant && part.frozen) nudge(h, 2.5);
     if (part.frozen || part.mass <= 0) return;
     const b = part.body,
       k = Math.min(part.mass, 40) * 14;
@@ -346,7 +370,8 @@ export function tap(x, y) {
       new CANNON.Vec3(h.point.x, h.point.y, h.point.z),
     );
   } else if (tool === 'freeze') {
-    setFrozen(part, !part.frozen);
+    if (e.plant && part.frozen) topple(e, h.dir.x, h.dir.z, 0);
+    else setFrozen(part, !part.frozen);
   } else if (tool === 'remove') {
     removeEnt(e);
   }

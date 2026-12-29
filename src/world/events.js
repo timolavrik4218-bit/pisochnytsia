@@ -6,6 +6,7 @@ import { $, toast } from '../core/dom.js';
 import { place } from '../entities/catalog.js';
 import { ballEnt, bodiesFor, hist } from '../entities/core.js';
 import { slime } from '../entities/npc.js';
+import { forestShake } from './forest.js';
 import { msFwd } from '../missions/missions.js';
 import { MT } from '../render/materials.js';
 import { puff } from '../render/particles.js';
@@ -20,6 +21,7 @@ export function quake() {
     t: 6,
     f(dt) {
       S.shake = Math.max(S.shake, 0.12);
+      forestShake(dt);
       bodiesFor((bd, ms, t) => {
         if (!t) return;
         bd.velocity.x += (Math.random() - 0.5) * 28 * dt;

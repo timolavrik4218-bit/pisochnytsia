@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { pick } from '../entities/core.js';
 import { cam } from '../render/renderer.js';
+import { wildMeshes } from '../world/forest.js';
 import { statics } from '../world/map.js';
 
 export const rc = new THREE.Raycaster();
@@ -17,7 +18,7 @@ export function hitAt(x, y) {
   setRay(x, y);
   const dir = rc.ray.direction.clone(),
     origin = rc.ray.origin.clone();
-  const hs = rc.intersectObjects(pick.concat(statics), true);
+  const hs = rc.intersectObjects(pick.concat(statics, wildMeshes), true);
   if (!hs.length) return { dir, origin };
   const h = hs[0];
   const n = h.face
@@ -25,6 +26,7 @@ export function hitAt(x, y) {
     : new THREE.Vector3(0, 1, 0);
   return {
     ent: h.object.userData.ent || null,
+    wild: h.object.userData.wild ? h.object.userData.wild[h.instanceId] : null, // рослина лісу
     part: h.object.userData.part | 0,
     point: h.point.clone(),
     distance: h.distance,

@@ -17,7 +17,8 @@ import { FX, fxMode, nextFx, setFx } from '../render/screen-fx.js';
 import { WXN, setWeather } from '../render/weather.js';
 import { closeSheets, pillRow, toggle } from './panels.js';
 import { refreshPointer } from './pointer.js';
-import { grassMode, setGrass } from '../world/grass.js';
+import { forestMode, regrowForest, setForest } from '../world/forest.js';
+import { GRASS, grassMode, grassVal, setGrass, setGrassVal } from '../world/grass.js';
 import { gravG, setGravG } from '../world/gravity.js';
 import { setMap } from '../world/map.js';
 
@@ -56,6 +57,21 @@ function renderGrass() {
     setGrass(i);
     renderGrass();
     toast(['Густа трава', 'Рідка трава: гра працює швидше', 'Лише земля, без стебел'][i]);
+  });
+  for (const k in GRASS) {
+    const id = k[0].toUpperCase() + k[1],
+      s = $('#s' + id);
+    Object.assign(s, { min: GRASS[k].min, max: GRASS[k].max, step: GRASS[k].step });
+    s.value = grassVal(k);
+    $('#o' + id).textContent = grassVal(k) + (k === 'gh' ? ' см' : '%');
+  }
+}
+
+export function renderForest() {
+  pillRow('#foRow', ['Багато', 'Мало', 'Без дерев'], forestMode(), (i) => {
+    setForest(i);
+    renderForest();
+    toast(['Багато дерев і кущів', 'Дерев і кущів менше', 'Дерева й кущі прибрано'][i]);
   });
 }
 
@@ -225,6 +241,20 @@ export function init() {
     saveSet();
     $('#oWind').textContent = SET.wind + ' м/с';
   };
+  for (const k in GRASS)
+    $('#s' + k[0].toUpperCase() + k[1]).oninput = (ev) => {
+      setGrassVal(k, +ev.target.value);
+      renderGrass();
+    };
+  $('#grDef').onclick = () => {
+    for (const k in GRASS) setGrassVal(k, GRASS[k].def);
+    renderGrass();
+    toast('Трава знову звичайна');
+  };
+  $('#foGrow').onclick = () => {
+    regrowForest();
+    toast('Дерева й кущі знову ростуть');
+  };
   $('#aFreeze').onclick = () => {
     let n = 0;
     for (const e of ents)
@@ -236,7 +266,7 @@ export function init() {
     toast('Заморожено частин: ' + n);
   };
   $('#aThaw').onclick = () => {
-    for (const e of ents) for (const p of e.parts) if (p.frozen) setFrozen(p, false);
+    for (const e of ents) if (!e.plant) for (const p of e.parts) if (p.frozen) setFrozen(p, false);
     toast('Усе розморожено');
   };
   $('#aFire').onclick = () => {
@@ -289,6 +319,7 @@ export function init() {
     renderMs();
     renderMap();
     renderGrass();
+    renderForest();
     renderFx();
     renderLiving();
     renderSaves();

@@ -8,6 +8,7 @@ import { coolLava } from '../entities/nature.js';
 import { rgtV } from '../game/loop.js';
 import { puff } from '../render/particles.js';
 import { cam, scene } from '../render/renderer.js';
+import { awaken, nudge } from '../world/forest.js';
 
 export const lz = new THREE.Group();
 
@@ -68,6 +69,10 @@ export function holdTick(p, dt) {
         (Math.random() - 0.5) * 2,
         (Math.random() - 0.5) * 2,
       );
+    if (h.wild != null) {
+      h.ent = awaken(h.wild);
+      h.part = 0;
+    }
     if (h.ent) {
       const e = h.ent,
         pt = e.parts[h.part];
@@ -101,6 +106,7 @@ export function holdTick(p, dt) {
         h.dir.z * sp + (Math.random() - 0.5) * 0.8,
       );
     }
+    if (h.point && h.distance < 14) nudge(h, 6 * dt);
     if (h.ent && h.distance < 14) {
       const e = h.ent,
         pt = e.parts[h.part];
