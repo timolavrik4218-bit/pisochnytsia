@@ -1,6 +1,7 @@
 // Джойстик, клавіатура, миша, дотики.
 import * as THREE from 'three';
 import { pc, toggleKeys } from '../core/device.js';
+import { nextFx } from '../render/screen-fx.js';
 import { S } from '../core/state.js';
 import { audioInit } from '../audio/audio.js';
 import { $ } from '../core/dom.js';
@@ -121,6 +122,7 @@ const HOTKEYS = {
   KeyF: () => (S.ctl ? exitCtl() : setWalk(!walk)),
   KeyZ: () => $('#bUndo').click(),
   KeyG: () => setFlash(!SET.flash),
+  KeyB: nextFx,
   KeyH: toggleKeys,
   KeyT: mpChat,
   Escape: closeSheets,

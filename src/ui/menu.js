@@ -10,8 +10,10 @@ import { renderMs } from '../missions/missions.js';
 import { mpRenderBox } from '../multiplayer/room.js';
 import { TOD, setTOD } from '../render/environment.js';
 import { setFlash } from '../render/flashlight.js';
+import { livingOn, setLiving } from '../render/living.js';
 import { hiQ, setQ } from '../render/quality.js';
 import { cam } from '../render/renderer.js';
+import { FX, fxMode, setFx } from '../render/screen-fx.js';
 import { WXN, setWeather } from '../render/weather.js';
 import { closeSheets, pillRow, toggle } from './panels.js';
 import { refreshPointer } from './pointer.js';
@@ -54,6 +56,18 @@ function renderGrass() {
     setGrass(i);
     renderGrass();
     toast(['Густа трава', 'Рідка трава: гра працює швидше', 'Лише земля, без стебел'][i]);
+  });
+}
+
+export function renderFx() {
+  pillRow('#fxRow', FX, fxMode(), setFx);
+}
+
+function renderLiving() {
+  pillRow('#lvRow', ['Живі', 'Звичайні'], livingOn() ? 0 : 1, (i) => {
+    setLiving(i === 0);
+    renderLiving();
+    toast(i ? 'Небо, вода й лава звичайні' : 'Хмари пливуть, вода й лава рухаються');
   });
 }
 
@@ -274,6 +288,8 @@ export function init() {
     renderMs();
     renderMap();
     renderGrass();
+    renderFx();
+    renderLiving();
     renderSaves();
     renderGrav();
     renderWX();

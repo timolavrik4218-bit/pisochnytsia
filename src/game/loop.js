@@ -20,6 +20,7 @@ import { links } from '../physics/links.js';
 import { world } from '../physics/world.js';
 import { applyEnv, cycEnv, skyDome, stars, sunOff } from '../render/environment.js';
 import { lightsTick } from '../render/lights.js';
+import { livingTick } from '../render/living.js';
 import { paceTick } from '../render/pace.js';
 import { fx, puff, puffs, scorches } from '../render/particles.js';
 import { R, cam, scene, sun } from '../render/renderer.js';
@@ -520,6 +521,7 @@ export function frame(now) {
     }
   }
   grassTick(pdt);
+  livingTick();
   lightsTick();
   paceTick();
   R.render(scene, cam);
