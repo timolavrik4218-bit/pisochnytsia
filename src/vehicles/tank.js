@@ -5,7 +5,8 @@ import { S } from '../core/state.js';
 import { boomSnd } from '../audio/audio.js';
 import { addPart, hist, mesh, mkEnt } from '../entities/core.js';
 import { bomb } from '../entities/explosives.js';
-import { MC, UP } from '../physics/world.js';
+import { holdSlope } from '../world/terrain.js';
+import { MC, UP, world } from '../physics/world.js';
 import { MT } from '../render/materials.js';
 import { puff } from '../render/particles.js';
 import { joy } from '../ui/input.js';
@@ -146,6 +147,7 @@ export function tank(p) {
       v.x -= rt.x * ss * 0.3;
       v.z -= rt.z * ss * 0.3;
       if (!th) {
+        holdSlope(b, -world.gravity.y, dt);
         v.x *= 0.95;
         v.z *= 0.95;
       }

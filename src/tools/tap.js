@@ -5,7 +5,7 @@ import { beep1 } from '../audio/audio.js';
 import { toast } from '../core/dom.js';
 import { hitAt } from '../core/raycast.js';
 import { makeBlock } from '../entities/blocks.js';
-import { place } from '../entities/catalog.js';
+import { place, sit } from '../entities/catalog.js';
 import { V, ents, removeEnt } from '../entities/core.js';
 import { grenade, rocket } from '../entities/explosives.js';
 import { PAL, addThr, applyPaint, setFire, setFrozen } from '../entities/modifiers.js';
@@ -21,6 +21,7 @@ import { cur } from '../ui/hotbar.js';
 import { findE } from '../ui/icons.js';
 import { topple } from '../entities/plants.js';
 import { awaken, nudge } from '../world/forest.js';
+import { ground } from '../world/terrain.js';
 import { makeAxle, tryRig } from '../vehicles/rig.js';
 
 function spawn(d, x, y) {
@@ -40,13 +41,16 @@ function spawn(d, x, y) {
     const d2 = h.dir;
     p = new CANNON.Vec3(
       cam.position.x + d2.x * 6,
-      Math.max(0, cam.position.y + d2.y * 6 - 0.5),
+      Math.max(ground(cam.position.x + d2.x * 6, cam.position.z + d2.z * 6), cam.position.y + d2.y * 6 - 0.5),
       cam.position.z + d2.z * 6,
     );
   }
   try {
     const e = d.make(p, api);
-    if (e && e.parts) e.sid = d.id;
+    if (e && e.parts) {
+      e.sid = d.id;
+      sit(e, p);
+    }
   } catch (err) {
     toast('Помилка спавну: ' + err.message);
   }

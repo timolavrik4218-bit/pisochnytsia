@@ -15,6 +15,7 @@ import { cam, scene } from '../render/renderer.js';
 import { hot, selectSlot } from '../ui/hotbar.js';
 import { closeSheets } from '../ui/panels.js';
 import { exitCtl } from '../vehicles/control.js';
+import { drape, ground } from '../world/terrain.js';
 
 export let mission = null;
 
@@ -46,6 +47,8 @@ export function msFwd() {
   };
 }
 
+const onGround = (x, z) => new CANNON.Vec3(x, ground(x, z), z);
+
 function msTag(e) {
   hist.pop();
   e.ms = true;
@@ -66,7 +69,7 @@ const MISSIONS = [
         [20, 4],
         [30, 0],
       ])
-        msTag(target(new CANNON.Vec3(o.x + f.x * d + r.x * sd, 0, o.z + f.z * d + r.z * sd)));
+        msTag(target(onGround(o.x + f.x * d + r.x * sd, o.z + f.z * d + r.z * sd)));
       S.score = 0;
       $('#score').style.display = 'none';
       const i = hot.findIndex((x) => x && x.t === 'tool' && x.id === 'launcher');
@@ -108,7 +111,7 @@ const MISSIONS = [
       for (let i = 0; i < m.wave + 1; i++) {
         const a = Math.random() * Math.PI * 2,
           R0 = 16 + Math.random() * 8;
-        msTag(slime(new CANNON.Vec3(o.x + Math.cos(a) * R0, 0, o.z + Math.sin(a) * R0), 3));
+        msTag(slime(onGround(o.x + Math.cos(a) * R0, o.z + Math.sin(a) * R0), 3));
       }
       toast('Хвиля ' + m.wave + '!');
     },
@@ -130,12 +133,17 @@ const MISSIONS = [
         q = new CANNON.Quaternion();
       q.setFromAxisAngle(UP, S.yaw);
       m.box = [];
+      const tx = o.x + f.x * 22,
+        tz = o.z + f.z * 22,
+        put = [];
+      let y0 = 0;
+      for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1]) y0 = Math.max(y0, ground(tx + i, tz + j));
       for (let l = 0; l < 6; l++)
         for (let i = 0; i < 2; i++)
           for (let j = 0; j < 2; j++) {
             const x = o.x + f.x * 22 + r.x * (i - 0.5) * 1.02 + f.x * (j - 0.5) * 1.02,
               z = o.z + f.z * 22 + r.z * (i - 0.5) * 1.02 + f.z * (j - 0.5) * 1.02,
-              e = msTag(boxEnt('Ящик', [1, 1, 1], { x, y: 0.55 + l * 1.02, z }, MT.crate, 10));
+              e = msTag(boxEnt('Ящик', [1, 1, 1], { x, y: y0 + 0.55 + l * 1.02, z }, MT.crate, 10));
             const b = e.parts[0].body;
             b.quaternion.copy(q);
             b.sleep();
@@ -168,7 +176,7 @@ const MISSIONS = [
     start(m) {
       const { f, r, o } = msFwd();
       const c = msTag(
-        boxEnt('Вантаж', [1, 1, 1], { x: o.x + f.x * 8, y: 0.6, z: o.z + f.z * 8 }, MT.crate, 10),
+        boxEnt('Вантаж', [1, 1, 1], { x: o.x + f.x * 8, y: ground(o.x + f.x * 8, o.z + f.z * 8) + 0.7, z: o.z + f.z * 8 }, MT.crate, 10),
       );
       c.paint = 6;
       applyPaint(c);
@@ -185,18 +193,21 @@ const MISSIONS = [
         }),
       );
       zm.rotation.x = -Math.PI / 2;
-      zm.position.set(zp.x, 0.04, zp.z);
+      zp.y = ground(zp.x, zp.z);
+      zm.position.set(zp.x, 0, zp.z);
+      drape(zm, 0.04);
       const zd = new THREE.Mesh(
         new THREE.CircleGeometry(2.2, 40),
         new THREE.MeshBasicMaterial({ color: 0x34c759, transparent: true, opacity: 0.2, depthWrite: false }),
       );
       zd.rotation.x = -Math.PI / 2;
-      zd.position.set(zp.x, 0.03, zp.z);
+      zd.position.set(zp.x, 0, zp.z);
+      drape(zd, 0.03);
       const pole = new THREE.Mesh(
         new THREE.CylinderGeometry(0.15, 0.15, 14, 10, 1, true),
         new THREE.MeshBasicMaterial({ color: 0x34c759, transparent: true, opacity: 0.35, depthWrite: false }),
       );
-      pole.position.set(zp.x, 7, zp.z);
+      pole.position.set(zp.x, zp.y + 7, zp.z);
       scene.add(zm, zd, pole);
       m.zone = { p: zp, meshes: [zm, zd, pole] };
       m.hold = 0;
@@ -211,7 +222,7 @@ const MISSIONS = [
       const q = c.parts[0].body.position,
         v = c.parts[0].body.velocity;
       m.dist = Math.hypot(q.x - m.zone.p.x, q.z - m.zone.p.z);
-      if (m.dist < 2.2 && q.y < 3 && v.length() < 1.5) {
+      if (m.dist < 2.2 && q.y - m.zone.p.y < 3 && v.length() < 1.5) {
         m.hold += dt;
         if (m.hold > 1) endMission(true);
       } else m.hold = 0;

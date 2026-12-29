@@ -7,6 +7,7 @@ import { place } from '../entities/catalog.js';
 import { ballEnt, bodiesFor, hist } from '../entities/core.js';
 import { slime } from '../entities/npc.js';
 import { forestShake } from './forest.js';
+import { ground } from './terrain.js';
 import { msFwd } from '../missions/missions.js';
 import { MT } from '../render/materials.js';
 import { puff } from '../render/particles.js';
@@ -52,7 +53,7 @@ function startEvent(i) {
           r = 4 + Math.random() * 22,
           x = o.x + Math.cos(a) * r,
           z = o.z + Math.sin(a) * r;
-        const m = ballEnt('Метеорит', 0.5, { x: x + 8, y: 45, z: z + 4 }, MT.basalt, 30, false);
+        const m = ballEnt('Метеорит', 0.5, { x: x + 8, y: ground(x, z) + 45, z: z + 4 }, MT.basalt, 30, false);
         hist.pop();
         m.nsid = 'meteor';
         m.power = 1.1;
@@ -84,7 +85,9 @@ function startEvent(i) {
     for (let k = 0; k < 15; k++) {
       const a = Math.random() * 6.28,
         r = 3 + Math.random() * 10;
-      place('chicken', new CANNON.Vec3(o.x + Math.cos(a) * r, 0, o.z + Math.sin(a) * r));
+      const x = o.x + Math.cos(a) * r,
+        z = o.z + Math.sin(a) * r;
+      place('chicken', new CANNON.Vec3(x, ground(x, z), z));
     }
   }
   if (i === 3) {
@@ -92,7 +95,9 @@ function startEvent(i) {
     for (let k = 0; k < 4; k++) {
       const a = Math.random() * 6.28,
         r = 14 + Math.random() * 8;
-      const sl = slime(new CANNON.Vec3(o.x + Math.cos(a) * r, 0, o.z + Math.sin(a) * r), 3);
+      const x = o.x + Math.cos(a) * r,
+        z = o.z + Math.sin(a) * r,
+        sl = slime(new CANNON.Vec3(x, ground(x, z), z), 3);
       sl.sid = 'slime';
     }
   }

@@ -5,6 +5,7 @@ import { $ } from '../core/dom.js';
 import { MC, world } from '../physics/world.js';
 import { cam } from '../render/renderer.js';
 import { showHint } from '../ui/hotbar.js';
+import { ground } from '../world/terrain.js';
 
 export let walk = null;
 
@@ -17,7 +18,7 @@ export function setWalk(on) {
     b.addShape(new CANNON.Sphere(0.4), new CANNON.Vec3(0, 0.9, 0));
     b.updateMassProperties();
     b.allowSleep = false;
-    b.position.set(cam.position.x, Math.max(0.45, cam.position.y - 1.25), cam.position.z);
+    b.position.set(cam.position.x, Math.max(ground(cam.position.x, cam.position.z) + 0.45, cam.position.y - 1.25), cam.position.z);
     world.addBody(b);
     walk = { b, gT: 0, jcd: 0 };
     showHint('Ходьба: джойстик — іти, ▲ — стрибок, свайп — огляд.');

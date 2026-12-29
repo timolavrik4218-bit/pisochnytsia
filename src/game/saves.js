@@ -9,6 +9,7 @@ import { cam } from '../render/renderer.js';
 import { exitCtl } from '../vehicles/control.js';
 import { goneList, regrowForest, restoreForest } from '../world/forest.js';
 import { gravG, setGrav, setGravG } from '../world/gravity.js';
+import { ground } from '../world/terrain.js';
 
 export function clearAll() {
   for (const e of ents.slice()) removeEnt(e);
@@ -25,6 +26,7 @@ export function snapshot() {
     t: Date.now(),
     cam: [cam.position.x, cam.position.y, cam.position.z, S.yaw, S.pitch].map(r),
     gg: gravG,
+    hl: 1,
     tr: goneList(),
     e: list.map((e) => [
       e.sid,
@@ -61,7 +63,29 @@ export function snapshot() {
   };
 }
 
+// Збереження з часів рівної землі: піднімаємо предмети на пагорби. Сусідні й зв'язані рухаються разом,
+// щоб споруди не розсипалися.
+function raise(sv) {
+  const list = (sv.e || []).map(([, parts], i) => ({ i, q: parts[0], up: parts[0] ? ground(parts[0][0], parts[0][2]) : 0 }));
+  if (!list.some((o) => o.up > 0)) return sv;
+  const root = list.map((_, i) => i),
+    find = (i) => (root[i] === i ? i : (root[i] = find(root[i])));
+  for (const a of list) for (const b of list) if (a.i < b.i && a.q && b.q && Math.hypot(a.q[0] - b.q[0], a.q[2] - b.q[2]) < 3) root[find(a.i)] = find(b.i);
+  for (const l of sv.l || []) if (l.b) root[find(l.a[0])] = find(l.b[0]);
+  const top = [];
+  for (const o of list) top[find(o.i)] = Math.max(top[find(o.i)] || 0, o.up);
+  const lift = (i) => top[find(i)] || 0,
+    up = (q, d) => q.map((v, k) => (k === 1 ? v + d : v));
+  return {
+    ...sv,
+    cam: sv.cam && up(sv.cam, ground(sv.cam[0], sv.cam[2])),
+    e: (sv.e || []).map(([id, parts, ...rest], i) => [id, parts.map((q) => up(q, lift(i))), ...rest]),
+    l: (sv.l || []).map((l) => (l.w ? { ...l, w: up(l.w, lift(l.a[0])) } : l)),
+  };
+}
+
 export function restore(sv) {
+  if (!sv.hl) sv = raise(sv);
   if (S.ctl) exitCtl();
   clearAll();
   if (sv.cam) {

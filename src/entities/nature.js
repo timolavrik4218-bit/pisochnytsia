@@ -10,6 +10,7 @@ import { Glow } from '../render/lights.js';
 import { MT } from '../render/materials.js';
 import { puff } from '../render/particles.js';
 import { TX } from '../render/textures.js';
+import { ground } from '../world/terrain.js';
 
 export const attractors = [];
 
@@ -133,7 +134,7 @@ export function tornado(p) {
   });
   let dir = Math.random() * 6.28;
   const home = { x: p.x, z: p.z },
-    y0 = p.y;
+    y0 = p.y - ground(p.x, p.z);
   e.use = () => {
     e.on = !e.on;
     toast(e.on ? 'Торнадо закрутилося' : 'Торнадо стихло');
@@ -149,7 +150,7 @@ export function tornado(p) {
       hz = home.z - b.position.z;
     if (Math.hypot(hx, hz) > 22) dir = Math.atan2(hz, hx);
     b.velocity.set(Math.cos(dir) * 3, 0, Math.sin(dir) * 3);
-    b.position.y = y0;
+    b.position.y = y0 + ground(b.position.x, b.position.z);
     const c = b.position,
       lift = -world.gravity.y + 11;
     bodiesFor((bd, ms, t) => {
@@ -224,10 +225,43 @@ export function pool(p) {
     [T, W - 2 * T, -(W - T) / 2, 0],
   ])
     b.addShape(new CANNON.Box(new CANNON.Vec3(w / 2, H / 2, d / 2)), new CANNON.Vec3(x, 0, z));
-  b.position.set(p.x, p.y + 0.9, p.z);
+  // На схилі басейн стоїть рівно на найвищому місці, а під ним бетонна основа.
+  const under = (fn, from) => {
+    let y = from;
+    for (let i = -4; i <= 4; i += 2) for (let j = -4; j <= 4; j += 2) y = fn(y, ground(b.position.x + i, b.position.z + j));
+    return y;
+  };
+  b.position.set(p.x, 0, p.z);
+  b.position.y = (p.y - ground(p.x, p.z) < 1 ? under(Math.max, p.y) : p.y) + 0.9;
   addPart(e, g, b);
+  let base = null,
+    at = '';
+  const footing = () => {
+    const key = b.position.toString();
+    if (key === at) return;
+    at = key;
+    if (base) {
+      g.remove(base.m);
+      base.m.geometry.dispose();
+      b.removeShape(base.s);
+      base = null;
+    }
+    const top = b.position.y - 0.9,
+      deep = top - under(Math.min, 1e9);
+    if (deep < 0.05 || top - under(Math.max, 0) > 1) return;
+    const m = mesh(new THREE.BoxGeometry(W, deep, W), MT.concrete),
+      s = new CANNON.Box(new CANNON.Vec3(W / 2, deep / 2, W / 2));
+    m.position.y = -0.9 - deep / 2;
+    m.userData.ent = e;
+    m.userData.part = 0;
+    m.castShadow = m.receiveShadow = true;
+    g.add(m);
+    b.addShape(s, new CANNON.Vec3(0, -0.9 - deep / 2, 0));
+    base = { m, s };
+  };
   g.userData.wt.castShadow = false;
   e.tick = (dt) => {
+    footing();
     const c = b.position,
       top = c.y + 0.684,
       now = performance.now();

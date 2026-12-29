@@ -11,24 +11,28 @@ import { NM, RM, TX } from '../render/textures.js';
 import { renderMap } from '../ui/menu.js';
 import { refreshForest } from './forest.js';
 import { groundShader, regrow } from './grass.js';
+import { groundGeo, hillPhysics, raycastGround } from './terrain.js';
 
 export const statics = [];
 
 const SCN = [];
 
+export let groundMesh = null;
+
 {
-  TX.ground.repeat.set(500, 500);
   const grass = std({ map: TX.ground, roughness: 1 });
   groundShader(grass);
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), grass);
-  ground.rotation.x = -Math.PI / 2;
-  ground.receiveShadow = true;
-  scene.add(ground);
-  statics.push(ground);
+  groundMesh = new THREE.Mesh(groundGeo(), grass);
+  groundMesh.receiveShadow = true;
+  groundMesh.frustumCulled = false;
+  groundMesh.raycast = raycastGround;
+  scene.add(groundMesh);
+  statics.push(groundMesh);
   const b = new CANNON.Body({ mass: 0, material: M0 });
   b.addShape(new CANNON.Plane());
   b.quaternion.setFromAxisAngle(new CANNON.Vec3(1, 0, 0), -Math.PI / 2);
   world.addBody(b);
+  hillPhysics(world, b);
 }
 
 function sbox(w, h, d, x, y, z, tx, rep, rz = 0) {

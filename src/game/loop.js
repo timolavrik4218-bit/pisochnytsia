@@ -33,6 +33,8 @@ import { rigDrive } from '../vehicles/rig.js';
 import { evts } from '../world/events.js';
 import { forestTick, wildName } from '../world/forest.js';
 import { grassTick } from '../world/grass.js';
+import { groundMesh } from '../world/map.js';
+import { followGround, ground, holdSlope, slope } from '../world/terrain.js';
 
 function contactExtra(c) {
   const m = c.bi.mine || c.bj.mine;
@@ -113,6 +115,15 @@ export function frame(now) {
       ac = gr ? 0.25 : 0.06;
     v.x += (tx - v.x) * ac;
     v.z += (tz - v.z) * ac;
+    // На схилі йдемо вздовж землі: угору не гальмує, униз не підкидає, на місці не з'їжджаємо.
+    if (gr && us > 0 && walk.jcd <= 0) {
+      const g = ground(b.position.x, b.position.z),
+        up = v.x * slope.x + v.z * slope.z;
+      if (g > 0 && b.position.y - 0.4 - g < 0.3 && v.y - up < 2) {
+        v.y = up;
+        holdSlope(b, -world.gravity.y, pdt);
+      }
+    }
     if (walk.gT > 0) walk.gT -= dt;
     if (walk.frozenT > 0) walk.frozenT -= dt;
     walk.jcd -= dt;
@@ -145,7 +156,7 @@ export function frame(now) {
     const sp = (kb.ShiftRight ? 18 : 9) * dt;
     cam.position.addScaledVector(fwdV, jy * sp).addScaledVector(rgtV, jx * sp);
     if (!S.grab) cam.position.y += ((kUp ? 1 : 0) - (kDn ? 1 : 0)) * sp;
-    cam.position.y = Math.max(0.4, cam.position.y);
+    cam.position.y = Math.max(ground(cam.position.x, cam.position.z) + 0.4, cam.position.y);
     cam.rotation.set(S.pitch, S.yaw, 0);
   }
   if (S.grab) {
@@ -454,14 +465,15 @@ export function frame(now) {
           c * D * Math.cos(S.dpitch),
         ),
       );
-    want.y = Math.max(0.4, want.y);
+    want.y = Math.max(ground(want.x, want.z) + 0.4, want.y);
     cam.position.lerp(want, Math.min(1, dt * 8));
+    cam.position.y = Math.max(ground(cam.position.x, cam.position.z) + 0.3, cam.position.y);
     cam.lookAt(pp.x - s * 3, pp.y + 0.5 + Math.sin(S.dpitch) * 3, pp.z - c * 3);
     $('#mode').textContent = S.ctl.modeText
       ? S.ctl.modeText()
       : S.ctl.getYaw
         ? 'Машина · ' + Math.round(Math.hypot(b.velocity.x, b.velocity.z) * 3.6) + ' км/год'
-        : 'Дрон · висота ' + Math.max(0, b.position.y).toFixed(1) + ' м';
+        : 'Дрон · висота ' + Math.max(0, b.position.y - ground(b.position.x, b.position.z)).toFixed(1) + ' м';
   }
   for (let i = scorches.length - 1; i >= 0; i--) {
     const q = scorches[i];
@@ -471,6 +483,7 @@ export function frame(now) {
       if (q.t > 25) {
         scene.remove(q.m);
         q.m.material.dispose();
+        if (q.m.geometry.userData.own) q.m.geometry.dispose();
         scorches.splice(i, 1);
       }
     }
@@ -509,9 +522,11 @@ export function frame(now) {
     S.shake *= 0.88;
   }
   const cx = Math.round(cam.position.x / 8) * 8,
-    cz = Math.round(cam.position.z / 8) * 8;
-  sun.position.set(cx + sunOff[0], sunOff[1], cz + sunOff[2]);
-  sun.target.position.set(cx, 0, cz);
+    cz = Math.round(cam.position.z / 8) * 8,
+    cy = Math.round(ground(cx, cz));
+  sun.position.set(cx + sunOff[0], cy + sunOff[1], cz + sunOff[2]);
+  sun.target.position.set(cx, cy, cz);
+  followGround(groundMesh, cam.position);
   skyDome.position.copy(cam.position);
   stars.position.copy(cam.position);
   if (SET.tod === 4) {

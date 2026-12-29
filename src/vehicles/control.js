@@ -9,6 +9,7 @@ import { dropGrab } from '../tools/grab.js';
 import { updMats } from '../ui/build-bar.js';
 import { renderHot, showHint } from '../ui/hotbar.js';
 import { closeSheets } from '../ui/panels.js';
+import { ground } from '../world/terrain.js';
 
 export function control(e) {
   mpClaim(e);
@@ -47,6 +48,7 @@ export function exitCtl() {
     if (walk) {
       const q = e.parts[0].body.position;
       walk.b.position.set(q.x + Math.cos(S.yaw) * 2, q.y + 0.6, q.z - Math.sin(S.yaw) * 2);
+      walk.b.position.y = Math.max(walk.b.position.y, ground(walk.b.position.x, walk.b.position.z) + 0.45);
       walk.b.velocity.set(0, 0, 0);
     }
   }

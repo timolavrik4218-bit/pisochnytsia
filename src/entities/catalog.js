@@ -1,8 +1,9 @@
 // Список предметів інвентаря та створення за id.
 import * as THREE from 'three';
 import { CANNON } from '../physics/cannon.js';
+import { ground, tilt } from '../world/terrain.js';
 import { makeBlock } from './blocks.js';
-import { ballEnt, boxEnt, mesh } from './core.js';
+import { V, ballEnt, boxEnt, mesh } from './core.js';
 import {
   convVis,
   conveyor,
@@ -173,6 +174,22 @@ const XTRA = {
 
 // Менші й більші рослини з лісу.
 for (const k in KIND) for (const z in SIZES) if (z) XTRA[k + z] = { make: (p) => plant(p, k, SIZES[z]) };
+
+// Ці стоять рівно й на схилі.
+const LEVEL = new Set(['Торнадо', 'Чорна діра', 'Басейн', 'Антигравітаційна зона', 'Ліфт', 'Дрон', 'Курча', 'Собака', 'Робот', 'Слайм']);
+
+// Кладе щойно поставлений предмет на схил. p — точка на землі.
+export function sit(e, p) {
+  if (e.parts.length !== 1 || e.plant || e.block || LEVEL.has(e.kind) || p.y > ground(p.x, p.z) + 0.3) return;
+  const q = tilt(p.x, p.z);
+  if (!q) return;
+  const { body: b, mesh: m } = e.parts[0];
+  q.vmult(b.position.vsub(V(p)), b.position);
+  b.position.vadd(V(p), b.position);
+  q.mult(b.quaternion, b.quaternion);
+  m.position.copy(b.position);
+  m.quaternion.copy(b.quaternion);
+}
 
 export function place(id, p) {
   const d = SP.find((x) => x.id === id) || XTRA[id];

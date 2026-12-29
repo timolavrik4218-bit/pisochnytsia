@@ -11,6 +11,7 @@ import { pace } from '../render/pace.js';
 import { hiQ } from '../render/quality.js';
 import { cam, scene } from '../render/renderer.js';
 import { mapSolids } from './map.js';
+import { LAND, ground, isFlat } from './terrain.js';
 
 const N = 256, // клітинок на сторону
   C = 0.2, // розмір клітинки, м
@@ -28,6 +29,7 @@ const bx = new Float32Array(N * N), // нахил
   ht = new Float32Array(N * N).fill(1), // висота стебел
   full = new Float32Array(N * N).fill(1), // до якої висоти відростає (0 під бетоном)
   burn = new Float32Array(N * N),
+  gy = new Float32Array(N * N), // висота землі
   on = new Uint8Array(N * N),
   list = new Int32Array(N * N);
 
@@ -177,13 +179,14 @@ function pressBox(p, q, h, v, k) {
     ex = Math.abs(m[0]) * box.hx + Math.abs(m[3]) * box.hy + Math.abs(m[6]) * box.hz,
     ez = Math.abs(m[2]) * box.hx + Math.abs(m[5]) * box.hy + Math.abs(m[8]) * box.hz;
   cells(p.x - ex, p.z - ez, p.x + ex, p.z + ez, (i, x, z) => {
-    const y = boxAt(x, z);
-    if (y < H && outY > 0) bend(i, 1 - Math.max(0, y) / H, x - p.x + v.x * 0.4, z - p.z + v.z * 0.4, k);
+    const y = boxAt(x, z) - gy[i];
+    if (y < H && outY > gy[i]) bend(i, 1 - Math.max(0, y) / H, x - p.x + v.x * 0.4, z - p.z + v.z * 0.4, k);
   });
 }
 
 function pressBody(e, b, dt) {
   const v = b.velocity,
+    flat = isFlat(b.position.x, b.position.z, b.boundingRadius),
     k = Math.min(1, dt * Math.min(25, 0.5 + (b.mass || 10) * 0.15));
   if (e.kind === 'Танк') {
     // Під танком трава стоїть, тиснуть лише гусениці.
@@ -196,14 +199,14 @@ function pressBody(e, b, dt) {
     p0.vadd(b.position, p0);
     if (s.type === CANNON.Shape.types.SPHERE) {
       const r = s.radius;
-      if (p0.y - r > H) return;
-      const R = Math.sqrt(Math.max(0.01, r * r - Math.max(0, p0.y - H) ** 2));
+      if (p0.y - r - (flat ? 0 : ground(p0.x, p0.z) + r * 0.7) > H) return;
+      const R = flat ? Math.sqrt(Math.max(0.01, r * r - Math.max(0, p0.y - H) ** 2)) : r;
       cells(p0.x - R - 0.1, p0.z - R - 0.1, p0.x + R + 0.1, p0.z + R + 0.1, (i, x, z) => {
         const dx = x - p0.x,
           dz = z - p0.z,
           d = Math.max(0, Math.hypot(dx, dz) - 0.1);
         if (d >= r) return;
-        const y = p0.y - Math.sqrt(r * r - d * d);
+        const y = p0.y - Math.sqrt(r * r - d * d) - gy[i];
         bend(i, 1 - Math.max(0, y) / H, dx / r + v.x * 0.3, dz / r + v.z * 0.3, k);
       });
       return;
@@ -212,12 +215,13 @@ function pressBody(e, b, dt) {
     if (s.halfExtents) pressBox(p0, q0, s.halfExtents, v, k);
     else if (s.calculateWorldAABB) {
       s.calculateWorldAABB(p0, q0, lo, hi);
-      if (lo.y > H || hi.y < 0) return;
+      const g0 = flat ? 0 : ground(p0.x, p0.z);
+      if (lo.y - g0 > H || hi.y < g0) return;
       const cx = (lo.x + hi.x) / 2,
         cz = (lo.z + hi.z) / 2,
         ax = (hi.x - lo.x) / 2 + 0.05,
         az = (hi.z - lo.z) / 2 + 0.05,
-        p = 1 - Math.max(0, lo.y) / H;
+        p = 1 - Math.max(0, lo.y - g0) / H;
       cells(lo.x, lo.z, hi.x, hi.z, (i, x, z) => {
         const dx = (x - cx) / ax,
           dz = (z - cz) / az;
@@ -234,6 +238,7 @@ const steps = new Map();
 const none = { x: 0, z: 0 };
 
 function feet(id, x, y, z, yaw, dt) {
+  y -= ground(x, z);
   if (y > H) return;
   let s = steps.get(id);
   if (!s) steps.set(id, (s = { x, z, d: 0 }));
@@ -269,22 +274,23 @@ const push = (i, x, z) => {
 
 function air(e, dt) {
   const p = e.parts[0].body.position,
+    y = p.y - ground(p.x, p.z),
     f = () => dt * (0.6 + Math.random() * 0.8);
   if ((e.kind === 'Гелікоптер' || e.kind === 'Дрон') && e.on) {
     const big = e.kind === 'Гелікоптер',
       far = big ? 9 : 4;
-    if (p.y < far) {
-      const a = (big ? 110 : 80) * (1 - p.y / far);
+    if (y < far) {
+      const a = (big ? 110 : 80) * (1 - y / far);
       blow(p.x, p.z, big ? 7 : 1.8, (i, x, z, k) => push(i, x * a * k * f(), z * a * k * f()));
     }
-  } else if (e.kind === 'Вентилятор' && e.on && p.y < 2.5) {
+  } else if (e.kind === 'Вентилятор' && e.on && y < 2.5) {
     const d = e.parts[0].body.vectorToWorldFrame(new CANNON.Vec3(0, 0, -1));
     blow(p.x + d.x * 5, p.z + d.z * 5, 5.5, (i, x, z, k) => push(i, d.x * 90 * k * f(), d.z * 90 * k * f()));
   } else if (e.kind === 'Торнадо' && e.on)
     blow(p.x, p.z, 8, (i, x, z, k) => push(i, (-z - x * 0.4) * 150 * k * f(), (x - z * 0.4) * 150 * k * f()));
   else if (e.kind === 'Чорна діра' && e.on)
     blow(p.x, p.z, 11, (i, x, z, k) => push(i, -x * 70 * k * f(), -z * 70 * k * f()));
-  if (e.fire > 0 && p.y < 1.4)
+  if (e.fire > 0 && y < 1.4)
     blow(p.x, p.z, 0.9, (i, x, z, k) => {
       ht[i] = Math.max(Math.min(ht[i], 0.15), ht[i] - dt * k);
       burn[i] = Math.min(1, burn[i] + dt * k * 2);
@@ -296,10 +302,11 @@ const waves = [];
 
 // Вибух: випалює середину й жене траву хвилею.
 export function grassBlast(p, power) {
-  if (ox === null || p.y > 5 * power) return;
+  const y = p.y - ground(p.x, p.z);
+  if (ox === null || y > 5 * power) return;
   const r = 6 * power;
   waves.push({ x: p.x, z: p.z, r: 0, R: r * 2, a: 16 * Math.min(2, power) });
-  if (p.y > 2.5) return;
+  if (y > 2.5) return;
   blow(p.x, p.z, r * 0.6, (i, x, z, k) => {
     const s = Math.min(1, k * (1.4 + Math.random() * 0.8));
     ht[i] = Math.min(ht[i], full[i] * Math.max(0.08, 1 - s * 1.1));
@@ -328,6 +335,27 @@ export function regrow() {
   ox = null;
 }
 
+// Висота землі в клітинках: формулу беремо раз на 0,8 м, між вузлами лінійно (похибка — міліметри).
+function heights(x0, z0, x1, z1) {
+  const K = 4;
+  for (let n = Math.floor(z0 / K); n * K <= z1; n++)
+    for (let m = Math.floor(x0 / K); m * K <= x1; m++) {
+      const at = (i, j) => ground((i * K + 0.5) * C, (j * K + 0.5) * C),
+        a = m === Math.floor(x0 / K) ? at(m, n) : right[0],
+        b = m === Math.floor(x0 / K) ? at(m, n + 1) : right[1],
+        c = (right[0] = at(m + 1, n)),
+        d = (right[1] = at(m + 1, n + 1));
+      for (let j = Math.max(z0, n * K); j <= Math.min(z1, n * K + K - 1); j++)
+        for (let i = Math.max(x0, m * K); i <= Math.min(x1, m * K + K - 1); i++) {
+          const u = i / K - m,
+            v = j / K - n;
+          gy[cell(i, j)] = (a + (c - a) * u) * (1 - v) + (b + (d - b) * u) * v;
+        }
+    }
+}
+
+const right = [0, 0];
+
 function fresh(x0, z0, x1, z1) {
   for (let j = z0; j <= z1; j++)
     for (let i = x0; i <= x1; i++) {
@@ -336,6 +364,7 @@ function fresh(x0, z0, x1, z1) {
       ht[c] = full[c] = 1;
       pack(c);
     }
+  heights(x0, z0, x1, z1);
   for (const { b, h } of mapSolids()) {
     setBox(b.position, b.quaternion, h, 0.06);
     const R = Math.hypot(h.x, h.z) + 0.2;
@@ -484,14 +513,18 @@ uniform float uWide;
 uniform float uTime;
 uniform float uWind;
 varying vec4 vG;
-${FIELD}`,
+${FIELD}${LAND}`,
       )
-      .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0, 1.0, 0.0);')
       .replace(
-        '#include <begin_vertex>',
+        '#include <beginnormal_vertex>',
         `float R = uR;
 vec2 root = uAt + mod(aOff.xy * 2.0 * R - uAt + R, 2.0 * R) - R;
-vec2 e = abs(root - uAt);
+vec3 lay = land(root);
+vec3 objectNormal = normalize(vec3(-lay.y, 1.0, -lay.z));`,
+      )
+      .replace(
+        '#include <begin_vertex>',
+        `vec2 e = abs(root - uAt);
 float fade = 1.0 - smoothstep(R * 0.72, R, max(e.x, e.y));
 vec4 f = field(root);
 float t = position.y, cr = cos(aOff.z), sr = sin(aOff.z);
@@ -506,8 +539,9 @@ vec2 b = rot * aLean.xy * (1.0 - down * 0.5) + sway * (1.0 - down * 0.8) + f.xy;
 float a = min(length(b), 1.12);
 b /= max(length(b), 1e-4);
 float ang = a * 1.38 * (0.35 + 0.65 * t);
-vec2 q = root + rot * (position.xz * (1.0 + uHigh) + normal.xz * uWide) * step(0.01, h) + b * (h * t * sin(ang));
-vec3 transformed = vec3(q.x, h * t * cos(ang) + 0.004, q.y);
+vec2 foot = rot * (position.xz * (1.0 + uHigh) + normal.xz * uWide) * step(0.01, h);
+vec2 q = root + foot + b * (h * t * sin(ang));
+vec3 transformed = vec3(q.x, lay.x + dot(lay.yz, foot) + h * t * cos(ang) + 0.004, q.y);
 vG = vec4(t, fract(aOff.w * 37.3), f.w, down);`,
       );
     s.fragmentShader = s.fragmentShader
@@ -541,16 +575,26 @@ export function groundShader(mat) {
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec2 vGP;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGP = (modelMatrix * vec4(position, 1.0)).xz;');
+      .replace('#include <common>', `#include <common>\nvarying vec2 vGP;\nvarying vec3 vLay;\n${LAND}`)
+      .replace(
+        '#include <beginnormal_vertex>',
+        `vGP = position.xz + modelMatrix[3].xz;
+vLay = land(vGP);
+vec3 objectNormal = normalize(vec3(-vLay.y, 1.0, -vLay.z));
+vMapUv = vec2(vGP.x, -vGP.y) / 8.0;`,
+      )
+      .replace('#include <begin_vertex>', 'vec3 transformed = vec3(position.x, vLay.x, position.z);');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec2 vGP;\nuniform float uSnow;\n${FIELD}`)
+      .replace('#include <common>', `#include <common>\nvarying vec2 vGP;\nvarying vec3 vLay;\nuniform float uSnow;\n${FIELD}`)
       .replace(
         '#include <map_fragment>',
         `#include <map_fragment>
 vec4 gf = field(vGP);
 float big = sin(vGP.x * 0.21 + sin(vGP.y * 0.13) * 2.0) * sin(vGP.y * 0.17 + sin(vGP.x * 0.11) * 2.0);
 diffuseColor.rgb *= 1.0 + big * 0.13;
+// Вершини світліші й сухіші, круті схили темніші.
+diffuseColor.rgb *= mix(vec3(1.0), vec3(1.16, 1.08, 0.86), smoothstep(6.0, 17.0, vLay.x));
+diffuseColor.rgb *= 1.0 - 0.25 * smoothstep(0.2, 0.5, length(vLay.yz));
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.66, 0.7), uSnow * 0.55);
 diffuseColor.rgb *= 1.0 - 0.48 * smoothstep(0.12, 0.85, length(gf.xy));
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.02, 0.016, 0.012), gf.w * 0.85);`,
@@ -611,11 +655,13 @@ export function grassTick(dt) {
     if (e.plant && e.parts[0].frozen) continue; // дерево чи кущ росте, траву не мне
     for (const p of e.parts) {
       const b = p.body;
-      if (b.position.y > 6 || !near(b.position, 4) || b.collisionFilterGroup === 0) continue;
+      if (b.collisionFilterGroup === 0 || !near(b.position, 4)) continue;
+      const y = b.position.y - ground(b.position.x, b.position.z);
+      if (y > 6) continue;
       pressBody(e, b, dt);
       // М'ячі й кулі в траві котяться важче.
       const s = b.shapes[0];
-      if (!e.remote && !e.vehicle && p.mass > 0 && !p.frozen && s.radius && !s.height && b.position.y < s.radius + 0.15) {
+      if (!e.remote && !e.vehicle && p.mass > 0 && !p.frozen && s.radius && !s.height && y < s.radius + 0.15) {
         const c = Math.max(0, 1 - Math.min(1.4, 0.25 + H * 0.5) * dt);
         b.velocity.x *= c;
         b.velocity.z *= c;
@@ -636,7 +682,7 @@ export function grassTick(dt) {
   const g = Math.max(grassMode(), hiQ ? 0 : 1);
   cam.getWorldDirection(fwd);
   for (const l of layers) {
-    l.m.visible = g < 2 && cam.position.y < 45;
+    l.m.visible = g < 2 && cam.position.y - ground(cam.position.x, cam.position.z) < 45;
     // Висока трава сама густіше закриває землю, тож стебел треба менше.
     l.m.geometry.instanceCount = Math.round((l.density[g] || 0) * (grassVal('gd') / 100) * pace.grass * Math.min(1, Math.sqrt(0.6 / H)));
     // Зсуваємо латку вперед, щоб не малювати траву за спиною.
@@ -647,5 +693,5 @@ export function grassTick(dt) {
 // Для перевірок: стан трави в точці.
 export function grassAt(x, z) {
   const i = cell(Math.floor(x / C), Math.floor(z / C));
-  return { bend: Math.hypot(bx[i], bz[i]), dir: [bx[i], bz[i]], rest: Math.hypot(rx[i], rz[i]), h: ht[i], burn: burn[i], active: count };
+  return { bend: Math.hypot(bx[i], bz[i]), dir: [bx[i], bz[i]], rest: Math.hypot(rx[i], rz[i]), h: ht[i], y: gy[i], burn: burn[i], active: count };
 }

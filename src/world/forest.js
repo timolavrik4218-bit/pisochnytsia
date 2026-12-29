@@ -15,6 +15,7 @@ import { world } from '../physics/world.js';
 import { MT } from '../render/materials.js';
 import { puff } from '../render/particles.js';
 import { cam, scene } from '../render/renderer.js';
+import { ground, slope } from './terrain.js';
 
 const FAR = 70, // далі рослини не хитаються
   MAX_ENTS = 150,
@@ -53,6 +54,8 @@ const P = [];
     add(bush ? 'bush' : side > 0.35 ? kinds[2] : kinds[r() < 0.55 ? 0 : 1], x, z, false, r() < 0.4);
     n++;
   }
+  // На схилі трохи глибше, щоб корінь не висів.
+  for (const p of P) p.y = ground(p.x, p.z) - Math.hypot(slope.x, slope.z) * 0.35 * p.s;
 }
 
 /* Малювання */
@@ -109,7 +112,7 @@ function put(p) {
   const S = sets[p.k];
   if (p.shown) {
     lean(q2, p).multiply(q1.setFromAxisAngle(Yv, p.yaw));
-    M.compose(pos.set(p.x, 0, p.z), q2, scl.set(p.s, p.s * squash(p, p.k), p.s));
+    M.compose(pos.set(p.x, p.y, p.z), q2, scl.set(p.s, p.s * squash(p, p.k), p.s));
   } else M.compose(pos.set(0, -900, 0), q2.identity(), scl.setScalar(0.001));
   for (const m of S.meshes) m.setMatrixAt(p.n, M);
   S.dirty = true;
@@ -118,7 +121,7 @@ function put(p) {
 function putStump(p) {
   if (!stumps) return;
   const on = p.k !== 'bush' && p.gone === 2 && !(p.yard && SET.map) && forestMode() < (p.few ? 2 : 1);
-  M.compose(pos.set(p.x, on ? 0 : -900, p.z), q2.setFromAxisAngle(Yv, p.yaw), scl.setScalar(p.k === 'bush' ? 0.1 : KIND[p.k].box[0] * p.s));
+  M.compose(pos.set(p.x, on ? p.y : -900, p.z), q2.setFromAxisAngle(Yv, p.yaw), scl.setScalar(p.k === 'bush' ? 0.1 : KIND[p.k].box[0] * p.s));
   stumps.setMatrixAt(p.i, M);
   stumps.instanceMatrix.needsUpdate = true;
 }
@@ -132,7 +135,7 @@ function refresh(p) {
         if (!p.b) {
           p.b = plantBody(p.k, p.s, 0);
           p.b.material = MB0;
-          p.b.position.set(p.x, KIND[p.k].cy * p.s, p.z);
+          p.b.position.set(p.x, p.y + KIND[p.k].cy * p.s, p.z);
           p.b.quaternion.setFromAxisAngle(world.gravity.clone().set(0, 1, 0), p.yaw);
           p.b.addEventListener('collide', hitSnd);
           p.b.addEventListener('collide', (ev) => struck(ev, p, null));
@@ -203,12 +206,13 @@ function rustle(v) {
 function shed(w, x, z, n) {
   const K = KIND[w.k],
     top = K.h * w.s,
+    y = ground(x, z),
     R = K.soft ? 0.7 : 1.6;
   if (Math.hypot(x - cam.position.x, z - cam.position.z) > 60) return;
   for (let i = 0; i < n; i++)
     puff(
       x + (Math.random() - 0.5) * R * 2,
-      top * (K.soft ? 0.6 : 0.45 + Math.random() * 0.4),
+      y + top * (K.soft ? 0.6 : 0.45 + Math.random() * 0.4),
       z + (Math.random() - 0.5) * R * 2,
       K.leaf,
       0.05 + Math.random() * 0.05,
@@ -245,7 +249,7 @@ export function awaken(i, cut) {
     shed(p, p.x, p.z, 10);
     return null;
   }
-  const e = place(p.k + p.size, { x: p.x, y: 0, z: p.z }),
+  const e = place(p.k + p.size, { x: p.x, y: p.y, z: p.z }),
     h = hist.indexOf(e),
     { body, mesh } = e.parts[0];
   if (h >= 0) hist.splice(h, 1);
@@ -317,17 +321,17 @@ function gather() {
     else
       for (const p of e.parts) {
         const b = p.body;
-        if (b.position.y > 2.6 || b.collisionFilterGroup === 0 || p.mass <= 0) continue;
+        if (b.position.y - ground(b.position.x, b.position.z) > 2.6 || b.collisionFilterGroup === 0 || p.mass <= 0) continue;
         movers.push({ x: b.position.x, z: b.position.z, vx: b.velocity.x, vz: b.velocity.z, r: Math.min(1.4, b.boundingRadius), b: e.remote || p.frozen ? null : b, m: p.mass, tank: e.kind === 'Танк' });
       }
   }
   if (walk) {
     const { position: q, velocity: v } = walk.b;
-    if (q.y < 2.2) movers.push({ x: q.x, z: q.z, vx: v.x, vz: v.z, r: 0.35, b: walk.b, m: 70, me: true });
+    if (q.y - ground(q.x, q.z) < 2.2) movers.push({ x: q.x, z: q.z, vx: v.x, vz: v.z, r: 0.35, b: walk.b, m: 70, me: true });
   }
   for (const a of MP.av.values()) {
     const q = a.g.position;
-    if (a.g.visible && q.y < 1.8) movers.push({ x: q.x, z: q.z, vx: 0, vz: 0, r: 0.35, b: null, m: 70 });
+    if (a.g.visible && q.y - ground(q.x, q.z) < 1.8) movers.push({ x: q.x, z: q.z, vx: 0, vz: 0, r: 0.35, b: null, m: 70 });
   }
 }
 
@@ -370,10 +374,11 @@ function brush(o, dt) {
 
 function air(e, dt) {
   const c = e.parts[0].body.position,
+    y = c.y - ground(c.x, c.z),
     storm = e.kind === 'Торнадо',
     hole = e.kind === 'Чорна діра',
-    heli = e.kind === 'Гелікоптер' && c.y < 12,
-    fan = e.kind === 'Вентилятор' && c.y < 3;
+    heli = e.kind === 'Гелікоптер' && y < 12,
+    fan = e.kind === 'Вентилятор' && y < 3;
   if (!e.on || !(storm || hole || heli || fan)) return;
   const R = storm ? 9 : hole ? 14 : heli ? 9 : 8,
     d0 = fan ? e.parts[0].body.vectorToWorldFrame(world.gravity.clone().set(0, 0, -1)) : null;
@@ -448,7 +453,7 @@ function burnTick(dt) {
         if (rooted(e)) topple(e, Math.random() - 0.5, Math.random() - 0.5, 0);
       }
     }
-    if (!spread || !(e.fire > 0) || e.remote || c.y > 6) continue;
+    if (!spread || !(e.fire > 0) || e.remote || c.y - ground(c.x, c.z) > 6) continue;
     const R = e.plant && !KIND[e.plant.k].soft ? 3.4 : 2.2;
     for (const o of near)
       if (!o.e && o.w.shown && Math.hypot(o.x - c.x, o.z - c.z) < R && Math.random() < 0.13) setFire(awaken(o.w.i));
@@ -526,7 +531,7 @@ export function forestBlast(p, power) {
   for (const { w, e, x, z } of near.slice()) {
     const dx = x - p.x,
       dz = z - p.z,
-      top = KIND[w.k].h * w.s,
+      top = ground(x, z) + KIND[w.k].h * w.s,
       d = Math.hypot(dx, dz, Math.max(0, p.y - top)) || 0.1;
     if (d > r * 2) continue;
     const k = 1 - d / r;

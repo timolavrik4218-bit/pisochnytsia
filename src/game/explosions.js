@@ -15,6 +15,7 @@ import { cam, scene } from '../render/renderer.js';
 import { exitCtl } from '../vehicles/control.js';
 import { forestBlast } from '../world/forest.js';
 import { grassBlast } from '../world/grass.js';
+import { drape, ground } from '../world/terrain.js';
 
 export function explode(p, power) {
   power = power || 1;
@@ -61,7 +62,7 @@ export function explode(p, power) {
   );
   m.position.set(p.x, p.y, p.z);
   scene.add(m);
-  if (p.y < 2.5) {
+  if (p.y - ground(p.x, p.z) < 2.5) {
     const sm = new THREE.Mesh(
       scG,
       new THREE.MeshBasicMaterial({
@@ -75,14 +76,16 @@ export function explode(p, power) {
       }),
     );
     sm.rotation.x = -Math.PI / 2;
-    sm.position.set(p.x, 0.02, p.z);
+    sm.position.set(p.x, 0, p.z);
     sm.scale.setScalar(r * 0.32 * (0.8 + Math.random() * 0.4));
+    drape(sm, 0.02);
     scene.add(sm);
     scorches.push({ m: sm, t: 0 });
     if (scorches.length > 25) {
       const o = scorches.shift();
       scene.remove(o.m);
       o.m.material.dispose();
+      if (o.m.geometry.userData.own) o.m.geometry.dispose();
     }
   }
   const L = new Glow(0xffa040, 4, r * 5, 1);

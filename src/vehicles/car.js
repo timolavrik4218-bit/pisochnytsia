@@ -4,13 +4,14 @@ import { CANNON } from '../physics/cannon.js';
 import { S } from '../core/state.js';
 import { beep } from '../audio/audio.js';
 import { addPart, mesh, mkEnt } from '../entities/core.js';
-import { MC, UP } from '../physics/world.js';
+import { MC, UP, world } from '../physics/world.js';
 import { curEnv } from '../render/environment.js';
 import { Glow } from '../render/lights.js';
 import { MT } from '../render/materials.js';
 import { puff } from '../render/particles.js';
 import { joy } from '../ui/input.js';
 import { control, exitCtl } from './control.js';
+import { holdSlope } from '../world/terrain.js';
 
 export function carVis() {
   const g = new THREE.Group();
@@ -145,6 +146,7 @@ export function car(p) {
       v.x -= rt.x * ss * 0.18;
       v.z -= rt.z * ss * 0.18;
       if (!th) {
+        holdSlope(b, -world.gravity.y, dt);
         v.x *= 0.985;
         v.z *= 0.985;
       }

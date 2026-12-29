@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { CANNON } from '../physics/cannon.js';
 import { S } from '../core/state.js';
 import { addPart, mesh, mkEnt } from '../entities/core.js';
+import { ground as landY, holdSlope } from '../world/terrain.js';
 import { MC, UP, world } from '../physics/world.js';
 import { MT } from '../render/materials.js';
 import { joy, keys } from '../ui/input.js';
@@ -103,7 +104,7 @@ export function plane(p) {
     ' км/год · газ ' +
     Math.round(e.th * 100) +
     '% · висота ' +
-    Math.max(0, b.position.y - 0.8).toFixed(0) +
+    Math.max(0, b.position.y - landY(b.position.x, b.position.z) - 0.8).toFixed(0) +
     ' м';
   e.buttons = [['Вийти', () => exitCtl()]];
   b.addEventListener('collide', (ev) => {
@@ -116,7 +117,10 @@ export function plane(p) {
   e.tick = (dt) => {
     prop.rotation.z += dt * (S.ctl === e ? 8 + e.th * 70 : 0);
     if (e.gT > 0) e.gT -= dt;
-    if (S.ctl !== e) return;
+    if (S.ctl !== e) {
+      if (e.gT > 0) holdSlope(b, -world.gravity.y, dt);
+      return;
+    }
     rv.set(1, 0, 0).applyQuaternion(q);
     const ground = e.gT > 0,
       lift = Math.min(1, e.spd / 20);

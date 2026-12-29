@@ -12,6 +12,7 @@ import { TX } from '../render/textures.js';
 import { TOOLS } from '../tools/catalog.js';
 import { renderHot, renderInv } from '../ui/hotbar.js';
 import { makeIcons } from '../ui/icons.js';
+import { ground } from '../world/terrain.js';
 
 const matFor = (o) => (o.tex && MT[o.tex] ? MT[o.tex] : std({ color: o.color ?? 0x999999 }));
 
@@ -45,5 +46,6 @@ export const api = {
     TOOLS.push({ id: 'plt_' + name, name, onTap, hint: hint || name + ': інструмент з плагіна' });
     renderHot();
   },
+  groundY: (x, z) => ground(x, z), // висота землі в точці
   onTick: (f) => hooks.push(f),
 };

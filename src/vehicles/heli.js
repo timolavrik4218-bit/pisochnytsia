@@ -10,6 +10,7 @@ import { UP, world } from '../physics/world.js';
 import { MT } from '../render/materials.js';
 import { puff } from '../render/particles.js';
 import { joy, keys } from '../ui/input.js';
+import { ground } from '../world/terrain.js';
 import { control, exitCtl } from './control.js';
 
 export function heliVis() {
@@ -86,7 +87,7 @@ export function heli(p) {
   e.engF = () => [60 + spin * 1.5, 0.05];
   e.modeText = () =>
     'Гелікоптер · висота ' +
-    Math.max(0, b.position.y - 1.1).toFixed(0) +
+    Math.max(0, b.position.y - ground(b.position.x, b.position.z) - 1.1).toFixed(0) +
     ' м' +
     (e.hook && links.includes(e.hook) ? ' · з вантажем' : '') +
     (spin < 20 ? ' · розкручує гвинт' : '');
@@ -126,10 +127,11 @@ export function heli(p) {
     const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-jy * 0.25, e.yaw, -jx * 0.25, 'YXZ'));
     b.quaternion.set(q.x, q.y, q.z, q.w);
     b.angularVelocity.set(0, 0, 0);
-    if (b.position.y < 4 && Math.random() < 0.3)
+    const gy = ground(b.position.x, b.position.z);
+    if (b.position.y - gy < 4 && Math.random() < 0.3)
       puff(
         b.position.x + (Math.random() - 0.5) * 5,
-        0.2,
+        gy + 0.2,
         b.position.z + (Math.random() - 0.5) * 5,
         0xcfc8b8,
         0.4,

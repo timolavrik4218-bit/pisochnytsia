@@ -6,6 +6,7 @@ import { toast } from '../core/dom.js';
 import { addPart, ents, hist, mesh, mkEnt, removeEnt } from './core.js';
 import { addScore } from './sport.js';
 import { walk } from '../game/walk.js';
+import { holdSlope } from '../world/terrain.js';
 import { MC, UP, world } from '../physics/world.js';
 import { MT } from '../render/materials.js';
 import { puff } from '../render/particles.js';
@@ -120,6 +121,7 @@ export function robot(p) {
     }
     v.x += (tx - v.x) * 0.15;
     v.z += (tz - v.z) * 0.15;
+    holdSlope(b, -world.gravity.y, dt);
     if (d > 0.5) b.quaternion.setFromAxisAngle(UP, Math.atan2(-dx, -dz));
   };
   return e;
@@ -317,6 +319,7 @@ export function dog(p) {
     }
     v.x += (tx - v.x) * 0.15;
     v.z += (tz - v.z) * 0.15;
+    holdSlope(b, -world.gravity.y, dt);
     const mv = Math.hypot(v.x, v.z);
     if (d > 0.3) b.quaternion.setFromAxisAngle(UP, Math.atan2(-dx, -dz));
     legs.forEach(
