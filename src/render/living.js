@@ -14,10 +14,46 @@ export function setLiving(on) {
 const time = { value: 0 },
   live = { value: 1 };
 
+/* Шум */
+
+// Випадкові числа беремо з текстури, а не рахуємо у шейдері: телефони округлюють такі обчислення
+// по-різному, і на межах клітинок з'являлися квадрати. В одному пікселі лежать усі чотири кути клітинки.
+const noiseTex = (() => {
+  const n = 256,
+    v = new Uint8Array(n * n),
+    a = new Uint8Array(n * n * 4);
+  let s = 7;
+  for (let i = 0; i < v.length; i++) {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+    v[i] = s >>> 24;
+  }
+  for (let y = 0; y < n; y++)
+    for (let x = 0; x < n; x++) {
+      const at = (dx, dy) => v[((y + dy) % n) * n + ((x + dx) % n)];
+      a.set([at(0, 0), at(1, 0), at(0, 1), at(1, 1)], (y * n + x) * 4);
+    }
+  const tx = new THREE.DataTexture(a, n, n);
+  tx.needsUpdate = true;
+  return tx;
+})();
+
+const noise = { value: noiseTex };
+
+const N2 = `
+uniform highp sampler2D uNoise;
+float n2(vec2 p){
+  vec2 i = floor(p), f = p - i;
+  f = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+  vec4 c = texelFetch(uNoise, ivec2(i) & 255, 0);
+  return mix(mix(c.r, c.g, f.x), mix(c.b, c.a, f.x), f.y);
+}
+`;
+
 /* Хмари */
 
 const U = {
   uTime: time,
+  uNoise: noise,
   uSun: { value: new THREE.Vector3(0, 1, 0) },
   uCol: { value: new THREE.Color() },
   uFog: { value: new THREE.Color() },
@@ -35,20 +71,40 @@ const clouds = new THREE.Mesh(
       'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * viewMatrix * vec4(position + cameraPosition, 1.0); }',
     fragmentShader: `
 uniform float uTime, uLit; uniform vec3 uSun, uCol, uFog; varying vec3 d;
-float h(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + 1.0), f.x), f.y); }
-float fbm(vec2 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { s += a * n(p); p = p * 2.03 + 17.0; a *= 0.5; } return s; }
+${N2}
+// Кожен шар повернутий, тож клітинки шуму не складаються в ґратку.
+const mat2 M = mat2(1.62, 1.22, -1.22, 1.62);
+float puffs(vec2 p){
+  float s = 0.0, a = 0.5;
+  for (int i = 0; i < 3; i++) { s += a * n2(p); p = M * p + 5.3; a *= 0.5; }
+  return s / 0.875;
+}
+float full(vec2 p){
+  float s = 0.0, a = 0.5;
+  for (int i = 0; i < 6; i++) { s += a * n2(p); p = M * p + 5.3; a *= 0.52; }
+  return s / 1.02;
+}
 void main(){
   vec3 r = normalize(d);
   if (r.y < 0.02) discard;
-  vec2 p = r.xz / (r.y + 0.12) * 1.5 + uTime * vec2(0.012, 0.005);
-  float a = fbm(p + uTime * 0.004), b = fbm(p + uSun.xz * 0.16);
-  float k = smoothstep(0.46, 0.74, a);
-  float side = clamp(0.62 + (a - b) * 2.4, 0.25, 1.0);
-  vec3 c = mix(uFog * 0.62, mix(uFog, uCol, 0.6) * 1.08, side) * uLit;
-  c += uCol * pow(max(dot(r, uSun), 0.0), 24.0) * 0.35 * (1.0 - k * 0.6) * uLit;
-  gl_FragColor = vec4(c, k * 0.92 * smoothstep(0.02, 0.2, r.y));
+  vec2 p = r.xz / (r.y + 0.16) * 1.25 + uTime * vec2(0.010, 0.004);
+  // Легке закручування робить краї клубчастими.
+  vec2 w = vec2(n2(p * 1.7 + uTime * 0.01), n2(p * 1.7 + 31.0 - uTime * 0.01)) - 0.5;
+  vec2 q = p + w * 0.24;
+  float a = full(q);
+  float k = smoothstep(0.47, 0.68, a);
+  // Світло: наскільки густо в бік сонця.
+  vec2 l = uSun.xz / (abs(uSun.y) + 0.6) * 0.22;
+  float shade = clamp(0.5 + (puffs(q) - puffs(q + l)) * 2.0, 0.0, 1.0);
+  float thick = smoothstep(0.55, 0.85, a);
+  vec3 lit = mix(uFog, uCol, 0.65) * 1.1, dark = uFog * mix(0.86, 0.66, thick);
+  vec3 c = mix(dark, lit, clamp(shade + (1.0 - thick) * 0.35, 0.0, 1.0)) * uLit;
+  float s = max(dot(r, uSun), 0.0);
+  c += uCol * (pow(s, 24.0) * 0.3 + pow(s, 6.0) * 0.08) * (1.0 - k * 0.5) * uLit;
+  // Тонкі високі пасма.
+  float thin = smoothstep(0.5, 0.9, puffs(mat2(0.9, 0.44, -0.44, 0.9) * p * vec2(0.5, 2.2) + 60.0 + uTime * 0.006)) * 0.28;
+  float al = max(k * 0.94, thin);
+  gl_FragColor = vec4(mix(lit * uLit, c, k), al * smoothstep(0.02, 0.24, r.y));
 }`,
   }),
 );
@@ -66,9 +122,7 @@ scene.add(clouds);
 const NOISE = `
 uniform float uLive;
 uniform float uTime; varying vec3 vW;
-float h2(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + 1.0), f.x), f.y); }
+${N2}
 float web(vec2 p){ return pow(1.0 - abs(n2(p + uTime * 0.5) - n2(p * 1.1 - uTime * 0.45 + 9.0)), 9.0); }
 `;
 
@@ -76,6 +130,7 @@ function patch(m, key, steps) {
   m.onBeforeCompile = (s) => {
     s.uniforms.uTime = time;
     s.uniforms.uLive = live;
+    s.uniforms.uNoise = noise;
     s.vertexShader =
       'varying vec3 vW;\n' +
       s.vertexShader.replace(
@@ -120,7 +175,7 @@ export function livingTick() {
   const on = livingOn();
   clouds.visible = on;
   live.value = on ? 1 : 0;
-  time.value = (performance.now() / 1000) % 1000;
+  time.value = performance.now() / 1000;
   U.uSun.value.copy(sun.position).sub(sun.target.position).normalize();
   U.uCol.value.copy(sun.color);
   U.uFog.value.copy(scene.fog.color);
