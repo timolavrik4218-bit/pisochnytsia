@@ -52,9 +52,15 @@ export async function openRoom(code, create, { onSlow, onLost }) {
     },
     close() {
       closing = true;
-      ws.close();
+      bye();
     },
   };
+  // Закриту вкладку друзі мають побачити одразу. Якщо сторінка повернеться з історії, гра під'єднається знову.
+  const bye = () => {
+    put({ k: 'bye' });
+    ws.close();
+  };
+  addEventListener('pagehide', bye);
   const add = (peer, presence) => {
     const p = { peer, isMe: peer === me, sameTab: peer === me, presence: presence || {} };
     peers.set(peer, p);
@@ -97,6 +103,7 @@ export async function openRoom(code, create, { onSlow, onLost }) {
     };
     ws.onclose = () => {
       clearTimeout(tm);
+      removeEventListener('pagehide', bye);
       if (closing) return;
       if (me) onLost();
       else no(new Error('Не вдалося з’єднатися із сервером'));

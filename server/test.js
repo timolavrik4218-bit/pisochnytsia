@@ -71,7 +71,10 @@ await more[1].closed;
 for (let i = 0; i < 1600; i++) more[2].send({ k: 'm', t: 'hello', d: {} });
 await more[2].closed;
 
-b.ws.close();
+b.send({ k: 'bye' });
+b.send({ k: 'm', t: 'chat', d: { t: 'після виходу' } });
 await a.next((m) => m.k === 'out' && m.id === hiB.me);
+await b.closed;
+assert.ok(!a.got.some((m) => m.t === 'chat' && m.d.t === 'після виходу'), 'після виходу повідомлення не йдуть');
 console.log('Сервер: усі перевірки пройдено');
 process.exit(0);

@@ -64,6 +64,15 @@ function join(ws, m) {
   room.set(ws.id, ws);
 }
 
+function leave(ws) {
+  const room = ws.room;
+  if (!room) return;
+  room.delete(ws.id);
+  others(ws, { k: 'out', id: ws.id });
+  ws.room = null;
+  if (!room.size) rooms.delete(ws.code);
+}
+
 function flood(ws, size) {
   const now = Date.now();
   if (now - ws.t0 > 5000) {
@@ -91,6 +100,11 @@ wss.on('connection', (ws) => {
     if (!m || typeof m !== 'object') return;
     if (!ws.id) {
       if (m.k === 'join') join(ws, m);
+    } else if (!ws.room) return;
+    else if (m.k === 'bye') {
+      // Проксі хостингу повідомляє про закриті з'єднання із запізненням, тому гра прощається сама.
+      leave(ws);
+      ws.close();
     } else if (m.k === 'p' && m.p && typeof m.p === 'object' && raw.length < 600) {
       ws.pres = m.p;
       others(ws, { k: 'p', id: ws.id, p: m.p }, !!m.p.mp);
@@ -98,10 +112,7 @@ wss.on('connection', (ws) => {
   });
   ws.on('close', () => {
     clearTimeout(late);
-    if (!ws.room) return;
-    ws.room.delete(ws.id);
-    others(ws, { k: 'out', id: ws.id });
-    if (!ws.room.size) rooms.delete(ws.code);
+    leave(ws);
   });
 });
 
