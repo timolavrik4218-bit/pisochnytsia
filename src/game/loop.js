@@ -34,7 +34,7 @@ import { evts } from '../world/events.js';
 import { forestTick, wildName } from '../world/forest.js';
 import { grassTick } from '../world/grass.js';
 import { groundMesh } from '../world/map.js';
-import { snowAhead, snowAt } from '../world/snow.js';
+import { iceAt, snowAhead, snowAt } from '../world/snow.js';
 import { followGround, ground, holdSlope, slope } from '../world/terrain.js';
 
 function contactExtra(c) {
@@ -115,7 +115,9 @@ export function frame(now) {
       tx = (-Math.sin(S.yaw) * jy + Math.cos(S.yaw) * jx) * spd,
       tz = (-Math.cos(S.yaw) * jy - Math.sin(S.yaw) * jx) * spd,
       gr = walk.gT > 0,
-      ac = ice ? 0.018 : gr ? 0.25 : 0.06;
+      // На втоптаній замерзлій стежці ноги роз'їжджаються.
+      glaze = gr && b.position.y - 0.4 - ground(b.position.x, b.position.z) < 0.3 ? iceAt(b.position.x, b.position.z) : 0,
+      ac = ice ? 0.018 : gr ? 0.25 - 0.235 * glaze : 0.06;
     v.x += (tx - v.x) * ac;
     v.z += (tz - v.z) * ac;
     // На схилі йдемо вздовж землі: угору не гальмує, униз не підкидає, на місці не з'їжджаємо.
@@ -124,7 +126,7 @@ export function frame(now) {
         up = v.x * slope.x + v.z * slope.z;
       if (g > 0 && b.position.y - 0.4 - g < 0.3 && v.y - up < 2) {
         v.y = up;
-        holdSlope(b, -world.gravity.y, pdt);
+        if (glaze < 0.5) holdSlope(b, -world.gravity.y, pdt);
       }
     }
     if (walk.gT > 0) walk.gT -= dt;

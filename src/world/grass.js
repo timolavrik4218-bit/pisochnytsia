@@ -11,7 +11,7 @@ import { pace } from '../render/pace.js';
 import { hiQ } from '../render/quality.js';
 import { cam, scene } from '../render/renderer.js';
 import { mapSolids } from './map.js';
-import { DRIFT, drift, melt, press, snowAmount, snowBlock, snowCell, snowDrift, snowTick, snowTop, snowWindow, uSA } from './snow.js';
+import { DRIFT, drift, melt, press, snowAmount, snowBlock, snowCell, snowDrift, snowTick, snowTop, snowWindow, trample, uSA, uSD } from './snow.js';
 import { LAND, ground, isFlat } from './terrain.js';
 
 const N = 256, // клітинок на сторону
@@ -58,6 +58,7 @@ const U = {
   uVar: { value: 0 }, // наскільки стебла різні: 0 — однакові
   uWide: { value: 1 },
   uSA, // середня глибина снігу
+  uSD, // сліди й утрамбованість снігу в клітинках
 };
 
 function touch(i) {
@@ -186,7 +187,7 @@ function pressBox(p, q, h, v, k) {
   cells(p.x - ex, p.z - ez, p.x + ex, p.z + ez, (i, x, z) => {
     const y = boxAt(x, z) - gy[i];
     if (y < H && outY > gy[i]) bend(i, 1 - Math.max(0, y) / H, x - p.x + v.x * 0.4, z - p.z + v.z * 0.4, k);
-    if (y < HH && outY > gy[i]) press(i, y - sink, x - p.x, z - p.z);
+    if (y < HH && outY > gy[i]) press(i, y, x - p.x, z - p.z, sink);
   });
 }
 
@@ -261,6 +262,9 @@ function feet(id, x, y, z, yaw, dt) {
   const go = m / dt > 0.4,
     side = Math.floor(s.d / 0.7) % 2 ? 1 : -1,
     v = go ? { x: (dx / m) * 2, z: (dz / m) * 2 } : none;
+  if (go && side !== s.side && y < 0.4 && snowTop())
+    blow(x + Math.cos(yaw) * 0.14 * side, z - Math.sin(yaw) * 0.14 * side, 0.4, trample);
+  s.side = side;
   for (const f of go ? [side] : [-1, 1])
     disc(x + Math.cos(yaw) * 0.14 * f, z - Math.sin(yaw) * 0.14 * f, 0.12 + H * 0.14, y, v, Math.min(1, dt * 28));
 }
@@ -537,8 +541,8 @@ uniform float uWide;
 uniform float uTime;
 uniform float uWind;
 varying vec4 vG;
-uniform float uSA;
-${FIELD}${LAND}`,
+uniform highp sampler2D uSD;
+${FIELD}${LAND}${DRIFT}`,
       )
       .replace(
         '#include <beginnormal_vertex>',
@@ -556,17 +560,26 @@ float t = position.y, cr = cos(aOff.z), sr = sin(aOff.z);
 mat2 rot = mat2(cr, sr, -sr, cr);
 float patches = 0.5 + 0.25 * sin(root.x * 0.9 + sin(root.y * 0.7) * 1.6) + 0.25 * sin(root.y * 1.1 + sin(root.x * 0.6) * 1.9);
 float tall = 0.3 + (0.35 + 1.05 * aOff.w * aOff.w) * (0.45 + 1.1 * patches);
-float h = uHigh * mix(1.0, tall, uVar) * aLean.z * f.z * fade * (1.0 - 0.72 * min(1.0, uSA * 2.8));
+float h = uHigh * mix(1.0, tall, uVar) * aLean.z * f.z * fade;
+// Сніг: стебло лягає під його вагою, а щойно шар стає товщим — зникає під ним. Утоптане не встає.
+vec4 sc = vec4(0.0);
+vec2 md = abs(root - uMid);
+if (max(md.x, md.y) < 25.0) sc = texelFetch(uSD, ivec2(floor(root / ${C})) & ${M}, 0);
+float deep = uSA > 0.0 || sc.r > 0.0 ? max(0.0, snowBase(root) + sc.r) : 0.0;
+float cov = max(smoothstep(0.004, 0.05 + 0.06 * aOff.w, deep), step(0.004, deep) * smoothstep(0.04, 0.22, sc.g));
+h *= 1.0 - step(0.99, cov);
 float gust = sin(root.x * 0.45 - uTime * 1.7 + sin(root.y * 0.3)) * 0.5 + sin(root.x * 1.9 + root.y * 1.3 - uTime * 3.7) * 0.25;
 vec2 sway = vec2(0.05 + gust * 0.06, gust * 0.03) + uWind * vec2(0.045 + gust * 0.03, gust * 0.012);
 float down = min(1.0, length(f.xy));
-vec2 b = rot * aLean.xy * (1.0 - down * 0.5) + sway * (1.0 - down * 0.8) + f.xy;
-float a = min(length(b), 1.12);
+vec2 b = rot * aLean.xy * (1.0 - down * 0.5) + sway * (1.0 - down * 0.8) * (1.0 - cov) + f.xy;
+float a = mix(min(length(b), 1.12), 1.12, cov);
 b /= max(length(b), 1e-4);
-float ang = a * 1.38 * (0.35 + 0.65 * t);
+float ang = a * 1.38 * (0.35 + 0.65 * mix(t, 1.0, cov));
 vec2 foot = rot * (position.xz * (1.0 + uHigh) + normal.xz * uWide) * step(0.01, h);
 vec2 q = root + foot + b * (h * t * sin(ang));
-vec3 transformed = vec3(q.x, lay.x + dot(lay.yz, foot) + h * t * cos(ang) + 0.004, q.y);
+float rise = h * t * cos(ang);
+rise = mix(rise, min(rise, deep + 0.05 * (1.0 - cov)), cov);
+vec3 transformed = vec3(q.x, lay.x + dot(lay.yz, q - root) * mix(0.0, 1.0, cov) + dot(lay.yz, foot) * (1.0 - cov) + rise + 0.004, q.y);
 vG = vec4(t, fract(aOff.w * 37.3), f.w, down);`,
       );
     s.fragmentShader = s.fragmentShader

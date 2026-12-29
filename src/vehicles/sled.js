@@ -11,7 +11,7 @@ import { puff } from '../render/particles.js';
 import { scene } from '../render/renderer.js';
 import { joy } from '../ui/input.js';
 import { pickColor } from '../ui/color.js';
-import { snowAhead } from '../world/snow.js';
+import { iceAt, snowAhead } from '../world/snow.js';
 import { holdSlope } from '../world/terrain.js';
 import { control, exitCtl } from './control.js';
 
@@ -267,7 +267,8 @@ function slide(p, kind, vis, o) {
       fs = v.dot(f),
       sp = v.length(),
       deep = snowAhead(b, o.half[2] + 0.35),
-      slick = deep > 0.02 || e.iceT > 0;
+      glaze = iceAt(b.position.x, b.position.z),
+      slick = deep > 0.02 || e.iceT > 0 || glaze > 0.2;
     man.visible = me;
     if (me) e.best = Math.max(e.best || 0, sp * 3.6);
     const jy = me ? joy.y : 0,
@@ -281,9 +282,9 @@ function slide(p, kind, vis, o) {
       v.x += f.x * a * dt;
       v.y += f.y * a * dt;
       v.z += f.z * a * dt;
-      const k = Math.max(0, 1 - (slick ? o.glide + (o.motor && !jy ? 0.5 : 0) : 0.9) * dt),
+      const k = Math.max(0, 1 - (slick ? o.glide * (1 - glaze * 0.7) + (o.motor && !jy ? 0.5 : 0) : 0.9) * dt),
         side = v.x * rt.x + v.z * rt.z,
-        grip = 1 - Math.exp(-dt * (e.iceT > 0 ? 0.5 : o.grip));
+        grip = 1 - Math.exp(-dt * (e.iceT > 0 ? 0.5 : o.grip * (1 - glaze * 0.65)));
       v.x = (v.x - rt.x * side * grip) * k;
       v.z = (v.z - rt.z * side * grip) * k;
       const turn = -e.steer * o.turn * (fs < -0.5 ? -1 : 1) * Math.min(1, sp / 2.5 + (o.motor ? 0 : 0.25));

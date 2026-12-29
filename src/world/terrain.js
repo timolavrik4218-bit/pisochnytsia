@@ -88,10 +88,10 @@ export const isFlat = (x, z, r = 0) => Math.hypot(x - FLAT.x, z - FLAT.z) + r <=
 
 let ride = () => 0;
 
-// Глибина снігу для тіл із b.ride: 1 — стоїть на поверхні, 0 — лежить на землі.
+// На якій висоті сніг тримає тіло з b.ride: 1 — стоїть на поверхні, 0 — лежить на землі.
 export const setRide = (f) => (ride = f);
 
-export const rideY = (b) => (b.ride ? b.ride * ride(b.position.x, b.position.z) : 0);
+export const rideY = (b) => (b.ride ? ride(b) : 0);
 
 // Земля лишається площиною cannon, але для кожної форми ця площина дотична до схилу під нею.
 export function hillPhysics(world, body) {
