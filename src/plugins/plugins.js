@@ -6,11 +6,13 @@ import EX2 from '../../plugins/ufo-plugin.js?raw';
 
 import DRONE from '../../plugins/cargo-drone-plugin.js?raw';
 import NUKE from '../../plugins/super-nuke-plugin.js?raw';
+import CANNON from '../../plugins/mega-cannon-plugin.js?raw';
 
 // Плагіни, що входять у гру. Запускаються першими, тож копія зі списку гравця вдруге не ввімкнеться.
 export const BUILTIN = [
   { name: 'Вантажний дрон', code: DRONE },
   { name: 'Цар-бомба', code: NUKE },
+  { name: 'Мегагармата', code: CANNON },
 ];
 
 export let plugins = [];

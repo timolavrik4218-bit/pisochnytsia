@@ -61,6 +61,11 @@ const far = (m) => (m < 1000 ? Math.round(m) + ' м' : (m / 1000).toFixed(1) + '
 const cannons = new Set();
 const shots = []; // випущені предмети, за якими ще стежимо
 const later = new WeakMap(); // щойно випущене назад не заряджаємо
+// Забирає предмет у друга в кімнаті, якщо той його не тримає. Каже, чи предмет тепер наш.
+const take = (o) => {
+  if (o.remote && api.claim) api.claim(o, true);
+  return !o.remote;
+};
 let SP = null;
 let driving = null, // гармата, за прицілом якої сидить гравець
   lastCannon = null,
@@ -208,13 +213,12 @@ const RISKY = { explosive: false, glass: false, balloon: false, slime: false, fu
 function why(e, ent) {
   if (!ent || ent.dead) return 'Немає що заряджати';
   if (cannons.has(ent)) return 'Гармату в гармату не покладеш';
-  if (ent.remote) return 'Цей предмет зараз у друга. Торкнись його хапачем і спробуй ще';
   if (e.load.length >= ROOM) return 'Ствол повний: ' + ROOM + ' предметів';
   if (ent.parts.some((p) => p.mass <= 0)) return ent.kind + ' не зрушити з місця';
   if (ent.parts.some((p) => p.frozen)) return ent.kind + ' заморожено. Спершу розморозь';
   const g = groupOf(ent);
   if (!g) return ent.kind + ' прив’язано до землі';
-  if (g.some((o) => cannons.has(o) || o.remote || o.parts.some((p) => p.frozen || p.mass <= 0))) return ent.kind + ' прикріплено до того, що не зрушити';
+  if (g.some((o) => cannons.has(o) || o.parts.some((p) => p.frozen || p.mass <= 0))) return ent.kind + ' прикріплено до того, що не зрушити';
   return '';
 }
 
@@ -224,9 +228,14 @@ function put(e, ent, quiet) {
     if (!quiet) api.toast(no);
     return false;
   }
+  const group = groupOf(ent);
+  if (!take(e) || !group.every(take)) {
+    if (!quiet) api.toast((e.remote ? 'Гармата' : ent.kind) + ' зараз у друга');
+    return false;
+  }
   letGo();
-  const group = groupOf(ent),
-    root = ent.parts[0].body,
+  group.forEach(show);
+  const root = ent.parts[0].body,
     o = root.position,
     it = { ent, group, was: new Map(), parts: [], q: V4(root.quaternion), R: 0 };
   for (const x of group) {
@@ -292,14 +301,15 @@ function wake(it) {
       if (w[k]) x[k] = w[k][0];
       else delete x[k];
     }
+    if (x.remote) x.fuse = null;
     if (!x.dead) later.set(x, performance.now() + 1500);
   }
   for (const q of it.parts) {
     q.p.mesh.scale.copy(q.scale);
     q.b.collisionFilterGroup = q.group;
-    if (q.b.ent.remote) continue;
-    q.b.type = q.type;
     q.b.mass = q.mass;
+    if (q.b.ent.remote) continue; // рухає друг
+    q.b.type = q.type;
     q.b.updateMassProperties();
     q.b.wakeUp();
   }
@@ -326,7 +336,7 @@ function release(it, at, turn, v) {
   for (const x of it.group) if ('top' in x && typeof x.top === 'number') x.top = -Infinity; // Цар-бомба рахує падіння заново
 }
 
-function unload(e) {
+function unload(e, quiet) {
   if (!e.load.length) return api.toast('Мегагармата порожня');
   const c = pivot(e),
     side = new THREE.Vector3(Math.cos(e.yaw), 0, -Math.sin(e.yaw));
@@ -338,7 +348,7 @@ function unload(e) {
     d += it.R + 0.3;
     release(it, at);
   }
-  api.toast('Розряджено');
+  if (!quiet) api.toast('Розряджено');
   if (menuFor === e) render();
 }
 
@@ -582,8 +592,8 @@ function turnFor(ent, yaw, dir) {
 }
 
 function fire(e) {
-  if (e.dead || e.remote) return;
-  if (e.cd > 0) return;
+  if (e.dead || e.cd > 0) return;
+  if (!take(e)) return api.toast('Гармата зараз у друга');
   if (!e.load.length) return api.toast('Мегагармата порожня: поклади щось у дуло або натисни «Зарядити»');
   const list = e.conf.all ? e.load.slice() : [e.load[0]],
     c = pivot(e),
@@ -604,7 +614,7 @@ function fire(e) {
   if (ray(c, end, skip)) return api.toast('Перед дулом щось стоїть: прибери або поверни ствол');
   e.load = e.load.filter((it) => !list.includes(it));
   e.cd = 0.5;
-  e.kick = 1;
+  e.fired = (e.fired + 1) % 1e6;
   const right = new THREE.Vector3(Math.cos(e.yaw), 0, -Math.sin(e.yaw)),
     up = right.clone().cross(dir),
     mates = new Set(list.flatMap((it) => it.group)),
@@ -623,7 +633,16 @@ function fire(e) {
     release(it, at[i], turnFor(it.ent, e.yaw, dir), v);
     born.push(track(it, mates, e.conf));
   });
-  const m = c.clone().addScaledVector(dir, LEN),
+  blast(e);
+  if (e.conf.cam) watch(born[0]);
+  if (menuFor === e) closeMenu(true);
+}
+
+// Дим, звук, відкат. Друзі в кімнаті бачать і чують те саме.
+function blast(e) {
+  const c = pivot(e),
+    dir = aimDir(e.yaw, e.pitch),
+    m = c.clone().addScaledVector(dir, LEN),
     big = clamp(e.conf.speed / 500, 0.35, 1);
   for (let i = 0; i < 46; i++) {
     const hot = i < 14,
@@ -636,8 +655,56 @@ function fire(e) {
   const d = api.camera.position.distanceTo(c);
   bang((e.conf.sound / 100) * clamp(1.1 - d / 400, 0.1, 1));
   shake = Math.max(shake, (e.conf.shake / 100) * big * clamp(1 - d / 80));
-  if (e.conf.cam) watch(born[0]);
-  if (menuFor === e) closeMenu(true);
+  e.kick = 1;
+}
+
+/* ---------- Кімната ---------- */
+// Гармату рухає друг: тут її ствол лише показуємо, а заряд у ній ховаємо.
+const hidden = new Map();
+function show(x) {
+  const was = hidden.get(x);
+  if (!was) return;
+  hidden.delete(x);
+  x.parts.forEach((p, i) => {
+    p.mesh.scale.copy(was[i].scale);
+    p.body.collisionFilterGroup = was[i].group;
+  });
+}
+function roomTick(dt) {
+  const inside = new Set();
+  for (const e of cannons) {
+    if (!e.remote) {
+      if (e.away) {
+        // Щойно взяли гармату в друга: заряд переходить разом із нею.
+        e.away = 0;
+        // Одразу, поки заряд ще сховано: інакше гармата виштовхне його.
+        if (!e.load.length) refill(e, e.count, 0.6);
+      }
+      continue;
+    }
+    e.away = (e.away || 0) + dt;
+    e.kick = e.kick > 0.004 ? e.kick * Math.exp(-4 * dt) : 0;
+    e.pose();
+    if (e.load.length) {
+      // Гармату забрав друг. Заряд забере його гра, а якщо ні — висипаємо поруч.
+      hold(e);
+      if (e.away > 3) unload(e, true);
+    } else if (e.count) {
+      const c = pivot(e);
+      for (const o of api.entities())
+        if (o.remote && o !== e && V3(o.parts[0].body.position).distanceTo(c) < 0.6) for (const x of groupOf(o) || [o]) inside.add(x);
+    }
+    if (e.conf.auto && e.away > 1) mouth(e);
+  }
+  for (const x of [...hidden.keys()]) if (!inside.has(x) || !x.remote || x.dead) show(x);
+  for (const x of inside)
+    if (!hidden.has(x)) {
+      hidden.set(x, x.parts.map((p) => ({ scale: p.mesh.scale.clone(), group: p.body.collisionFilterGroup })));
+      for (const p of x.parts) {
+        p.mesh.scale.setScalar(0.001);
+        p.body.collisionFilterGroup = 0;
+      }
+    }
 }
 
 /* ---------- Політ ---------- */
@@ -900,7 +967,7 @@ function makeCannon(p) {
   part.mesh.position.copy(b.position);
 
   const start = e.getYaw();
-  Object.assign(e, { conf: { ...mine }, load: [], yaw: start, pitch: 0.09, cd: 0, kick: 0, refill: 0, camDist: 9, path: null });
+  Object.assign(e, { conf: { ...mine }, load: [], yaw: start, pitch: 0.09, cd: 0, kick: 0, refill: 0, count: 0, fired: 0, away: 0, camDist: 9, path: null });
   delete e.engF;
   e.getYaw = () => e.yaw;
   e.ctlHint = 'Веди мишею чи пальцем — приціл. Джойстик рухає ствол точно. «Вогонь» — постріл.';
@@ -948,15 +1015,7 @@ function makeCannon(p) {
   e.tick = (dt) => {
     if (e.cd > 0) e.cd -= dt;
     e.kick = e.kick > 0.004 ? e.kick * Math.exp(-4 * dt) : 0;
-    if (e.refill) {
-      // Після завантаження сцени предмети лежать там, де їх збережено: просто у стволі.
-      const c = pivot(e);
-      for (const o of api.entities()) {
-        if (e.refill <= 0) break;
-        if (o !== e && !e.load.some((it) => it.group.includes(o)) && V3(o.parts[0].body.position).distanceTo(c) < 0.05 && put(e, o, true)) e.refill--;
-      }
-      e.refill = 0;
-    }
+    if (e.refill) refill(e, e.refill, 0.05);
     if (driving === e && !follow) {
       // Танк рахує рух із джойстика й клавіш; беремо звідти, куди тиснуть, а сама гармата стоїть.
       const v = b.velocity.clone(),
@@ -993,14 +1052,18 @@ function makeCannon(p) {
     if (e.conf.auto && e.load.length < ROOM && !e.remote) mouth(e);
   };
   e.keep = true;
-  e.aux = () => [...KEYS.map((k) => e.conf[k]), Math.round(e.yaw * 1e4) / 1e4, Math.round(e.pitch * 1e4) / 1e4, e.load.length];
+  e.aux = () => [...KEYS.map((k) => e.conf[k]), Math.round(e.yaw * 1e4) / 1e4, Math.round(e.pitch * 1e4) / 1e4, e.load.length, e.fired];
   e.setAux = (a) => {
     if (!Array.isArray(a)) return;
     const n = KEYS.length;
     e.conf = clean(Object.fromEntries(KEYS.map((k, i) => [k, a[i]])));
     if (Number.isFinite(a[n])) e.yaw = a[n];
     if (Number.isFinite(a[n + 1])) e.pitch = clamp(a[n + 1], LOW, HIGH);
-    if (!e.remote && !e.load.length) e.refill = a[n + 2] || 0;
+    e.count = clamp(a[n + 2] || 0, 0, ROOM);
+    const f = a[n + 3] || 0;
+    if (e.remote && e.away > 0.5 && f !== e.fired) blast(e);
+    e.fired = f;
+    if (!e.remote && !e.load.length) e.refill = e.count;
   };
   e.onGone = () => {
     if (menuFor === e) closeMenu();
@@ -1014,12 +1077,22 @@ function makeCannon(p) {
   return e;
 }
 
+// Знову заряджає те, що вже лежить у стволі: після завантаження сцени або коли гармату взяли в друга.
+function refill(e, n, near) {
+  e.refill = 0;
+  const c = pivot(e);
+  for (const o of api.entities()) {
+    if (n <= 0) break;
+    if (o !== e && !e.load.some((it) => it.group.includes(o)) && V3(o.parts[0].body.position).distanceTo(c) < near && put(e, o, true)) n--;
+  }
+}
+
 // Те, що підносять або кидають у дуло, залітає всередину. Нерухоме перед гарматою не чіпаємо.
 function mouth(e) {
   const m = pivot(e).addScaledVector(aimDir(e.yaw, e.pitch), LEN),
     now = performance.now();
   for (const o of api.entities()) {
-    if (o === e || cannons.has(o) || o.remote || later.get(o) > now) continue;
+    if (o === e || cannons.has(o) || (o.remote && e.remote) || later.get(o) > now) continue;
     if (o.nsid || o.kind === 'Куля') continue; // кулі турелі, гранати й чужі снаряди пролітають повз
     const b = o.parts[0].body;
     if (b.type !== CANNON.Body.DYNAMIC || b.sleepState === 2 || b.velocity.length() < 0.4) continue;
@@ -1053,7 +1126,7 @@ function closeMenu(back) {
 }
 
 function openMenu(e) {
-  if (e.remote) return api.toast('Ця гармата зараз у друга. Торкнись її хапачем і спробуй ще');
+  if (!take(e)) return api.toast('Ця гармата зараз у друга');
   unwatch();
   relock = document.pointerLockElement;
   if (relock) document.exitPointerLock();
@@ -1324,6 +1397,7 @@ api.onTick((dt) => {
   let at = null;
   for (const e of cannons) if (e.seen > 0 && e.seen--) at = e;
   seat(at);
+  roomTick(dt);
   shotsTick(dt);
   camTick(dt);
   lineTick(dt);

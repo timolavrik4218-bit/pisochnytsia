@@ -5,6 +5,7 @@ import { $, toast } from '../core/dom.js';
 import { SP } from '../entities/catalog.js';
 import { V, addPart, ballEnt, boxEnt, ents, hooks, mkEnt, removeEnt } from '../entities/core.js';
 import { explode } from '../game/explosions.js';
+import { mpClaim } from '../multiplayer/room.js';
 import { world } from '../physics/world.js';
 import { MT, std } from '../render/materials.js';
 import { cam, scene } from '../render/renderer.js';
@@ -34,6 +35,7 @@ export const api = {
   },
   explode: (p, power) => explode(V(p), power),
   remove: removeEnt,
+  claim: (e, soft) => mpClaim(e, soft), // у кімнаті: забрати предмет собі
   entities: () => ents.slice(),
   addEntity: (name, make, color, vis) => {
     const d = { id: 'pl_' + name, name, make, col: color ?? 0x8e44ad, vis };
