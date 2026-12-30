@@ -33,6 +33,7 @@ export function snapshot(tracks) {
     sn: r(snowAmount()),
     ...(tracks ? { sm: snowMarks(), ct: S.ctl ? ix(S.ctl) : undefined } : {}),
     tr: goneList(),
+    ch: 1, // збережено вже з чанками
     e: list.map((e) => [
       e.sid,
       e.parts.map((p) => {
@@ -159,7 +160,7 @@ export function restore(sv) {
     if (CH[l.c]) bindLink(L, l.c);
   }
   unpackRemote(sv.rc, made);
-  restoreForest(sv.tr);
+  restoreForest(sv.tr, sv.ch);
   if (sv.sn != null) setSnow(sv.sn);
   try {
     loadMarks(sv.sm);

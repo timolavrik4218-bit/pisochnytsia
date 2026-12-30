@@ -32,6 +32,7 @@ import { joy, kb, keys, ptrs } from '../ui/input.js';
 import { portrait } from '../ui/panels.js';
 import { rigDrive } from '../vehicles/rig.js';
 import { evts } from '../world/events.js';
+import { chunks } from '../world/chunks.js';
 import { forestTick, wildName } from '../world/forest.js';
 import { grassTick } from '../world/grass.js';
 import { groundMesh } from '../world/map.js';
@@ -90,7 +91,7 @@ export function frame(now) {
       ents.length +
       ' предм.' +
       (MP.on ? ' · онлайн ' + mpPlayers().length : '') +
-      (SET.fps ? ' · ' + Math.round(fpsN / fpsT) + ' FPS' : '');
+      (SET.fps ? ' · ' + Math.round(fpsN / fpsT) + ' FPS · чанків ' + chunks.size : '');
     fpsT = 0;
     fpsN = 0;
   }

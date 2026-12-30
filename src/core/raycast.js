@@ -26,7 +26,7 @@ export function hitAt(x, y) {
     : new THREE.Vector3(0, 1, 0);
   return {
     ent: h.object.userData.ent || null,
-    wild: h.object.userData.wild ? h.object.userData.wild[h.instanceId] : null, // рослина лісу
+    wild: h.object.userData.wild ? h.object.userData.wild[h.instanceId].i : null, // рослина лісу
     part: h.object.userData.part | 0,
     point: h.point.clone(),
     distance: h.distance,

@@ -6,12 +6,13 @@ import { $, toast } from '../core/dom.js';
 import { place } from '../entities/catalog.js';
 import { ballEnt, bodiesFor, hist } from '../entities/core.js';
 import { slime } from '../entities/npc.js';
+import { fogFar, fogNear } from './view.js';
 import { forestShake } from './forest.js';
 import { setStorm } from './snow.js';
 import { ground } from './terrain.js';
 import { SET } from '../core/settings.js';
 import { scene, uHaze } from '../render/renderer.js';
-import { WX, setWeather } from '../render/weather.js';
+import { WX, setFog, setWeather } from '../render/weather.js';
 import { msFwd } from '../missions/missions.js';
 import { MT } from '../render/materials.js';
 import { puff } from '../render/particles.js';
@@ -58,8 +59,8 @@ export function blizzard(host) {
     t: 45,
     f() {
       const k = Math.min(1, (45 - this.t) / 4, Math.max(0, this.t) / 4);
-      scene.fog.near = 70 - 68 * k;
-      scene.fog.far = (SET.weather ? 110 : 190) * (1 - k) + 32 * k;
+      scene.fog.near = fogNear() * (1 - k) + 2 * k;
+      scene.fog.far = fogFar() * (1 - k) + 32 * k;
       uHaze.value = k * 0.96;
       if (SET.weather === 2) WX.material.size = 0.14 + 0.1 * k;
       S.shake = Math.max(S.shake, 0.012 * k);
@@ -73,8 +74,7 @@ export function blizzard(host) {
         delete SET.storm;
         setWeather(SET.weather === 2 ? was : SET.weather);
       }
-      scene.fog.near = 70;
-      scene.fog.far = SET.weather ? 110 : 190;
+      setFog();
       toast('Хуртовина вщухла');
     },
   });

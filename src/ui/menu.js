@@ -14,11 +14,12 @@ import { livingOn, setLiving } from '../render/living.js';
 import { hiQ, setQ } from '../render/quality.js';
 import { cam } from '../render/renderer.js';
 import { FX, fxMode, nextFx, setFx } from '../render/screen-fx.js';
-import { WXN, setWeather } from '../render/weather.js';
+import { WXN, setFog, setWeather } from '../render/weather.js';
 import { renderPl } from '../plugins/plugins.js';
 import { resetHot } from './hotbar.js';
 import { closeSheets, pillRow, toggle, twice } from './panels.js';
 import { refreshPointer } from './pointer.js';
+import { CHUNK, VIEWS, viewChunks } from '../world/view.js';
 import { forestMode, regrowForest, setForest } from '../world/forest.js';
 import { GRASS, grassMode, grassVal, setGrass, setGrassVal } from '../world/grass.js';
 import { gravG, setGravG } from '../world/gravity.js';
@@ -78,6 +79,16 @@ export function renderForest() {
     setForest(i);
     renderForest();
     toast(['Багато дерев і кущів', 'Дерев і кущів менше', 'Дерева й кущі прибрано'][i]);
+  });
+}
+
+function renderView() {
+  pillRow('#vwRow', VIEWS.map((n) => n + (n > 4 ? ' чанків' : ' чанки')), VIEWS.indexOf(viewChunks()), (i) => {
+    SET.view = VIEWS[i];
+    saveSet();
+    setFog();
+    renderView();
+    toast('Видно на ' + VIEWS[i] * CHUNK + ' м');
   });
 }
 
@@ -380,6 +391,7 @@ export function init() {
     renderWX();
     renderQ();
     renderCap();
+    renderView();
     renderTOD();
     renderTS();
     syncSet();

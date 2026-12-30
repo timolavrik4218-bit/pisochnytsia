@@ -4,6 +4,7 @@ import { $ } from '../core/dom.js';
 import { SET, saveSet } from '../core/settings.js';
 import { scene } from './renderer.js';
 import { renderWX } from '../ui/menu.js';
+import { fogFar, fogNear } from '../world/view.js';
 
 export const WXN = ['Ясно', 'Дощ', 'Сніг'];
 
@@ -44,12 +45,18 @@ export const WX = (() => {
   return pt;
 })();
 
+// Туман ховає край завантажених чанків.
+export function setFog() {
+  scene.fog.near = fogNear();
+  scene.fog.far = fogFar();
+}
+
 export function setWeather(i) {
   SET.weather = i;
   saveSet();
   WX.visible = i > 0;
   WX.material.color.setHex(i === 1 ? 0xaac8ff : 0xffffff);
   WX.material.size = i === 1 ? 0.06 : 0.14;
-  scene.fog.far = i ? 110 : 190;
+  setFog();
   if ($('#menuSheet').classList.contains('on')) renderWX();
 }

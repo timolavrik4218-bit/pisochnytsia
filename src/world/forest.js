@@ -1,4 +1,5 @@
-// Ліс навколо полігона: дерева й кущі гнуться, ламаються й горять.
+// Ліс: дерева й кущі гнуться, ламаються й горять. Біля полігона вони посаджені раз і назавжди,
+// далі ростуть у чанках (chunks.js), що завантажуються навколо гравця.
 // Поки рослина ціла, це лише екземпляр в InstancedMesh. Щойно з нею щось стається, вона стає справжнім предметом.
 import * as THREE from 'three';
 import { glassSnd, hitSnd } from '../audio/audio.js';
@@ -7,7 +8,7 @@ import { SET, saveSet } from '../core/settings.js';
 import { place } from '../entities/catalog.js';
 import { ents, hist, removeEnt } from '../entities/core.js';
 import { setFire } from '../entities/modifiers.js';
-import { GEO, KIND, SIZES, newSway, plantBody, rng, rooted, topple } from '../entities/plants.js';
+import { GEO, KIND, SIZES, plantBody, rng, rooted, topple } from '../entities/plants.js';
 import { walk } from '../game/walk.js';
 import { MP, mpClaim, mpEmit } from '../multiplayer/room.js';
 import { links } from '../physics/links.js';
@@ -15,8 +16,10 @@ import { world } from '../physics/world.js';
 import { MT } from '../render/materials.js';
 import { puff } from '../render/particles.js';
 import { cam, scene } from '../render/renderer.js';
+import { chunks, newPlant, plantsOf, streamChunks, wildId } from './chunks.js';
 import { snowCap } from './snow.js';
-import { ground, slope } from './terrain.js';
+import { ground } from './terrain.js';
+import { CHUNK } from './view.js';
 
 const FAR = 70, // далі рослини не хитаються
   MAX_ENTS = 150,
@@ -24,7 +27,13 @@ const FAR = 70, // далі рослини не хитаються
 
 /* Де що росте: однаково в усіх гравців */
 
-const P = [];
+const P = []; // біля полігона; номер — це місце в списку, на ньому тримаються збереження
+
+const wild = new Map(); // номер → рослина із завантажених чанків
+
+const gone = new Map(); // номер → 1 вирвана, 2 лишився пень; пам'ятає й чанки, яких зараз немає
+
+const byId = (i) => P[i] || wild.get(i);
 
 {
   const r = rng(2026),
@@ -32,7 +41,7 @@ const P = [];
     sizes = Object.keys(SIZES),
     add = (k, x, z, yard, few) => {
       const size = sizes[(r() * 3) | 0];
-      P.push({ i: P.length, k, x, z, yard, few, size, s: SIZES[size], yaw: r() * 6.28, gone: 0, shown: false, ...newSway() });
+      P.push(newPlant(P.length, k, x, z, yard, few, size, r() * 6.28));
     },
     // Смуга для розгону літака лишається вільною.
     free = (x, z, d) => !(Math.abs(x - 30) < 11 && z < 0) && P.every((p) => Math.hypot(p.x - x, p.z - z) > d);
@@ -55,15 +64,13 @@ const P = [];
     add(bush ? 'bush' : side > 0.35 ? kinds[2] : kinds[r() < 0.55 ? 0 : 1], x, z, false, r() < 0.4);
     n++;
   }
-  // На схилі трохи глибше, щоб корінь не висів.
-  for (const p of P) p.y = ground(p.x, p.z) - Math.hypot(slope.x, slope.z) * 0.35 * p.s;
 }
 
 /* Малювання */
 
 const U = { uLeafT: { value: 0 }, uLeafW: { value: 0 } };
 
-const sets = {}; // вид → { list, meshes }
+const sets = {}; // вид → { list, meshes, moved }: намальовані рослини, найближчі спершу. «вид~» — далекі
 
 export const wildMeshes = [];
 
@@ -110,47 +117,211 @@ function lean(q, w) {
 const squash = (w, k) => (k === 'bush' ? 1 - 0.35 * Math.min(1, Math.hypot(w.lx, w.lz)) : 1);
 
 function put(p) {
-  const S = sets[p.k];
-  if (p.shown) {
-    lean(q2, p).multiply(q1.setFromAxisAngle(Yv, p.yaw));
-    M.compose(pos.set(p.x, p.y, p.z), q2, scl.set(p.s, p.s * squash(p, p.k), p.s));
-  } else M.compose(pos.set(0, -900, 0), q2.identity(), scl.setScalar(0.001));
+  if (p.n < 0) return;
+  const S = p.set;
+  lean(q2, p).multiply(q1.setFromAxisAngle(Yv, p.yaw));
+  M.compose(pos.set(p.x, p.y, p.z), q2, scl.set(p.s, p.s * squash(p, p.k), p.s));
   for (const m of S.meshes) m.setMatrixAt(p.n, M);
-  S.dirty = true;
+  S.moved = Math.max(S.moved, p.n + 1);
 }
 
-function putStump(p) {
-  if (!stumps) return;
-  const on = p.k !== 'bush' && p.gone === 2 && !(p.yard && SET.map) && forestMode() < (p.few ? 2 : 1);
-  M.compose(pos.set(p.x, on ? p.y : -900, p.z), q2.setFromAxisAngle(Yv, p.yaw), scl.setScalar(p.k === 'bush' ? 0.1 : KIND[p.k].box[0] * p.s));
-  stumps.setMatrixAt(p.i, M);
-  stumps.instanceMatrix.needsUpdate = true;
+const hasStump = (p) => p.k !== 'bush' && p.gone === 2 && !(p.yard && SET.map) && forestMode() < (p.few ? 2 : 1);
+
+/* Що видно камері */
+
+const MAX_KIND = 1200, // стільки рослин одного виду малюємо щонайбільше
+  MAX_STUMPS = 400,
+  SHADE = 45, // дерева за спиною теж кидають тінь
+  NEAR = 80; // далі дерева простіші й без тіней
+
+const groves = new Map(); // чанк → рослини біля полігона, що стоять у ньому
+
+const cells = []; // усі групи рослин: чанки й гаї полігона
+
+const frustum = new THREE.Frustum(),
+  ball = new THREE.Sphere(),
+  sight = new THREE.Matrix4();
+
+let stale = true; // список намальованих треба скласти наново
+
+function newCell(cx, cz, plants) {
+  const x = (cx + 0.5) * CHUNK,
+    z = (cz + 0.5) * CHUNK;
+  return { x, z, y: ground(x, z) + 3, plants, seen: false, far: false };
 }
 
-function refresh(p) {
-  const on = wanted(p);
-  if (on !== p.shown) {
-    p.shown = on;
-    if (!KIND[p.k].soft) {
-      if (on) {
-        if (!p.b) {
-          p.b = plantBody(p.k, p.s, 0);
-          p.b.material = MB0;
-          p.b.position.set(p.x, p.y + KIND[p.k].cy * p.s, p.z);
-          p.b.quaternion.setFromAxisAngle(world.gravity.clone().set(0, 1, 0), p.yaw);
-          p.b.addEventListener('collide', hitSnd);
-          p.b.addEventListener('collide', (ev) => struck(ev, p, null));
-        }
-        world.addBody(p.b);
-      } else if (p.b) world.removeBody(p.b);
+function look() {
+  cam.updateMatrixWorld();
+  frustum.setFromProjectionMatrix(sight.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+  const far = scene.fog.far + CHUNK;
+  for (const c of cells) {
+    const d = Math.hypot(c.x - cam.position.x, c.z - cam.position.z);
+    c.d = d;
+    ball.center.set(c.x, c.y, c.z);
+    ball.radius = 36;
+    if (d > NEAR !== c.far) {
+      c.far = d > NEAR;
+      stale = true;
+    }
+    const on = d < SHADE + CHUNK || (d < far && frustum.intersectsSphere(ball));
+    if (on !== c.seen) {
+      c.seen = on;
+      stale = true;
     }
   }
-  put(p);
-  putStump(p);
+}
+
+function layout() {
+  stale = false;
+  for (const k in sets) {
+    for (const p of sets[k].list) p.n = -1;
+    sets[k].list.length = 0;
+  }
+  cells.sort((a, b) => a.d - b.d);
+  let st = 0;
+  for (const c of cells) {
+    if (!c.seen) continue;
+    for (const p of c.plants) {
+      const S = sets[c.far ? p.k + '~' : p.k];
+      if (p.shown && S.list.length < MAX_KIND) {
+        p.n = S.list.length;
+        p.set = S;
+        S.list.push(p);
+        put(p);
+        S.meshes[1].setColorAt(p.n, tint.fromArray(p.tint));
+      } else if (st < MAX_STUMPS && hasStump(p)) {
+        M.compose(pos.set(p.x, p.y, p.z), q2.setFromAxisAngle(Yv, p.yaw), scl.setScalar(KIND[p.k].box[0] * p.s));
+        stumps.setMatrixAt(st++, M);
+      }
+    }
+  }
+  stumps.count = st;
+  stumps.instanceMatrix.needsUpdate = true;
+  for (const k in sets) {
+    const { list, meshes } = sets[k],
+      c = meshes[1].instanceColor;
+    for (const m of meshes) {
+      m.count = list.length;
+      m.visible = list.length > 0;
+      m.userData.wild = list;
+    }
+    c.clearUpdateRanges();
+    c.addUpdateRange(0, list.length * 3);
+    c.needsUpdate = true;
+  }
+}
+
+const tint = new THREE.Color();
+
+/* Тіла дерев */
+
+// Дерева в чанках тверді лише поруч із гравцем і з тим, що рухається: зайві тіла гальмують фізику.
+const SOLID = 56;
+
+let solidT = 0;
+
+function grow(p) {
+  if (p.b) return p.b;
+  p.b = plantBody(p.k, p.s, 0);
+  p.b.material = MB0;
+  p.b.position.set(p.x, p.y + KIND[p.k].cy * p.s, p.z);
+  p.b.quaternion.setFromAxisAngle(world.gravity.clone().set(0, 1, 0), p.yaw);
+  p.b.addEventListener('collide', hitSnd);
+  p.b.addEventListener('collide', (ev) => struck(ev, p, null));
+  return p.b;
+}
+
+function solid(p) {
+  if (KIND[p.k].soft) return;
+  const on = p.shown && (p.i < P.length || !!p.hard);
+  if (on === !!p.solid) return;
+  p.solid = on;
+  if (on) world.addBody(grow(p));
+  else world.removeBody(p.b);
+}
+
+function solidify(dt) {
+  solidT -= dt;
+  if (solidT > 0) return;
+  solidT = 0.2;
+  const at = [cam.position];
+  if (walk) at.push(walk.b.position);
+  for (const e of ents)
+    for (const p of e.parts) if (p.mass > 0 && !p.frozen && p.body.sleepState !== 2 && !e.plant) at.push(p.body.position);
+  for (const c of chunks.values()) {
+    const x = (c.cx + 0.5) * CHUNK,
+      z = (c.cz + 0.5) * CHUNK,
+      hard = at.some((q) => Math.abs(q.x - x) < SOLID && Math.abs(q.z - z) < SOLID);
+    if (hard === !!c.hard) continue;
+    c.hard = hard;
+    for (const p of c.plants) {
+      p.hard = hard;
+      solid(p);
+    }
+  }
+}
+
+/* Чанки з'являються й зникають */
+
+function enter(c) {
+  for (const p of c.plants) {
+    p.gone = gone.get(p.i) || 0;
+    p.shown = wanted(p);
+    wild.set(p.i, p);
+  }
+  if (c.plants.length) {
+    c.cell = newCell(c.cx, c.cz, c.plants);
+    cells.push(c.cell);
+  }
+}
+
+function leave(c) {
+  for (const p of c.plants) {
+    p.shown = false;
+    solid(p);
+    wild.delete(p.i);
+  }
+  if (c.cell) cells.splice(cells.indexOf(c.cell), 1);
+}
+
+const stream = (all) => {
+  if (streamChunks(cam.position.x, cam.position.z, enter, leave, all)) {
+    solidT = 0;
+    stale = true;
+  }
+};
+
+function refresh(p) {
+  p.shown = wanted(p);
+  solid(p);
+  stale = true;
 }
 
 export function refreshForest() {
-  if (stumps) P.forEach(refresh);
+  if (!stumps) return;
+  P.forEach(refresh);
+  wild.forEach(refresh);
+}
+
+// Крона для далеких дерев: третина карток із листям, зате більших.
+function sparse(geo) {
+  const g = geo.clone(),
+    p = g.attributes.position,
+    idx = [],
+    c = new THREE.Vector3(),
+    v = new THREE.Vector3();
+  for (let q = 0; q < p.count / 4; q += 3) {
+    c.set(0, 0, 0);
+    for (let i = 0; i < 4; i++) c.add(v.fromBufferAttribute(p, q * 4 + i));
+    c.multiplyScalar(0.25);
+    for (let i = 0; i < 4; i++) {
+      v.fromBufferAttribute(p, q * 4 + i).sub(c).multiplyScalar(1.5).add(c);
+      p.setXYZ(q * 4 + i, v.x, v.y, v.z);
+    }
+    for (let i = 0; i < 12; i++) idx.push(geo.index.getX(q * 12 + i));
+  }
+  g.setIndex(idx);
+  return g;
 }
 
 let MB0 = null;
@@ -159,39 +330,47 @@ export function initForest() {
   MB0 = world.bodies[0].material;
   const leaf = snowCap(flutter(MT.leaf), 'leaf');
   for (const k in KIND) {
-    const list = P.filter((p) => p.k === k),
-      col = new THREE.Color(),
-      r = rng(k.length);
-    list.forEach((p, n) => (p.n = n));
-    const meshes = [
-      new THREE.InstancedMesh(GEO[k].trunk, MT[KIND[k].bark].clone(), list.length),
-      new THREE.InstancedMesh(GEO[k].leaves, leaf, list.length),
-    ];
-    list.forEach((p, n) => {
-      const v = 0.82 + r() * 0.36;
-      meshes[1].setColorAt(n, col.setRGB(v * (0.92 + r() * 0.25), v, v * (0.85 + r() * 0.2)));
-    });
-    for (const m of meshes) {
-      m.castShadow = m.receiveShadow = true;
-      m.frustumCulled = false;
-      m.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e4);
-      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      m.userData.wild = list.map((p) => p.i);
-      scene.add(m);
-      wildMeshes.push(m);
+    const bark = MT[KIND[k].bark].clone();
+    for (const far of [false, true]) {
+      const meshes = [
+        new THREE.InstancedMesh(GEO[k].trunk, bark, MAX_KIND),
+        new THREE.InstancedMesh(far ? sparse(GEO[k].leaves) : GEO[k].leaves, leaf, MAX_KIND),
+      ];
+      meshes[1].setColorAt(0, tint);
+      for (const m of meshes) {
+        m.castShadow = !far;
+        m.receiveShadow = true;
+        m.frustumCulled = false;
+        m.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e7);
+        m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+        m.userData.wild = [];
+        scene.add(m);
+        wildMeshes.push(m);
+      }
+      sets[far ? k + '~' : k] = { list: [], meshes, moved: 0 };
     }
-    sets[k] = { list, meshes, dirty: true };
   }
   const g = new THREE.CylinderGeometry(1.1, 1.6, 1.4, 9);
   g.translate(0, 0.6, 0);
-  stumps = new THREE.InstancedMesh(g, snowCap(MT.barkOak.clone(), 'stump'), P.length);
+  stumps = new THREE.InstancedMesh(g, snowCap(MT.barkOak.clone(), 'stump'), MAX_STUMPS);
   stumps.frustumCulled = false;
   stumps.castShadow = stumps.receiveShadow = true;
   scene.add(stumps);
+  for (const p of P) {
+    const cx = Math.floor(p.x / CHUNK),
+      cz = Math.floor(p.z / CHUNK),
+      k = cx + ',' + cz;
+    if (!groves.has(k)) {
+      groves.set(k, newCell(cx, cz, []));
+      cells.push(groves.get(k));
+    }
+    groves.get(k).plants.push(p);
+  }
+  stream(true);
   refreshForest();
 }
 
-export const wildName = (i) => KIND[P[i].k].name;
+export const wildName = (i) => KIND[byId(i).k].name;
 
 /* Листя й звук */
 
@@ -237,13 +416,14 @@ let told = []; // що сталося за кадр: розповімо друз
 
 function lose(p, cut) {
   p.gone = cut ? 2 : 1;
+  gone.set(p.i, p.gone);
   refresh(p);
   if (MP.on && !MP.applying) told.push([p.i, p.gone]);
 }
 
 // Повертає предмет на місці рослини або null, коли предметів забагато.
 export function awaken(i, cut) {
-  const p = P[i];
+  const p = byId(i);
   if (!p || !p.shown) return null;
   lose(p, cut);
   if (ents.length >= MAX_ENTS) {
@@ -312,9 +492,12 @@ const movers = [];
 
 function gather() {
   near.length = movers.length = 0;
-  for (const p of P)
-    if (p.shown && Math.abs(p.x - cam.position.x) < FAR && Math.abs(p.z - cam.position.z) < FAR)
-      near.push({ w: p, e: null, x: p.x, z: p.z });
+  for (const c of cells) {
+    if (Math.abs(c.x - cam.position.x) > FAR + CHUNK / 2 || Math.abs(c.z - cam.position.z) > FAR + CHUNK / 2) continue;
+    for (const p of c.plants)
+      if (p.shown && Math.abs(p.x - cam.position.x) < FAR && Math.abs(p.z - cam.position.z) < FAR)
+        near.push({ w: p, e: null, x: p.x, z: p.z });
+  }
   for (const e of ents) {
     if (e.dead) continue;
     const stands = e.plant && rooted(e);
@@ -476,6 +659,8 @@ export function forestTick(dt) {
   time += dt;
   U.uLeafT.value = time;
   U.uLeafW.value = SET.wind || 0;
+  stream();
+  solidify(dt);
   for (const h of hits.splice(0)) strike(h);
   for (const e of ents)
     if (e.plant) {
@@ -511,11 +696,18 @@ export function forestTick(dt) {
   }
   burnTick(dt);
   tidy();
+  look();
+  if (stale) layout();
   for (const k in sets) {
     const S = sets[k];
-    if (!S.dirty) continue;
-    S.dirty = false;
-    for (const m of S.meshes) m.instanceMatrix.needsUpdate = true;
+    if (!S.moved) continue;
+    // На відеокарту йдуть лише рослини, що ворухнулися: найближчі лежать на початку списку.
+    for (const m of S.meshes) {
+      m.instanceMatrix.clearUpdateRanges();
+      m.instanceMatrix.addUpdateRange(0, S.moved * 16);
+      m.instanceMatrix.needsUpdate = true;
+    }
+    S.moved = 0;
   }
   if (told.length) {
     mpEmit('ev', { i: 2, k: told });
@@ -551,7 +743,7 @@ export function forestShake(dt) {
 
 // Легкий поштовх: «Дія», штовхач, водомет.
 export function nudge(h, power) {
-  const w = h.wild != null ? P[h.wild] : h.ent && h.ent.plant;
+  const w = h.wild != null ? byId(h.wild) : h.ent && h.ent.plant;
   if (!w) return;
   kick(w, h.dir.x * power, h.dir.z * power);
   if (power > 0.5) {
@@ -569,10 +761,12 @@ export function setForest(i) {
 }
 
 const reset = () => {
-  for (const p of P) {
-    p.gone = 0;
-    p.lx = p.lz = p.vx = p.vz = 0;
-  }
+  gone.clear();
+  for (const l of [P, wild.values()])
+    for (const p of l) {
+      p.gone = 0;
+      p.lx = p.lz = p.vx = p.vz = 0;
+    }
   refreshForest();
 };
 
@@ -582,31 +776,54 @@ export function regrowForest() {
   if (MP.on && !MP.applying) mpEmit('ev', { i: 2, r: 1 });
 }
 
-export const goneList = () => P.filter((p) => p.gone).map((p) => [p.i, p.gone]);
+export const goneList = () => [...gone];
+
+const MAX_GONE = 4000;
 
 function markGone(list) {
-  for (const it of list.slice(0, P.length)) {
-    if (!Array.isArray(it)) continue;
-    const p = P[it[0]];
-    if (!p || p.gone || (it[1] !== 1 && it[1] !== 2)) continue;
-    p.gone = it[1];
+  for (const it of list.slice(0, MAX_GONE)) {
+    if (!Array.isArray(it) || (it[1] !== 1 && it[1] !== 2) || gone.size >= MAX_GONE) continue;
+    const [i, how] = it;
+    if (!(P[i] || wildId(i)) || gone.has(i)) continue;
+    gone.set(i, how);
+    const p = byId(i);
+    if (!p) continue; // чанк ще не завантажено: згадаємо, коли з'явиться
+    p.gone = how;
     refresh(p);
   }
 }
 
-// Сцена зі збереження. У старих збереженнях лісу не було: прибираємо рослини, що стали б поверх предметів.
-export function restoreForest(list) {
+// Прибирає рослини, що стали б поверх предметів.
+function clearUnder(plants) {
+  for (const p of plants)
+    if (ents.some((e) => e.parts.some(({ body: b }) => Math.hypot(b.position.x - p.x, b.position.z - p.z) < 2.5 + Math.min(4, b.boundingRadius))))
+      markGone([[p.i, 1]]);
+}
+
+// Сцена зі збереження. У старих збереженнях лісу або чанків не було.
+export function restoreForest(list, chunked) {
   if (Array.isArray(list)) markGone(list);
-  else
-    for (const p of P)
-      if (ents.some((e) => e.parts.some(({ body: b }) => Math.hypot(b.position.x - p.x, b.position.z - p.z) < 2.5 + Math.min(4, b.boundingRadius))))
-        markGone([[p.i, 1]]);
+  else clearUnder(P);
+  if (!chunked) {
+    const seen = new Set();
+    for (const e of ents)
+      for (const { body: b } of e.parts)
+        for (const dx of [-8, 8])
+          for (const dz of [-8, 8]) {
+            const cx = Math.floor((b.position.x + dx) / CHUNK),
+              cz = Math.floor((b.position.z + dz) / CHUNK);
+            if (seen.has(cx + ',' + cz)) continue;
+            seen.add(cx + ',' + cz);
+            clearUnder(plantsOf(cx, cz));
+          }
+  }
   if (MP.on && !MP.applying) forestHello(mpEmit);
 }
 
 export function forestHello(emit) {
   const l = goneList();
-  if (l.length) emit('ev', { i: 2, k: l });
+  // Частинами: сервер не пропускає повідомлень, більших за 16 КБ.
+  for (let i = 0; i < l.length; i += 400) emit('ev', { i: 2, k: l.slice(i, i + 400) });
 }
 
 export function forestOn(d) {
