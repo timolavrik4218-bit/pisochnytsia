@@ -2,7 +2,7 @@
 import { setInput } from '../core/device.js';
 import { S } from '../core/state.js';
 import { $, toast } from '../core/dom.js';
-import { SET, saveSet } from '../core/settings.js';
+import { CAPS, SET, saveSet } from '../core/settings.js';
 import { ents } from '../entities/core.js';
 import { setFrozen } from '../entities/modifiers.js';
 import { enc, readSave, restore, snapshot } from '../game/saves.js';
@@ -209,6 +209,14 @@ export function renderWX() {
   $('#sCol').value = ownColor();
 }
 
+function renderCap() {
+  pillRow('#capRow', CAPS.map((n) => (n ? String(n) : 'Необмежено')), CAPS.indexOf(SET.cap), (i) => {
+    SET.cap = CAPS[i];
+    saveSet();
+    renderCap();
+  });
+}
+
 export function renderQ() {
   const r = $('#qRow');
   r.innerHTML = '';
@@ -371,6 +379,7 @@ export function init() {
     renderGrav();
     renderWX();
     renderQ();
+    renderCap();
     renderTOD();
     renderTS();
     syncSet();

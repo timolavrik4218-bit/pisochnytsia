@@ -1,4 +1,5 @@
 // Тримає плавність: коли пристрій не встигає, зменшує спершу густоту трави, потім чіткість картинки.
+import { SET } from '../core/settings.js';
 import { R, resize } from './renderer.js';
 
 export const pace = {
@@ -25,13 +26,29 @@ export function setSharp(ratio) {
   apply();
 }
 
+let due = 0;
+
+// Чи час малювати кадр за вибраного обмеження FPS. Запізнення зараховуємо, щоб середня частота була точною.
+export function frameDue(now) {
+  if (!SET.cap) return true;
+  const step = 1000 / SET.cap,
+    late = now - due;
+  if (late < -step * 0.08 && late > -step * 2) return false;
+  due = now + step - (late > 0 && late < step ? late : 0);
+  return true;
+}
+
 export function paceTick() {
   const now = performance.now(),
-    ms = now - prev;
+    ms = now - prev,
+    // Рідкі кадри через обмеження FPS не означають, що пристрій не встигає.
+    want = SET.cap ? 1000 / SET.cap : 0,
+    slow = Math.max(36, want * 1.15),
+    fine = Math.max(24, want * 1.05);
   prev = now;
   // Тіні оновлюються через кадр, якщо пристрій не встигає.
   odd = !odd;
-  R.shadowMap.autoUpdate = pace.avg < 24;
+  R.shadowMap.autoUpdate = pace.avg < fine;
   if (odd) R.shadowMap.needsUpdate = true;
   if (ms > 250) return;
   pace.avg += (ms - pace.avg) * 0.06;
@@ -39,13 +56,13 @@ export function paceTick() {
   check = now + 700;
   mostGrass = Math.min(1, mostGrass + 0.001);
   mostSharp = Math.min(1, mostSharp + 0.001);
-  if (pace.avg > 36) {
+  if (pace.avg > slow) {
     if (pace.grass > 0.4) pace.grass = mostGrass = Math.max(0.35, pace.grass * 0.85);
     else if (pace.sharp > 0.66) {
       pace.sharp = mostSharp = Math.max(0.65, pace.sharp - 0.08);
       apply();
     }
-  } else if (pace.avg < 24) {
+  } else if (pace.avg < fine) {
     if (pace.sharp < mostSharp - 0.05) {
       pace.sharp = Math.min(mostSharp, pace.sharp + 0.08);
       apply();
