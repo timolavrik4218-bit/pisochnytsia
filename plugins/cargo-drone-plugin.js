@@ -108,6 +108,19 @@ function under(e) {
   return best;
 }
 
+// Усе, що рухається разом із вантажем: частини предмета й те, що до них приварено чи прив'язано.
+// Сплячі тіла фізика вважає нерухомими, тож без цього лялька чи зв'язка ящиків не відривалася б від землі.
+function wakeLoad(e) {
+  const all = new Set(e.load.ent.parts.map((p) => p.body)),
+    ties = api.world.constraints.filter((c) => c !== e.cable && c.bodyA && c.bodyB);
+  for (let n = -1; n !== all.size; ) {
+    n = all.size;
+    for (const c of ties)
+      for (const [a, b] of [[c.bodyA, c.bodyB], [c.bodyB, c.bodyA]]) if (all.has(a) && b.mass > 0 && b !== e.parts[0].body) all.add(b);
+  }
+  for (const b of all) if (b.sleepState) b.wakeUp();
+}
+
 function attach(e) {
   const t = under(e);
   if (!t) return api.toast('Під дроном немає що чіпляти. Стань над предметом, до ' + REACH + ' м');
@@ -122,7 +135,7 @@ function attach(e) {
   c.distanceEquation.maxForce = 0;
   e.cable = c;
   api.world.addConstraint(c);
-  t.body.wakeUp();
+  wakeLoad(e);
   api.toast('Зачеплено: ' + t.ent.kind + ', ' + Math.round(t.part.mass) + ' кг');
 }
 
@@ -271,6 +284,11 @@ function cableTick(e, dt) {
       e.rope += lim(e.want - e.rope, 3 * dt);
       e.cable.distance = e.rope;
       l.body.wakeUp();
+      e.wakeT = (e.wakeT || 0) - dt;
+      if (e.wakeT <= 0) {
+        e.wakeT = 0.25;
+        wakeLoad(e);
+      }
       // Стабілізатор: вантаж гойдається, але поступово заспокоюється.
       if (l.body.position.y < b.position.y) {
         const k = Math.min(1, 0.9 * dt);
