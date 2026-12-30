@@ -6,6 +6,11 @@ export const CHUNK = 32;
 
 export const VIEWS = [3, 4, 6, 8, 10, 16, 24, 32, 48, 64]; // дальність прогрузки в чанках
 
+// Дальність трави. 1 — лише жива трава поруч, далі її продовжують кільця рідших і ширших стебел.
+export const GRASS_VIEWS = [1, 2, 3, 4, 6, 8, 10, 16, 24, 32, 48, 64];
+
+export const grassChunks = () => (GRASS_VIEWS.includes(SET.gview) ? SET.gview : 1);
+
 export const viewChunks = () => (VIEWS.includes(SET.view) ? SET.view : pc() ? 6 : 4);
 
 // До 10 чанків усі дерева справжні. На більшій дальності справжні лише поруч, далі їхні знімки (far.js).

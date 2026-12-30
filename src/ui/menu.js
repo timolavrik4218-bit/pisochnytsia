@@ -19,7 +19,7 @@ import { renderPl } from '../plugins/plugins.js';
 import { resetHot } from './hotbar.js';
 import { closeSheets, pillRow, toggle, twice } from './panels.js';
 import { refreshPointer } from './pointer.js';
-import { CHUNK, VIEWS, viewChunks } from '../world/view.js';
+import { CHUNK, GRASS_VIEWS, VIEWS, grassChunks, viewChunks } from '../world/view.js';
 import { forestMode, regrowForest, setForest } from '../world/forest.js';
 import { GRASS, grassMode, grassVal, setGrass, setGrassVal } from '../world/grass.js';
 import { gravG, setGravG } from '../world/gravity.js';
@@ -59,7 +59,20 @@ export function renderMap() {
   });
 }
 
+const chunkWord = (n) => n + (n % 10 === 1 ? ' чанк' : n % 10 > 1 && n % 10 < 5 ? ' чанки' : ' чанків');
+
 function renderGrass() {
+  pillRow('#gvRow', GRASS_VIEWS.map(chunkWord), GRASS_VIEWS.indexOf(grassChunks()), (i) => {
+    const n = GRASS_VIEWS[i];
+    SET.gview = n;
+    saveSet();
+    renderGrass();
+    toast(
+      n > viewChunks()
+        ? 'Трава на ' + n * CHUNK + ' м, але туман ховає все за ' + viewChunks() * CHUNK + ' м. Збільш дальність прогрузки у «Вигляд»'
+        : n > 1 ? 'Траву видно на ' + n * CHUNK + ' м' : 'Трава лише поруч',
+    );
+  });
   pillRow('#grRow', ['Густа', 'Рідка', 'Без стебел'], grassMode(), (i) => {
     setGrass(i);
     renderGrass();
@@ -83,7 +96,7 @@ export function renderForest() {
 }
 
 function renderView() {
-  pillRow('#vwRow', VIEWS.map((n) => n + (n % 10 > 1 && n % 10 < 5 ? ' чанки' : ' чанків')), VIEWS.indexOf(viewChunks()), (i) => {
+  pillRow('#vwRow', VIEWS.map(chunkWord), VIEWS.indexOf(viewChunks()), (i) => {
     SET.view = VIEWS[i];
     saveSet();
     setFog();

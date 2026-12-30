@@ -14,6 +14,7 @@ import { mapSolids } from './map.js';
 import { blastSnow, bodySnow, flyTick, pullSnow } from './snow-fly.js';
 import { DRIFT, cellSnow, drift, melt, press, snowAmount, snowBlock, snowCell, snowDrift, snowTick, snowTop, snowWindow, trample, uSA, uSD } from './snow.js';
 import { LAND, ground, isFlat } from './terrain.js';
+import { CHUNK, fogFar, grassChunks } from './view.js';
 
 const N = 256, // клітинок на сторону
   C = 0.2, // розмір клітинки, м
@@ -58,6 +59,7 @@ const U = {
   uHigh: { value: H },
   uVar: { value: 0 }, // наскільки стебла різні: 0 — однакові
   uWide: { value: 1 },
+  uCarpet: { value: new THREE.Vector2() }, // докуди земля забарвлена під траву й наскільки
   uSA, // середня глибина снігу
   uSD, // сліди й утрамбованість снігу в клітинках
 };
@@ -515,6 +517,43 @@ vec4 field(vec2 p) {
 }
 `;
 
+// Де далекій траві не рости: споруди мапи й великі предмети біля полігона. Поруч із гравцем це робить сітка.
+const MN = 256,
+  MC = 0.5,
+  MX = -56, // лівий нижній кут
+  MZ = -64;
+
+const maskData = new Uint8Array(MN * MN);
+
+const maskTex = new THREE.DataTexture(maskData, MN, MN, THREE.RedFormat);
+maskTex.magFilter = maskTex.minFilter = THREE.LinearFilter;
+maskTex.needsUpdate = true;
+
+let maskT = 0,
+  maskWas = '';
+
+function maskTick(dt) {
+  maskT -= dt;
+  if (maskT > 0) return;
+  maskT = 1;
+  const boxes = [];
+  const add = (b) => {
+    if (b.aabbNeedsUpdate) b.updateAABB();
+    const { lowerBound: l, upperBound: u } = b.aabb;
+    if (u.x - l.x < 1.2 && u.z - l.z < 1.2) return;
+    if (l.y - ground(b.position.x, b.position.z) > 0.8) return;
+    boxes.push([l.x - MX, l.z - MZ, u.x - MX, u.z - MZ].map((v) => Math.max(0, Math.min(MN, Math.round(v / MC)))));
+  };
+  for (const { b } of mapSolids()) add(b);
+  for (const e of ents) if (!e.dead && !e.plant) for (const p of e.parts) if (p.body.collisionFilterGroup !== 0) add(p.body);
+  const key = boxes.join();
+  if (key === maskWas) return;
+  maskWas = key;
+  maskData.fill(0);
+  for (const [x0, z0, x1, z1] of boxes) for (let z = z0; z < z1; z++) maskData.fill(255, z * MN + x0, z * MN + x1);
+  maskTex.needsUpdate = true;
+}
+
 function layer(R, blades, seg, width, density) {
   const geo = tuft(blades, seg, width),
     max = density[0] * MORE,
@@ -526,10 +565,17 @@ function layer(R, blades, seg, width, density) {
     off[i * 4 + 3] = Math.random();
   }
   geo.setAttribute('aOff', new THREE.InstancedBufferAttribute(off, 4));
-  const at = { value: new THREE.Vector2() };
+  const at = { value: new THREE.Vector2() },
+    size = { value: R },
+    own = {
+      uIn: { value: new THREE.Vector3() }, // середина й розмір попереднього шару
+      uBig: { value: 1 }, // у скільки разів стебла більші за звичайні
+      uEye: { value: new THREE.Vector3(0, 0, 1e6) }, // камера й дальність трави
+      uMask: { value: maskTex },
+    };
   const mat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
   mat.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, U, { uAt: at, uR: { value: R } });
+    Object.assign(s.uniforms, U, { uAt: at, uR: size }, own);
     s.vertexShader = s.vertexShader
       .replace(
         '#include <common>',
@@ -538,12 +584,17 @@ attribute vec4 aOff;
 attribute vec3 aLean;
 uniform vec2 uAt;
 uniform float uR;
+uniform vec3 uIn;
+uniform float uBig;
+uniform vec3 uEye;
+uniform sampler2D uMask;
 uniform float uHigh;
 uniform float uVar;
 uniform float uWide;
 uniform float uTime;
 uniform float uWind;
 varying vec4 vG;
+varying float vFar;
 uniform highp sampler2D uSD;
 ${FIELD}${LAND}${DRIFT}`,
       )
@@ -559,11 +610,23 @@ vec3 objectNormal = normalize(vec3(-lay.y, 1.0, -lay.z));`,
         `vec2 e = abs(root - uAt);
 float fade = 1.0 - smoothstep(R * 0.72, R, max(e.x, e.y));
 vec4 f = field(root);
+float eye = distance(root, uEye.xy);
+if (uBig > 1.0) {
+  if (uIn.z > 0.0) {
+    vec2 i = abs(root - uIn.xy);
+    fade *= smoothstep(uIn.z * 0.72, uIn.z, max(i.x, i.y));
+  }
+  fade *= 1.0 - smoothstep(uEye.z * 0.85, uEye.z, eye);
+  vec2 mp = (root - vec2(${MX.toFixed(1)}, ${MZ.toFixed(1)})) / ${(MN * MC).toFixed(1)};
+  if (min(mp.x, mp.y) > 0.0 && max(mp.x, mp.y) < 1.0) fade *= step(textureLod(uMask, mp, 0.0).r, 0.3);
+}
 float t = position.y, cr = cos(aOff.z), sr = sin(aOff.z);
 mat2 rot = mat2(cr, sr, -sr, cr);
 float patches = 0.5 + 0.25 * sin(root.x * 0.9 + sin(root.y * 0.7) * 1.6) + 0.25 * sin(root.y * 1.1 + sin(root.x * 0.6) * 1.9);
 float tall = 0.3 + (0.35 + 1.05 * aOff.w * aOff.w) * (0.45 + 1.1 * patches);
 float h = uHigh * mix(1.0, tall, uVar) * aLean.z * f.z * fade;
+// Удалині трава нижча за піксель і мерехтіла б, тож трохи підростає.
+if (uBig > 4.0) h = max(h, min(4.5, eye * 0.0042) * aLean.z * fade);
 // Сніг: стебло лягає під його вагою, а щойно шар стає товщим — зникає під ним. Утоптане не встає.
 vec4 sc = vec4(0.0);
 vec2 md = abs(root - uMid);
@@ -578,19 +641,26 @@ vec2 b = rot * aLean.xy * (1.0 - down * 0.5) + sway * (1.0 - down * 0.8) * (1.0 
 float a = mix(min(length(b), 1.12), 1.12, cov);
 b /= max(length(b), 1e-4);
 float ang = a * 1.38 * (0.35 + 0.65 * mix(t, 1.0, cov));
-vec2 foot = rot * (position.xz * (1.0 + uHigh) + normal.xz * uWide) * step(0.01, h);
+vec2 foot = rot * (position.xz * (1.0 + uHigh) + normal.xz * uWide) * uBig * step(0.01, h);
 vec2 q = root + foot + b * (h * t * sin(ang));
 float rise = h * t * cos(ang);
 rise = mix(rise, min(rise, deep + 0.05 * (1.0 - cov)), cov);
 vec3 transformed = vec3(q.x, lay.x + dot(lay.yz, q - root) * mix(0.0, 1.0, cov) + dot(lay.yz, foot) * (1.0 - cov) + rise + 0.004, q.y);
-vG = vec4(t, fract(aOff.w * 37.3), f.w, down);`,
+vG = vec4(t, fract(aOff.w * 37.3), f.w, down);
+vFar = uBig > 1.0 ? smoothstep(25.0, 90.0, eye) : 0.0;`,
+      )
+      .replace(
+        '#include <project_vertex>',
+        // Далека земля намальована великими клітинками й подекуди вища за формулу: підсуваємо траву до камери.
+        '#include <project_vertex>\nif (uBig > 4.0) { vec4 near = projectionMatrix * vec4(mvPosition.xyz * (1.0 - min(0.04, uBig * 0.0012)), 1.0); gl_Position.z = near.z / near.w * gl_Position.w; }',
       );
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec4 vG;\nuniform float uSnow;')
+      .replace('#include <common>', '#include <common>\nvarying vec4 vG;\nvarying float vFar;\nuniform float uSnow;')
       .replace(
         '#include <color_fragment>',
         `vec3 g0 = mix(vec3(0.035, 0.085, 0.014), vec3(0.055, 0.1, 0.018), vG.y);
 vec3 g1 = mix(vec3(0.13, 0.27, 0.045), vec3(0.24, 0.31, 0.07), vG.y * vG.y);
+g0 = mix(g0, g1, vFar * 0.5); // далекі кущики без темних корінців, інакше земля здається рябою
 vec3 gc = mix(g0, g1, vG.x) * (1.0 - vG.w * 0.3);
 gc = mix(gc, vec3(0.42, 0.45, 0.5), uSnow * smoothstep(0.35, 0.9, vG.x + vG.w * 0.2) * 0.8);
 diffuseColor.rgb = mix(gc, vec3(0.018, 0.014, 0.01), vG.z);`,
@@ -605,11 +675,41 @@ diffuseColor.rgb = mix(gc, vec3(0.018, 0.014, 0.01), vG.z);`,
   m.frustumCulled = false;
   m.receiveShadow = true;
   scene.add(m);
-  return { m, R, at: at.value, density };
+  return { m, R, at: at.value, density, size, own };
 }
 
 // Ближче густі тонкі стебла, далі рідші й ширші.
 const layers = [layer(8.5, 5, 3, 0.021, [8000, 3400]), layer(25, 4, 2, 0.05, [11000, 5200])];
+
+// Кільця далекої трави: кожне у 2,5 раза більше за попереднє, а стебел стільки ж.
+const RINGS = [60, 150, 370, 940, 2400],
+  rings = [];
+
+function ringTick(g, few, height) {
+  const reach = Math.min(grassChunks() * CHUNK, fogFar());
+  let inner = layers[1],
+    reached = false;
+  for (let i = 0; i < RINGS.length; i++) {
+    const want = g < 2 && grassChunks() > 1 && !reached;
+    let l = rings[i];
+    if (!want) {
+      if (l) l.m.visible = false;
+      continue;
+    }
+    if (!l) l = rings[i] = layer(RINGS[i], 5, 1, 0.06, [20000, 8000]);
+    l.R = l.size.value = Math.min(RINGS[i], reach * 1.15);
+    l.at.set(cam.position.x + fwd.x * l.R * 0.55, cam.position.z + fwd.z * l.R * 0.55);
+    l.m.visible = height < l.R * 1.2;
+    l.m.geometry.instanceCount = Math.round(l.density[g] * few);
+    l.own.uBig.value = l.R / 25;
+    l.own.uIn.value.set(inner.at.x, inner.at.y, inner.m.visible ? inner.R : 0);
+    l.own.uEye.value.set(cam.position.x, cam.position.z, reach);
+    inner = l;
+    if (l.R < RINGS[i]) reached = true;
+  }
+  // Між далекими стеблами просвічує земля, тож вона теж стає трав'яною.
+  U.uCarpet.value.set(reach, g < 2 && grassChunks() > 1 ? Math.min(1, 0.45 + 0.4 * (grassVal('gd') / 100)) : 0);
+}
 
 // Землю під травою теж змінює сітка: сліди темніші, згарище чорне.
 export function groundShader(mat) {
@@ -629,11 +729,19 @@ vFar = max(gm.x, gm.y);`,
       .replace('#include <begin_vertex>', // Далі від камери немає сітки снігу, тож піднімається сама земля.
         'vec3 transformed = vec3(position.x, vLay.x + snowBase(vGP) * smoothstep(21.0, 24.5, vFar), position.z);');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec2 vGP;\nvarying vec3 vLay;\nvarying float vFar;\nuniform highp sampler2D uSD;\n${FIELD}${DRIFT}`)
+      .replace('#include <common>', `#include <common>\nvarying vec2 vGP;\nvarying vec3 vLay;\nvarying float vFar;\nuniform highp sampler2D uSD;\nuniform vec2 uCarpet;\n${FIELD}${DRIFT}`)
       .replace(
         '#include <map_fragment>',
         `#include <map_fragment>
 vec4 gf = field(vGP);
+if (uCarpet.y > 0.0) {
+  float ce = distance(vGP, cameraPosition.xz);
+  float ck = uCarpet.y * smoothstep(16.0, 48.0, ce) * (1.0 - smoothstep(uCarpet.x * 0.8, uCarpet.x, ce));
+  float cn = texture2D(map, vGP / 2.7).g + texture2D(map, vGP.yx / 19.0).g + texture2D(map, vGP / 87.0).g;
+  float cm = texture2D(map, vGP / 8.0, 12.0).g * 3.0; // середня яскравість: лишається самий візерунок
+  float cv = clamp(0.5 + (cn / max(cm, 0.01) - 1.0) * 1.6, 0.0, 1.0);
+  diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.055, 0.12, 0.02), vec3(0.115, 0.2, 0.038), cv), ck);
+}
 float big = sin(vGP.x * 0.21 + sin(vGP.y * 0.13) * 2.0) * sin(vGP.y * 0.17 + sin(vGP.x * 0.11) * 2.0);
 diffuseColor.rgb *= 1.0 + big * 0.13;
 // Вершини світліші й сухіші, круті схили темніші.
@@ -741,13 +849,17 @@ export function grassTick(dt) {
   const g = Math.max(grassMode(), hiQ ? 0 : 1),
     hid = snowAmount() > 0.3 ? 0.6 : 1; // під глибоким снігом стебла видно лише у вирвах
   cam.getWorldDirection(fwd);
-  for (const l of layers) {
-    l.m.visible = g < 2 && cam.position.y - ground(cam.position.x, cam.position.z) < 45;
+  const height = cam.position.y - ground(cam.position.x, cam.position.z),
     // Висока трава сама густіше закриває землю, тож стебел треба менше.
-    l.m.geometry.instanceCount = Math.round((l.density[g] || 0) * (grassVal('gd') / 100) * hid * pace.grass * Math.min(1, Math.sqrt(0.6 / H)));
+    few = (grassVal('gd') / 100) * hid * pace.grass * Math.min(1, Math.sqrt(0.6 / H));
+  for (const l of layers) {
+    l.m.visible = g < 2 && height < 45;
+    l.m.geometry.instanceCount = Math.round((l.density[g] || 0) * few);
     // Зсуваємо латку вперед, щоб не малювати траву за спиною.
     l.at.set(cam.position.x + fwd.x * l.R * 0.55, cam.position.z + fwd.z * l.R * 0.55);
   }
+  if (grassChunks() > 1) maskTick(dt);
+  ringTick(g, few, height);
 }
 
 // Для перевірок: стан трави в точці.
