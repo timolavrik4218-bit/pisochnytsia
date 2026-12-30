@@ -64,6 +64,7 @@
 
 ## Плагіни
 
+- Вбудовані: вантажний дрон (лебідка, гак, доставка до мітки) і Цар-бомба (радіус у 100 разів більший за ядерну, вибух від падіння з 30 м, меню на коліщатко; у кімнаті гриб бачать усі).
 - Додавання, вмикання, видалення; два приклади (`plugins/`).
 - API: `addEntity`, `addTool`, `box`, `ball`, `custom`, `explode`, `remove`, `entities`, `groundY`, `onTick`, `toast`, `textures`, `materials`, `THREE`, `CANNON`, `scene`, `world`, `camera`.
 

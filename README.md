@@ -39,7 +39,7 @@ src/multiplayer/  гра разом: кімната, з'єднання, чат
 src/plugins/      API та запуск плагінів
 src/audio/        звуки
 src/styles/       CSS
-plugins/          приклади плагінів
+plugins/          плагіни: вбудовані (`BUILTIN` у `src/plugins/plugins.js`) і приклади
 public/textures/  фототекстури
 server/           сервер кімнат для гри разом
 ```

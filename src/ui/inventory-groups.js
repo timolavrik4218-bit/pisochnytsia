@@ -4,8 +4,8 @@ import { KIND } from '../entities/plants.js';
 export const CATS = {
   item: {
     Основне: ['crate', 'bigcrate', 'plank', 'plate', 'barrel', 'wall', 'glass', 'wheel', 'ball', 'bigball'],
-    Техніка: ['car', 'tank', 'drone', 'heli', 'plane', 'mobil', 'sani', 'ledyanka'],
-    Вибухи: ['xbarrel', 'dynamite', 'bomb', 'rocket', 'mine', 'cluster', 'gbomb', 'nuke', 'firework'],
+    Техніка: ['car', 'tank', 'drone', 'heli', 'plane', 'mobil', 'sani', 'ledyanka', 'pl_Вантажний дрон'],
+    Вибухи: ['xbarrel', 'dynamite', 'bomb', 'rocket', 'mine', 'cluster', 'gbomb', 'nuke', 'pl_Цар-бомба', 'firework'],
     Зброя: ['turret', 'cannon', 'salvo', 'snowgun', 'target'],
     Живі: ['ragdoll', 'dog', 'chicken', 'penguin', 'robot', 'slime'],
     Механізми: ['fan', 'magnet', 'tramp', 'conveyor', 'elevator', 'portals', 'gzone'],
@@ -15,8 +15,8 @@ export const CATS = {
     Рослини: Object.keys(KIND),
   },
   tool: {
-    Рухати: ['grab', 'use', 'push', 'gravgun', 'freeze', 'antigrav', 'balloon', 'teleport'],
-    Стріляти: ['launcher', 'grenade', 'icegren', 'snowball', 'laser', 'water', 'fire', 'detonator'],
+    Рухати: ['grab', 'use', 'push', 'gravgun', 'freeze', 'antigrav', 'balloon', 'teleport', 'plt_Точка доставки'],
+    Стріляти: ['launcher', 'grenade', 'icegren', 'snowball', 'laser', 'water', 'fire', 'detonator', 'plt_Налаштування бомби'],
     Будувати: ['build', 'weld', 'clamp', 'remote', 'rope', 'axle', 'spring', 'thr', 'copy', 'paint', 'remove'],
   },
 };

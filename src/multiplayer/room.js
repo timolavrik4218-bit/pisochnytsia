@@ -308,8 +308,11 @@ function mpOn(t, d, msg) {
       const c = new CANNON.Vec3(d.p[0], d.p[1], d.p[2]),
         w = Math.min(4, Math.max(0.1, d.w));
       MP.applying = true;
-      explode(c, w);
-      if (w > 3) nukeFX(c);
+      // Цар-бомбу показує її плагін: такий самий гриб, як у власника.
+      if (!(d.w > 4 && window.pisSuperNuke && window.pisSuperNuke(c, d.w))) {
+        explode(c, w);
+        if (w > 3) nukeFX(c);
+      }
       MP.applying = false;
     }
   } else if (t === 'hello') {

@@ -10,7 +10,7 @@ import { boxEnt, ents, hist } from './entities/core.js';
 import { startAuto } from './game/autosave.js';
 import { frame } from './game/loop.js';
 import { addLink } from './physics/links.js';
-import { plugins, runPlugin } from './plugins/plugins.js';
+import { BUILTIN, plugins, runPlugin } from './plugins/plugins.js';
 import { setTOD } from './render/environment.js';
 import { setFlash } from './render/flashlight.js';
 import { warm } from './render/lights.js';
@@ -106,8 +106,8 @@ function firstScene() {
   }
 }
 
-for (const pl of plugins)
-  if (pl.on) {
+for (const pl of [...BUILTIN, ...plugins])
+  if (pl.on !== false) {
     const e = runPlugin(pl);
     if (e) toast(pl.name + ': ' + e);
   }

@@ -4,6 +4,15 @@ import { api } from './api.js';
 import EX from '../../plugins/trampoline-meteor-plugin.js?raw';
 import EX2 from '../../plugins/ufo-plugin.js?raw';
 
+import DRONE from '../../plugins/cargo-drone-plugin.js?raw';
+import NUKE from '../../plugins/super-nuke-plugin.js?raw';
+
+// Плагіни, що входять у гру. Запускаються першими, тож копія зі списку гравця вдруге не ввімкнеться.
+export const BUILTIN = [
+  { name: 'Вантажний дрон', code: DRONE },
+  { name: 'Цар-бомба', code: NUKE },
+];
+
 export let plugins = [];
 
 const savePl = () => {

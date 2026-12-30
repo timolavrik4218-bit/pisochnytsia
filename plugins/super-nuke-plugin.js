@@ -222,6 +222,7 @@ function siren(vol) {
 }
 
 /* ---------- Клуби вогню й диму ---------- */
+const RING = 14.01; // сила вибухів, що валять ліс довкола; друг упізнає їх за цим числом
 const SPEED = 340; // ударна хвиля й звук, м/с
 const HIGH = 190; // висота шапки гриба при ×100
 const COLORS = [
@@ -645,7 +646,7 @@ class Blast {
     // Ліс навколо падає там, куди вже дійшла хвиля.
     while (this.rings.length && this.rings[0].d < front) {
       const q = this.rings.shift();
-      boom({ x: q.x, y: api.groundY(q.x, q.z) + 4, z: q.z }, 14, true);
+      boom({ x: q.x, y: api.groundY(q.x, q.z) + 4, z: q.z }, RING, true);
     }
   }
 
@@ -706,6 +707,10 @@ function detonate(e) {
     p = { x: q.x, y: Math.max(q.y, api.groundY(q.x, q.z) + 0.3), z: q.z };
   if (menuFor === e) closeMenu();
   api.remove(e);
+  blow(p, c, true);
+}
+
+function blow(p, c, own) {
   const vs = Math.cbrt(c.mult / 100);
   if (c.melt)
     for (const o of api.entities()) {
@@ -720,7 +725,7 @@ function detonate(e) {
   if (twin) return;
   while (blasts.length >= 2) blasts.shift().end();
   const b = new Blast(p, c);
-  if (c.mult >= 30)
+  if (own && c.mult >= 30)
     for (const [m, k] of [[115, 6], [220, 10]])
       for (let i = 0; i < k; i++) {
         const a = (i / k) * Math.PI * 2 + m;
@@ -781,6 +786,7 @@ function world(dt) {
 
 /* ---------- Предмет ---------- */
 const bombs = new Set();
+const far = []; // щойно зниклі бомби друзів
 
 function stopTimer(e) {
   e.fuse = null;
@@ -848,6 +854,7 @@ function makeBomb(p) {
     if (e.hush) e.hush();
     e.hush = null;
     bombs.delete(e);
+    if (e.remote) far.push({ p: V3(b.position), c: { ...e.conf }, t: performance.now() });
     if (menuFor === e) closeMenu();
   };
   bombs.add(e);
@@ -1054,5 +1061,16 @@ api.onTick((dt) => {
   if (clock.textContent !== text) clock.textContent = text;
   clock.style.opacity = text ? 1 : 0;
 });
-window.pisSuperNuke = true;
+// Бомба друга вибухнула: гра передає сюди місце й силу. true — показали самі.
+window.pisSuperNuke = (p, power) => {
+  if (Math.abs(power - RING) < 0.001) return true; // повалені дерева гра передає окремо
+  const now = performance.now(),
+    i = far.findIndex((q) => now - q.t < 3000 && q.p.distanceTo(V3(p)) < 25);
+  if (i < 0) return false;
+  const { c } = far.splice(i, 1)[0];
+  if (far.length > 20) far.length = 0;
+  // Якість і звук — за власним пристроєм, решта — як у друга.
+  blow({ x: p.x, y: p.y, z: p.z }, { ...c, fx: Math.min(c.fx, mine.fx), sound: Math.min(c.sound, mine.sound) }, false);
+  return true;
+};
 api.toast('Цар-бомба готова. Шукай її в інвентарі');
