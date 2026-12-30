@@ -2,7 +2,7 @@
 // Що росте в чанку, залежить лише від його координат, тож у всіх гравців світ однаковий без обміну даними.
 import { SIZES, newSway, rng } from '../entities/plants.js';
 import { ground, slope } from './terrain.js';
-import { CHUNK, viewChunks } from './view.js';
+import { CHUNK, nearChunks } from './view.js';
 
 /* Що де росте */
 
@@ -13,6 +13,12 @@ const HALF = 4096, // номер рослини вміщує координат�
 const idOf = (cx, cz, n) => FIRST + ((cx + HALF) * HALF * 2 + cz + HALF) * MAX + n;
 
 const LAST = idOf(HALF - 1, HALF - 1, MAX - 1);
+
+// У якому чанку росте рослина з таким номером.
+export const chunkOf = (i) => {
+  const n = Math.floor((i - FIRST) / MAX);
+  return [Math.floor(n / (HALF * 2)) - HALF, (n % (HALF * 2)) - HALF];
+};
 
 export const wildId = (i) => Number.isInteger(i) && i >= FIRST && i <= LAST;
 
@@ -82,9 +88,9 @@ export const chunks = new Map(); // ключ → { cx, cz, plants, d }
 
 const key = (cx, cz) => cx * 65536 + cz;
 
-// Відстань від точки до найближчого краю чанка.
-const gap = (cx, cz, x, z) =>
-  Math.hypot(Math.max(0, cx * CHUNK - x, x - (cx + 1) * CHUNK), Math.max(0, cz * CHUNK - z, z - (cz + 1) * CHUNK));
+// Відстань від точки до найближчого краю чанка (або квадрата зі стороною side).
+export const gap = (cx, cz, x, z, side = CHUNK) =>
+  Math.hypot(Math.max(0, cx * side - x, x - (cx + 1) * side), Math.max(0, cz * side - z, z - (cz + 1) * side));
 
 let queue = [],
   lastX = null,
@@ -93,7 +99,7 @@ let queue = [],
 
 // Кличе enter і leave для чанків, що з'явилися чи зникли. all — усе одразу, інакше потроху щокадру.
 export function streamChunks(x, z, enter, leave, all) {
-  const R = viewChunks() * CHUNK;
+  const R = nearChunks() * CHUNK;
   let changed = false;
   if (lastX === null || R !== lastR || Math.hypot(x - lastX, z - lastZ) > 6) {
     lastX = x;
@@ -107,7 +113,7 @@ export function streamChunks(x, z, enter, leave, all) {
       changed = true;
     }
     queue = [];
-    const n = viewChunks() + 1,
+    const n = nearChunks() + 1,
       ox = Math.floor(x / CHUNK),
       oz = Math.floor(z / CHUNK);
     for (let i = -n; i <= n; i++)

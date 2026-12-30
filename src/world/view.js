@@ -4,9 +4,12 @@ import { SET } from '../core/settings.js';
 
 export const CHUNK = 32;
 
-export const VIEWS = [3, 4, 6, 8, 10]; // дальність прогрузки в чанках
+export const VIEWS = [3, 4, 6, 8, 10, 16, 24, 32, 48, 64]; // дальність прогрузки в чанках
 
 export const viewChunks = () => (VIEWS.includes(SET.view) ? SET.view : pc() ? 6 : 4);
+
+// До 10 чанків усі дерева справжні. На більшій дальності справжні лише поруч, далі їхні знімки (far.js).
+export const nearChunks = () => (viewChunks() > 10 ? 6 : viewChunks());
 
 // Туман закінчується там, де чанки точно вже завантажені, тому їхньої появи не видно.
 export const fogFar = () => {
@@ -14,4 +17,4 @@ export const fogFar = () => {
   return SET.weather ? Math.min(110, far) : far;
 };
 
-export const fogNear = () => (viewChunks() * CHUNK - 2) * 0.37;
+export const fogNear = () => (SET.weather ? Math.min(70, fogFar() * 0.63) : fogFar() * 0.37);

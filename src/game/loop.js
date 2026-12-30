@@ -33,9 +33,10 @@ import { portrait } from '../ui/panels.js';
 import { rigDrive } from '../vehicles/rig.js';
 import { evts } from '../world/events.js';
 import { chunks } from '../world/chunks.js';
+import { farCount } from '../world/far.js';
 import { forestTick, wildName } from '../world/forest.js';
 import { grassTick } from '../world/grass.js';
-import { groundMesh } from '../world/map.js';
+import { fitView, groundMesh } from '../world/map.js';
 import { iceAt, snowAhead, snowAt } from '../world/snow.js';
 import { followGround, ground, holdSlope, slope } from '../world/terrain.js';
 
@@ -91,7 +92,7 @@ export function frame(now) {
       ents.length +
       ' предм.' +
       (MP.on ? ' · онлайн ' + mpPlayers().length : '') +
-      (SET.fps ? ' · ' + Math.round(fpsN / fpsT) + ' FPS · чанків ' + chunks.size : '');
+      (SET.fps ? ' · ' + Math.round(fpsN / fpsT) + ' FPS · чанків ' + Math.max(chunks.size, farCount()) : '');
     fpsT = 0;
     fpsN = 0;
   }
@@ -513,9 +514,11 @@ export function frame(now) {
     cy = Math.round(ground(cx, cz));
   sun.position.set(cx + sunOff[0], cy + sunOff[1], cz + sunOff[2]);
   sun.target.position.set(cx, cy, cz);
+  fitView();
   followGround(groundMesh, cam.position);
   skyDome.position.copy(cam.position);
   stars.position.copy(cam.position);
+  stars.scale.setScalar(cam.far / 400); // зорі завжди за найдальшим пагорбом
   if (SET.tod === 4) {
     S.cycT = (S.cycT + dt / 240) % 1;
     envT -= dt;

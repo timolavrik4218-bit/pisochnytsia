@@ -1,5 +1,5 @@
 // Меню гри.
-import { setInput } from '../core/device.js';
+import { pc, setInput } from '../core/device.js';
 import { S } from '../core/state.js';
 import { $, toast } from '../core/dom.js';
 import { CAPS, SET, saveSet } from '../core/settings.js';
@@ -83,12 +83,12 @@ export function renderForest() {
 }
 
 function renderView() {
-  pillRow('#vwRow', VIEWS.map((n) => n + (n > 4 ? ' чанків' : ' чанки')), VIEWS.indexOf(viewChunks()), (i) => {
+  pillRow('#vwRow', VIEWS.map((n) => n + (n % 10 > 1 && n % 10 < 5 ? ' чанки' : ' чанків')), VIEWS.indexOf(viewChunks()), (i) => {
     SET.view = VIEWS[i];
     saveSet();
     setFog();
     renderView();
-    toast('Видно на ' + VIEWS[i] * CHUNK + ' м');
+    toast('Видно на ' + VIEWS[i] * CHUNK + ' м' + (VIEWS[i] > 10 && !pc() ? '. На телефоні може лагати' : ''));
   });
 }
 

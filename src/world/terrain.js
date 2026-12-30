@@ -172,11 +172,12 @@ export function tilt(x, z) {
 /* Вигляд */
 
 // Сітка довкола камери: зблизька клітинки 2,5 м, далі більші. Висоту рахує шейдер.
-const SNAP = 20;
-
-export function groundGeo() {
+// Зсувається кроком, кратним найбільшій клітинці, щоб далекі пагорби не ворушилися.
+export function groundGeo(far) {
   const half = [0];
-  for (const [to, step] of [[80, 2.5], [160, 5], [260, 10], [400, 20], [2000, 400]])
+  for (const [to, step] of far
+    ? [[120, 2.5], [200, 5], [300, 10], [460, 20], [1020, 40], [2380, 80], [6380, 1000]]
+    : [[80, 2.5], [160, 5], [260, 10], [400, 20], [2000, 400]])
     for (let v = half[half.length - 1] + step; v <= to + 0.01; v += step) half.push(v);
   const line = [...half.slice(1).reverse().map((v) => -v), ...half],
     n = line.length,
@@ -196,10 +197,12 @@ export function groundGeo() {
   g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n * n * 3).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
   g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * n * 2), 2));
   g.setIndex(idx);
+  g.userData.snap = far ? 80 : 20;
   return g;
 }
 
 export function followGround(m, c) {
+  const SNAP = m.geometry.userData.snap;
   m.position.set(Math.round(c.x / SNAP) * SNAP, 0, Math.round(c.z / SNAP) * SNAP);
 }
 

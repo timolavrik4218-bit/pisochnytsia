@@ -69,7 +69,7 @@ const clouds = new THREE.Mesh(
     transparent: true,
     depthWrite: false,
     vertexShader:
-      'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * viewMatrix * vec4(position + cameraPosition, 1.0); }',
+      'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * viewMatrix * vec4(position + cameraPosition, 1.0); gl_Position.z = gl_Position.w * 0.999999; }', // позаду всього,
     fragmentShader: `
 uniform float uTime, uLit, uHaze; uniform vec3 uSun, uCol, uFog; varying vec3 d;
 ${N2}

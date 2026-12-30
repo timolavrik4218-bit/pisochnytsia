@@ -16,10 +16,11 @@ import { world } from '../physics/world.js';
 import { MT } from '../render/materials.js';
 import { puff } from '../render/particles.js';
 import { cam, scene } from '../render/renderer.js';
-import { chunks, newPlant, plantsOf, streamChunks, wildId } from './chunks.js';
+import { chunks, gap, newPlant, plantsOf, streamChunks, wildId } from './chunks.js';
+import { farGone, farTick, resetFar } from './far.js';
 import { snowCap } from './snow.js';
 import { ground } from './terrain.js';
-import { CHUNK } from './view.js';
+import { CHUNK, nearChunks, viewChunks } from './view.js';
 
 const FAR = 70, // далі рослини не хитаються
   MAX_ENTS = 150,
@@ -98,6 +99,9 @@ transformed += vec3(sin(ph), sin(ph * 1.3) * 0.5, cos(ph * 0.8)) * (0.02 + uLeaf
 
 export const forestMode = () => (SET.forest >= 0 && SET.forest <= 2 ? SET.forest : pc() ? 0 : 1);
 
+// Для рослин із чанків, яких немає в пам'яті поруч.
+const alive = (p) => !gone.has(p.i) && wanted(p);
+
 const wanted = (p) => !p.gone && forestMode() < (p.few ? 2 : 1) && !(p.yard && SET.map);
 
 const M = new THREE.Matrix4(),
@@ -147,13 +151,14 @@ let stale = true; // список намальованих треба склас
 function newCell(cx, cz, plants) {
   const x = (cx + 0.5) * CHUNK,
     z = (cz + 0.5) * CHUNK;
-  return { x, z, y: ground(x, z) + 3, plants, seen: false, far: false };
+  return { cx, cz, x, z, y: ground(x, z) + 3, plants, seen: false, far: false };
 }
 
 function look() {
   cam.updateMatrixWorld();
   frustum.setFromProjectionMatrix(sight.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
-  const far = scene.fog.far + CHUNK;
+  const far = scene.fog.far + CHUNK,
+    edge = viewChunks() > nearChunks() ? nearChunks() * CHUNK : Infinity; // далі малює far.js
   for (const c of cells) {
     const d = Math.hypot(c.x - cam.position.x, c.z - cam.position.z);
     c.d = d;
@@ -163,7 +168,7 @@ function look() {
       c.far = d > NEAR;
       stale = true;
     }
-    const on = d < SHADE + CHUNK || (d < far && frustum.intersectsSphere(ball));
+    const on = gap(c.cx, c.cz, cam.position.x, cam.position.z) <= edge && (d < SHADE + CHUNK || (d < far && frustum.intersectsSphere(ball)));
     if (on !== c.seen) {
       c.seen = on;
       stale = true;
@@ -301,6 +306,7 @@ export function refreshForest() {
   if (!stumps) return;
   P.forEach(refresh);
   wild.forEach(refresh);
+  resetFar();
 }
 
 // Крона для далеких дерев: третина карток із листям, зате більших.
@@ -417,6 +423,7 @@ let told = []; // що сталося за кадр: розповімо друз
 function lose(p, cut) {
   p.gone = cut ? 2 : 1;
   gone.set(p.i, p.gone);
+  farGone(p.i, P[p.i]);
   refresh(p);
   if (MP.on && !MP.applying) told.push([p.i, p.gone]);
 }
@@ -698,6 +705,7 @@ export function forestTick(dt) {
   tidy();
   look();
   if (stale) layout();
+  farTick(alive, P);
   for (const k in sets) {
     const S = sets[k];
     if (!S.moved) continue;
@@ -786,6 +794,7 @@ function markGone(list) {
     const [i, how] = it;
     if (!(P[i] || wildId(i)) || gone.has(i)) continue;
     gone.set(i, how);
+    farGone(i, P[i]);
     const p = byId(i);
     if (!p) continue; // чанк ще не завантажено: згадаємо, коли з'явиться
     p.gone = how;

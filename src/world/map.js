@@ -6,13 +6,14 @@ import { SET, saveSet } from '../core/settings.js';
 import { M0, world } from '../physics/world.js';
 import { Glow } from '../render/lights.js';
 import { MT, std } from '../render/materials.js';
-import { scene } from '../render/renderer.js';
+import { cam, scene } from '../render/renderer.js';
 import { NM, RM, TX } from '../render/textures.js';
 import { renderMap } from '../ui/menu.js';
 import { refreshForest } from './forest.js';
 import { groundShader, regrow } from './grass.js';
 import { snowCap } from './snow.js';
 import { groundGeo, hillPhysics, raycastGround } from './terrain.js';
+import { CHUNK, viewChunks } from './view.js';
 
 export const statics = [];
 
@@ -34,6 +35,19 @@ export let groundMesh = null;
   b.quaternion.setFromAxisAngle(new CANNON.Vec3(1, 0, 0), -Math.PI / 2);
   world.addBody(b);
   hillPhysics(world, b);
+}
+
+// Далека прогрузка потребує більшої сітки землі й дальшого краю видимості.
+export function fitView() {
+  const far = viewChunks() > 10,
+    see = Math.max(400, viewChunks() * CHUNK + 250);
+  if (cam.far !== see) {
+    cam.far = see;
+    cam.updateProjectionMatrix();
+  }
+  if (far === (groundMesh.geometry.userData.snap === 80)) return;
+  groundMesh.geometry.dispose();
+  groundMesh.geometry = groundGeo(far);
 }
 
 function sbox(w, h, d, x, y, z, tx, rep, rz = 0) {
