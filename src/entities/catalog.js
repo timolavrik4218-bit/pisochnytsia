@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { canister, canisterVis, pump, pumpVis } from './fuel.js';
 import { CANNON } from '../physics/cannon.js';
 import { ground, tilt } from '../world/terrain.js';
-import { makeBlock } from './blocks.js';
+import { BM, makeBlock } from './blocks.js';
+import { GLASS_SP } from './glass.js';
 import { V, ballEnt, boxEnt, mesh } from './core.js';
 import {
   convVis,
@@ -47,8 +48,6 @@ import {
   barrelVis,
   brick,
   brickWall,
-  glassPane,
-  glassVis,
   trampVis,
   trampoline,
   wallVis,
@@ -122,7 +121,7 @@ export const SP = [
   { id: 'magnet', name: 'Магніт', vis: magnetVis, make: (p) => magnet(p) },
   { id: 'bhole', name: 'Чорна діра', vis: holeVis, make: (p) => blackHole(p) },
   { id: 'nuke', name: 'Ядерна бомба', vis: nukeVis, make: (p) => nuke(p) },
-  { id: 'glass', name: 'Скло', vis: glassVis, make: (p) => glassPane(p) },
+  ...GLASS_SP,
   { id: 'wheel', name: 'Колесо', vis: wheelVis, make: (p) => wheel(p) },
   { id: 'firework', name: 'Феєрверк', vis: () => fireworkVis(), make: (p) => firework(p) },
   { id: 'tank', name: 'Танк', vis: tankVis, make: (p) => tank(p) },
@@ -177,11 +176,6 @@ const XTRA = {
   meteor: { make: (p) => ballEnt('Метеорит', 0.5, p, MT.basalt, 30, false) },
   slime: { make: (p) => slime(p, 3) },
   balloon: { make: (p) => balloon(p) },
-  blk0: { make: (p) => makeBlock(0, p) },
-  blk1: { make: (p) => makeBlock(1, p) },
-  blk2: { make: (p) => makeBlock(2, p) },
-  blk3: { make: (p) => makeBlock(3, p) },
-  blk4: { make: (p) => makeBlock(4, p) },
   brick: { make: (p) => brick(p) },
   pin: { make: (p) => pin(p) },
   bball: { make: (p) => bball(p) },
@@ -189,6 +183,8 @@ const XTRA = {
 };
 
 // Менші й більші рослини з лісу.
+BM.forEach((_, i) => (XTRA['blk' + i] = { make: (p) => makeBlock(i, p) }));
+
 for (const k in KIND) for (const z in SIZES) if (z) XTRA[k + z] = { make: (p) => plant(p, k, SIZES[z]) };
 
 // Ці стоять рівно й на схилі.

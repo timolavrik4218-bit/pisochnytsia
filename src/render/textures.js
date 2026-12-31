@@ -69,6 +69,46 @@ function grain(g, x, y, w, h, base) {
 
 export const TX = {};
 
+// Вітраж: кольорові скельця у свинцевій сітці з квіткою посередині.
+TX.vitrage = cnv(320, 256, (g, w, h) => {
+  const C = ['#e8402f', '#f6b52c', '#2fae5b', '#2f6fe0', '#8d49d8', '#f07a24', '#46b8d8', '#f4e3a8'],
+    cell = (pts, c) => {
+      g.beginPath();
+      pts.forEach((p, i) => (i ? g.lineTo(...p) : g.moveTo(...p)));
+      g.closePath();
+      g.fillStyle = C[c % C.length];
+      g.fill();
+      g.stroke();
+    };
+  g.strokeStyle = '#1d1f24';
+  g.lineWidth = 5;
+  g.lineJoin = 'round';
+  const P = [];
+  for (let j = 0; j <= 4; j++)
+    for (let i = 0; i <= 5; i++) {
+      const edge = (v, n) => v === 0 || v === n;
+      P.push([(i / 5) * w + (edge(i, 5) ? 0 : Math.sin(i * 7 + j * 3) * 14), (j / 4) * h + (edge(j, 4) ? 0 : Math.cos(i * 5 + j * 11) * 14)]);
+    }
+  for (let j = 0; j < 4; j++)
+    for (let i = 0; i < 5; i++) {
+      const a = j * 6 + i;
+      cell([P[a], P[a + 1], P[a + 7]], i * 3 + j * 5);
+      cell([P[a], P[a + 7], P[a + 6]], i * 5 + j * 3 + 2);
+    }
+  const x = w / 2,
+    y = h / 2;
+  for (let i = 0; i < 8; i++) {
+    const t = (i / 8) * Math.PI * 2,
+      at = (r, d) => [x + Math.cos(t + d) * r, y + Math.sin(t + d) * r];
+    cell([[x, y], at(52, -0.36), at(84, 0), at(52, 0.36)], i % 2 ? 0 : 7);
+  }
+  g.beginPath();
+  g.arc(x, y, 22, 0, 7);
+  g.fillStyle = C[1];
+  g.fill();
+  g.stroke();
+});
+
 TX.crate = cnv(256, 256, (g, w, h) => {
   for (let i = 0; i < 4; i++) grain(g, 0, i * 64, w, 64, ['#bf8f57', '#b4844c', '#c59a62', '#ad7d46'][i]);
   g.strokeStyle = 'rgba(45,22,6,.6)';

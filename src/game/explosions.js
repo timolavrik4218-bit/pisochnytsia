@@ -6,6 +6,7 @@ import { $, toast } from '../core/dom.js';
 import { ents, removeEnt } from '../entities/core.js';
 import { grenade } from '../entities/explosives.js';
 import { setFire, setFrozen } from '../entities/modifiers.js';
+import { glassHit } from '../entities/glass.js';
 import { walk } from './walk.js';
 import { MP, mpEmit, r2 } from '../multiplayer/room.js';
 import { Glow } from '../render/lights.js';
@@ -45,7 +46,7 @@ export function explode(p, power) {
     }
     if (e.balloon && near < r) e.pop = true;
     if (e.explosive && !e.boomT && near < r * 0.8) e.boomT = 0.1 + Math.random() * 0.2;
-    if (e.glass && near < r) e.shatter = true;
+    if (e.glass && near < r) glassHit(e, power * (1 - near / r) * 60);
     if (e.slime && near < r * 0.7) e.split = true;
     if (!e.fire && !e.burnt && near < r * 0.45 && e.parts[0].mass > 0 && Math.random() < 0.3) setFire(e);
     if (e.fuse == null && (e.kind === 'Бомба' || e.dyn || e.nuke || e.grenade || e.cluster) && near < r * 0.6)

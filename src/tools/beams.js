@@ -1,4 +1,5 @@
 // Лазер і водомет.
+import { glassLaser } from '../entities/glass.js';
 import * as THREE from 'three';
 import { S } from '../core/state.js';
 import { toast } from '../core/dom.js';
@@ -96,7 +97,7 @@ export function holdTick(p, dt) {
         pt.body.wakeUp();
       }
       if (e.balloon) e.pop = true;
-      else if (e.glass) e.shatter = true;
+      else if (e.glass) glassLaser(e, dt, h.point);
       else if (e.slime) {
         e.hp -= dt * 4;
         if (e.hp <= 0) e.split = true;

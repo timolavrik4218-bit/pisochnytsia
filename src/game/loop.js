@@ -10,7 +10,8 @@ import { ents, hooks, removeEnt } from '../entities/core.js';
 import { applyPaint, setFire, setFrozen } from '../entities/modifiers.js';
 import { attractors } from '../entities/nature.js';
 import { splitSlime } from '../entities/npc.js';
-import { popEnt, shatterEnt } from '../entities/props.js';
+import { shatterEnt } from '../entities/glass.js';
+import { popEnt } from '../entities/props.js';
 import { boomEnt, iced } from './explosions.js';
 import { jetTick } from './jetpack.js';
 import { flyThrough, portalsTick } from './portals.js';
@@ -517,7 +518,7 @@ export function frame(now) {
     if (!S.ctl) {
       const h = hitAt(innerWidth / 2, innerHeight / 2);
       if (h.ent && h.distance < 40)
-        t = h.ent.kind + (h.ent.fire > 0 ? ' · горить' : '') + (h.ent.nograv ? ' · невагомий' : '');
+        t = h.ent.kind + (h.ent.fire > 0 ? ' · горить' : '') + (h.ent.nograv ? ' · невагомий' : '') + (h.ent.info && h.ent.info() ? ' · ' + h.ent.info() : '');
       else if (h.wild != null && h.distance < 40) t = wildName(h.wild);
     }
     const el = $('#look');

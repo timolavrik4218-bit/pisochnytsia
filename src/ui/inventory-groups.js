@@ -1,9 +1,11 @@
 // Категорії інвентаря. Предмет може бути в кількох; чого тут немає, те з плагінів.
+import { GLASS } from '../entities/glass.js';
 import { KIND } from '../entities/plants.js';
 
 export const CATS = {
   item: {
-    Основне: ['crate', 'bigcrate', 'plank', 'plate', 'barrel', 'wall', 'glass', 'wheel', 'ball', 'bigball'],
+    Основне: ['crate', 'bigcrate', 'plank', 'plate', 'barrel', 'wall', 'glass', 'glassarmor', 'wheel', 'ball', 'bigball'],
+    Скло: GLASS.map((o) => o.id),
     Техніка: ['car', 'tank', 'drone', 'heli', 'plane', 'mobil', 'sani', 'ledyanka', 'pl_Вантажний дрон', 'pump', 'canister'],
     Вибухи: ['xbarrel', 'dynamite', 'bomb', 'rocket', 'mine', 'cluster', 'gbomb', 'nuke', 'pl_Цар-бомба', 'firework'],
     Зброя: ['turret', 'cannon', 'pl_Мегагармата', 'salvo', 'snowgun', 'target'],

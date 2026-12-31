@@ -4,6 +4,9 @@ import { NM, RM, TX } from './textures.js';
 
 export const std = (o) => new THREE.MeshStandardMaterial(Object.assign({ roughness: 0.85, metalness: 0 }, o));
 
+// Кольорове скло.
+const tint = (color, opacity = 0.5) => std({ color, transparent: true, opacity, roughness: 0.05, metalness: 0.2 });
+
 export const MT = {
   crate: std({ map: TX.crate }),
   plank: std({ map: TX.plank }),
@@ -36,6 +39,21 @@ export const MT = {
   bball: std({ color: 0x1d3b8f, roughness: 0.15, metalness: 0.3 }),
   dyn: std({ map: TX.dyn, roughness: 0.6 }),
   tape: std({ color: 0x2a2a2a, roughness: 0.9 }),
+  glassRed: tint(0xd8061a, 0.62),
+  glassOrange: tint(0xff7a10, 0.55),
+  glassYellow: tint(0xffd02a),
+  glassGreen: tint(0x20c456),
+  glassBlue: tint(0x2468ff),
+  glassPurple: tint(0x9a3cf0),
+  glassPink: tint(0xff6ab8),
+  glassDark: tint(0x10151b, 0.78),
+  glassFrost: std({ color: 0xb9c8cf, transparent: true, opacity: 0.92, roughness: 0.95 }),
+  glassArt: std({ map: TX.vitrage, transparent: true, opacity: 0.8, roughness: 0.15, metalness: 0.1 }),
+  glassTemper: tint(0x9fe6dc, 0.3),
+  glassArmor: tint(0x6fa896, 0.42),
+  glassHard: tint(0xc9b8ff, 0.38),
+  glassGlow: new THREE.MeshBasicMaterial({ color: 0x5fe0ff, transparent: true, opacity: 0.8 }),
+  crack: new THREE.MeshBasicMaterial({ map: TX.vitrage, transparent: true, depthWrite: false }),
   glass2: std({ color: 0xaee3ff, transparent: true, opacity: 0.35, roughness: 0.05, metalness: 0.2 }),
   nuke: std({ map: TX.nuke, roughness: 0.6, metalness: 0.3 }),
   olive: std({ color: 0x4b5320, roughness: 0.6 }),
