@@ -30,7 +30,7 @@ import { portalDraw, portalSights } from '../render/portal-view.js';
 import { R, cam, scene, sun } from '../render/renderer.js';
 import { WX } from '../render/weather.js';
 import { holdTick, lz } from '../tools/beams.js';
-import { beamG, dropGrab } from '../tools/grab.js';
+import { beamG, carry, dropGrab } from '../tools/grab.js';
 import { joy, kb, keys, ptrs } from '../ui/input.js';
 import { portrait } from '../ui/panels.js';
 import { rigDrive } from '../vehicles/rig.js';
@@ -75,6 +75,8 @@ let slT = 0;
 let envT = 0;
 
 let last = performance.now();
+
+let holding = false; // пішки з предметом у хапачі
 
 const fwdV = new THREE.Vector3();
 
@@ -129,6 +131,7 @@ export function frame(now) {
       glaze = gr && b.position.y - 0.4 - ground(b.position.x, b.position.z) < 0.3 ? iceAt(b.position.x, b.position.z) : 0,
       // Розігнався порталом: у повітрі швидкість майже не гасне.
       ac = ice ? 0.018 : gr ? 0.25 - 0.235 * glaze : Math.hypot(v.x, v.z) > 10 ? 0.006 : 0.06;
+    const was = v.clone();
     v.x += (tx - v.x) * ac;
     v.z += (tz - v.z) * ac;
     // На схилі йдемо вздовж землі: угору не гальмує, униз не підкидає, на місці не з'їжджаємо.
@@ -144,13 +147,19 @@ export function frame(now) {
     if (ice) walk.iceT -= dt;
     if (walk.frozenT > 0) walk.frozenT -= dt;
     walk.jcd -= dt;
-    if (kUp && !S.grab && gr && walk.jcd <= 0) {
+    if (kUp && gr && walk.jcd <= 0) {
       v.y = 6.5 * us;
       walk.jcd = 0.35;
       walk.gT = 0;
     }
-    if (kUp && !S.grab && performance.now() - (walk.wet || 0) < 200) v.y = Math.min(v.y + 18 * dt, 4);
-    jetTick(walk, dt, { up: kUp, down: keys.tdn || kb.KeyC, turbo: kb.ShiftLeft || kb.ShiftRight, busy: !!S.grab, us });
+    if (kUp && performance.now() - (walk.wet || 0) < 200) v.y = Math.min(v.y + 18 * dt, 4);
+    jetTick(walk, dt, { up: kUp, down: keys.tdn || kb.KeyC, turbo: kb.ShiftLeft || kb.ShiftRight, us });
+    if (S.grab && walk.gT <= 0) {
+      const dv = new THREE.Vector3(v.x - was.x, v.y - was.y, v.z - was.z),
+        n = dv.length();
+      if (S.grab.via) dv.transformDirection(S.grab.via).multiplyScalar(n);
+      carry(dv);
+    }
     cam.position.set(b.position.x, b.position.y + 1.25 * us, b.position.z);
     if (S.eye) cam.position.add(S.eye);
     cam.rotation.set(S.pitch, S.yaw, S.roll);
@@ -165,13 +174,20 @@ export function frame(now) {
     flyThrough(from);
     cam.rotation.set(S.pitch, S.yaw, S.roll);
   }
+  if (holding !== !!(walk && S.grab)) {
+    document.body.classList.toggle('holding', (holding = !holding));
+    keys.far = keys.near = false;
+  }
   if (S.grab) {
     const p = ptrs.get(S.grab.id);
     if (!p || S.grab.ent.dead) dropGrab();
     else {
       setRay(p.x, p.y);
-      if (kUp) S.grab.dist = Math.min(45, S.grab.dist + dt * 9);
-      if (kDn) S.grab.dist = Math.max(1.5, S.grab.dist - dt * 9);
+      // Пішки ▲▼ керують джетпаком, а відстань міняють коліщатко або кнопки ± на телефоні.
+      const far = walk ? keys.far : kUp,
+        near = walk ? keys.near : kDn;
+      if (far) S.grab.dist = Math.min(45, S.grab.dist + dt * 9);
+      if (near) S.grab.dist = Math.max(1.5, S.grab.dist - dt * 9);
       const t = rc.ray.origin.clone().addScaledVector(rc.ray.direction, S.grab.dist).add(S.grab.off),
         b = S.grab.part.body;
       if (S.grab.via) t.applyMatrix4(S.grab.via); // тримаємо крізь портал
@@ -183,6 +199,14 @@ export function frame(now) {
         vx *= 40 / m;
         vy *= 40 / m;
         vz *= 40 / m;
+      }
+      // У польоті предмет летить разом із гравцем, а не відстає.
+      if (walk && walk.gT <= 0) {
+        const go = new THREE.Vector3(walk.b.velocity.x, walk.b.velocity.y, walk.b.velocity.z);
+        if (S.grab.via) go.transformDirection(S.grab.via).multiplyScalar(walk.b.velocity.length());
+        vx += go.x;
+        vy += go.y;
+        vz += go.z;
       }
       b.velocity.set(vx, vy, vz);
       b.angularVelocity.scale(0.85, b.angularVelocity);

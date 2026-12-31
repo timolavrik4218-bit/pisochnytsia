@@ -26,7 +26,7 @@ import { canLock, initPointer, lock, locked } from './pointer.js';
 // x, y, up, dn — підсумок із клавіатурою (рахує головний цикл); t* — лише дотики.
 export const joy = { x: 0, y: 0, tx: 0, ty: 0, id: null };
 
-export const keys = { up: false, dn: false, tup: false, tdn: false };
+export const keys = { up: false, dn: false, tup: false, tdn: false, far: false, near: false };
 
 export const kb = {};
 
@@ -150,6 +150,8 @@ export function init() {
   for (const [id, k] of [
     ['#bUp', 'tup'],
     ['#bDn', 'tdn'],
+    ['#bFar', 'far'],
+    ['#bNear', 'near'],
   ]) {
     const el = $(id);
     const on = (ev) => {

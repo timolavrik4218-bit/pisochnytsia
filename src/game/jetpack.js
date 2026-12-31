@@ -68,13 +68,13 @@ function spend(k) {
   }
 }
 
-// Щокадру під час ходьби. up — тяга, down — зависання, turbo — прискорення; busy — руки зайняті хапачем.
-export function jetTick(w, dt, { up, down, turbo, busy, us }) {
+// Щокадру під час ходьби. up — тяга, down — зависання, turbo — прискорення.
+export function jetTick(w, dt, { up, down, turbo, us }) {
   const v = w.b.velocity,
     p = w.b.position,
     onFoot = w.gT > 0,
     has = fuel > 0 || jetMode() === 2,
-    can = !onFoot && !busy && has && w.jcd <= 0 && !(w.frozenT > 0);
+    can = !onFoot && has && w.jcd <= 0 && !(w.frozenT > 0);
   low -= dt;
   let power = 0;
   if (can && up) {

@@ -235,6 +235,17 @@ body > div {
   box-shadow: 0 2px 8px #0006;
   pointer-events: none;
 }
+/* Відстань до предмета в хапачі, коли ▲▼ зайняті джетпаком */
+#reach {
+  position: fixed;
+  right: calc(var(--sr) + 16px);
+  bottom: calc(var(--sb) + 134px);
+  display: none;
+  gap: 8px;
+}
+body.holding:not(.pc, .photo) #reach {
+  display: flex;
+}
 #lift {
   position: fixed;
   right: calc(var(--sr) + 16px);
@@ -242,7 +253,7 @@ body > div {
   display: grid;
   gap: 8px;
 }
-#lift button {
+:is(#lift, #reach) button {
   width: 60px;
   height: 52px;
   border-radius: 14px;
@@ -250,7 +261,7 @@ body > div {
   font-size: 20px;
   touch-action: none;
 }
-#lift button.on {
+:is(#lift, #reach) button.on {
   background: var(--acc);
   color: #1a1006;
 }
@@ -1004,7 +1015,7 @@ body.pc .sheet .pill:hover:not(.on, .red, :disabled) {
 }
 
 /* З відкритою панеллю зайве ховається, а повідомлення видно поверх неї. */
-body:has(.sheet.on) :is(#joy, #lift, #remote, #hint, #mats, #cross, #look, #legend) {
+body:has(.sheet.on) :is(#joy, #lift, #reach, #remote, #hint, #mats, #cross, #look, #legend) {
   display: none !important;
 }
 #toast {
