@@ -156,6 +156,8 @@ function syncSet() {
   const v = Math.round(volume() * 100);
   $('#sVol').value = v;
   $('#oVol').textContent = v ? v + '%' : 'тихо';
+  $('#sMus').value = SET.mus ?? 40;
+  $('#oMus').textContent = (SET.mus ?? 40) ? (SET.mus ?? 40) + '%' : 'тихо';
   $('#sFov').value = SET.fov;
   $('#oFov').textContent = SET.fov + '°';
   $('#sFps').checked = !!SET.fps;
@@ -306,6 +308,11 @@ export function init() {
     saveSet();
     syncSet();
     snd('click', { vol: 0.5, gap: 120 });
+  };
+  $('#sMus').oninput = (ev) => {
+    SET.mus = +ev.target.value;
+    saveSet();
+    syncSet();
   };
   $('#sFov').oninput = (ev) => {
     SET.fov = +ev.target.value;

@@ -8,6 +8,7 @@ let AC = null,
 
 const bufs = new Map(), // файл → розкодований звук
   last = new Map(), // звук → коли востаннє грав
+  own = new Map(), // назва → звуки зі свого набору гравця
   loops = new Map(); // ключ → безперервний звук, що грає
 
 const VOICES = 28;
@@ -24,12 +25,19 @@ export function setVolume(v) {
 
 /* Завантаження */
 
+// Старі Safari знають лише зворотні виклики, нові браузери повертають ще й обіцянку.
+const decode = (d) =>
+  new Promise((ok, no) => {
+    const q = AC.decodeAudioData(d, ok, no);
+    if (q) q.catch(() => {});
+  });
+
 async function load(name) {
   try {
     const r = await fetch(import.meta.env.BASE_URL + 'sounds/' + name + '.mp3');
     if (!r.ok) return;
     const d = await r.arrayBuffer();
-    bufs.set(name, await new Promise((ok, no) => AC.decodeAudioData(d, ok, no)));
+    bufs.set(name, await decode(d));
   } catch (e) {}
 }
 
@@ -56,13 +64,95 @@ export function audioInit() {
     out.connect(c);
     c.connect(AC.destination);
     loadAll();
+    ready.forEach((f) => f());
     setInterval(watchdog, 400);
   } catch (e) {
     AC = null;
   }
 }
 
+const ready = [];
+
+// Виконує f, щойно звук увімкнеться (або відразу).
+export const onAudio = (f) => (AC ? f() : ready.push(f));
+
 export const audioOn = () => !!AC;
+
+/* Свій набір */
+
+// Вирівнює гучність під звуки гри: найгучніші 0,1 с мають однакову силу.
+function level(buf, want) {
+  const n = Math.round(buf.sampleRate * 0.1);
+  let best = 0,
+    peak = 0;
+  for (let c = 0; c < buf.numberOfChannels; c++) {
+    const x = buf.getChannelData(c);
+    for (let i = 0; i < x.length; i += n) {
+      const end = Math.min(x.length, i + n);
+      let s = 0;
+      for (let j = i; j < end; j++) {
+        s += x[j] * x[j];
+        peak = Math.max(peak, Math.abs(x[j]));
+      }
+      best = Math.max(best, Math.sqrt(s / n));
+    }
+  }
+  if (!peak) return;
+  const k = Math.min(want / best, 0.92 / peak);
+  for (let c = 0; c < buf.numberOfChannels; c++) {
+    const x = buf.getChannelData(c);
+    for (let i = 0; i < x.length; i++) x[i] *= k;
+  }
+}
+
+// Зшиває кінець із початком і додає запас по 0,1 с, як у петель гри.
+function ring(buf) {
+  const r = buf.sampleRate,
+    pad = Math.round(r * 0.1),
+    mix = Math.min(Math.round(r * 0.2), buf.length >> 2),
+    len = buf.length - mix;
+  if (len < pad * 2) return buf;
+  const b = AC.createBuffer(buf.numberOfChannels, len + pad * 2, r);
+  for (let c = 0; c < buf.numberOfChannels; c++) {
+    const x = buf.getChannelData(c).slice(),
+      y = b.getChannelData(c);
+    for (let i = 0; i < mix; i++) x[i] = x[i] * Math.sqrt(i / mix) + x[len + i] * Math.sqrt(1 - i / mix);
+    y.set(x.subarray(len - pad, len), 0);
+    y.set(x.subarray(0, len), pad);
+    y.set(x.subarray(0, pad), pad + len);
+  }
+  return b;
+}
+
+// Замінює звуки гри своїми: [[назва, Blob], …]. Порожній список повертає стандартні. Повертає файли, які не розкодувалися.
+export async function setOwn(list) {
+  const got = new Map();
+  const bad = new Set();
+  for (const [name, blob] of list) {
+    try {
+      const b = await decode(await blob.arrayBuffer()),
+        loop = name.startsWith('loop-');
+      level(b, loop ? 0.18 : 0.25);
+      if (!got.has(name)) got.set(name, []);
+      got.get(name).push(loop ? ring(b) : b);
+    } catch (e) {
+      bad.add(blob);
+    }
+  }
+  own.clear();
+  for (const [k, v] of got) own.set(k, v);
+  for (const [key, l] of loops) stop(key, l);
+  return bad;
+}
+
+// Підключає програвач музики повз гучність звуків.
+export function musicOut(el) {
+  const g = AC.createGain();
+  g.gain.value = 0;
+  AC.createMediaElementSource(el).connect(g);
+  g.connect(AC.destination);
+  return g;
+}
 
 /* Окремі звуки */
 
@@ -84,7 +174,8 @@ export function snd(name, { at = null, vol = 1, rate = 1, gap = 50, far = 45, la
   if (!AC || !BANK[name] || voices >= VOICES || document.hidden) return false;
   const now = performance.now();
   if (now - (last.get(name) || -1e9) < gap) return false;
-  const buf = bufs.get(name + (1 + ((Math.random() * BANK[name]) | 0))),
+  const mine = own.get(name),
+    buf = mine ? mine[(Math.random() * mine.length) | 0] : bufs.get(name + (1 + ((Math.random() * BANK[name]) | 0))),
     [k, side, d] = place(at, far),
     v = vol * k;
   if (!buf || v < 0.012) return false;
@@ -130,7 +221,8 @@ let tickAt = 0;
 
 // Кличеться щокадру, поки звук має лунати. Перестали кликати — він стихає сам.
 export function hold(key, name, { at = null, vol = 1, rate = 1, far = 26 } = {}) {
-  const buf = bufs.get('loop-' + name);
+  const mine = own.get('loop-' + name),
+    buf = mine ? mine[0] : bufs.get('loop-' + name);
   if (!AC || !buf) return;
   const [k, side] = place(at, far),
     v = vol * k;
@@ -183,7 +275,7 @@ function watchdog() {
   for (const [key, l] of loops) stop(key, l);
 }
 
-export const audioState = () => ({ files: bufs.size, voices, loops: [...loops.keys()], last: Object.fromEntries(last), state: AC && AC.state });
+export const audioState = () => ({ files: bufs.size, own: Object.fromEntries([...own].map(([k, v]) => [k, v.length])), voices, loops: [...loops.keys()], last: Object.fromEntries(last), state: AC && AC.state });
 
 /* Готові сполучення */
 

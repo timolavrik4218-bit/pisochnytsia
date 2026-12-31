@@ -8,7 +8,9 @@ import { portals } from '../game/portals.js';
 import { cam, sun } from '../render/renderer.js';
 import { iceAt, snowAt } from '../world/snow.js';
 import { ground } from '../world/terrain.js';
-import { audioInit, audioOn, engineOf, hitOf, hold, holdEnd, played, snd } from './audio.js';
+import { audioInit, audioOn, engineOf, hitOf, hold, holdEnd, onAudio, played, setOwn, snd } from './audio.js';
+import { musicSleep, musicTick, setTracks } from './music.js';
+import { TRACKS, openFiles, readPack, wipePack, writePack } from './pack.js';
 
 const posOf = (e) => e.parts[0].body.position;
 
@@ -275,13 +277,81 @@ export function soundTick(dt) {
   skid();
   weather(dt);
   holdEnd(dt);
+  musicTick(dt);
 }
 
 /* Інтерфейс */
 
 const BAD = /^(Забагато|Тут |Торкнись|Хоча б|Це той самий|Цей предмет не|Кріплення з|Зварювати можна|Вісь ставиться|Помилка|Не вдалося|Потрібні|Каністра порожня|На мапі немає|Нічого|Паливо скінчилося|Плагін: |Порожн|До цього предмета)/;
 
+// Свій набір звуків: ставить list і повертає файли, які не вдалося прочитати.
+async function usePack(list) {
+  const bad = await setOwn(list.filter(([n]) => !TRACKS.includes(n)));
+  setTracks(list.filter(([n]) => TRACKS.includes(n)));
+  return bad;
+}
+
+function packUi(list) {
+  const mus = list.filter(([n]) => TRACKS.includes(n)).length,
+    n = list.length - mus;
+  $('#packInfo').textContent = list.length ? `Зараз грає твій набір: звуків ${n}, мелодій ${mus}.` : 'Зараз грають стандартні звуки.';
+  $('#bPackOff').style.display = list.length ? '' : 'none';
+}
+
+function initPack() {
+  let list = [];
+  const back = readPack()
+    .then((l) => packUi((list = l)))
+    .catch(() => packUi([]));
+  onAudio(() => back.then(() => list.length && usePack(list)));
+  $('#bPack').onclick = () => $('#fPack').click();
+  $('#fPack').onchange = async (ev) => {
+    const files = [...ev.target.files];
+    ev.target.value = '';
+    if (!files.length) return;
+    audioInit();
+    toast('Читаю набір…');
+    let got;
+    try {
+      got = await openFiles(files);
+    } catch (e) {
+      toast(e.message === 'size' ? 'Набір завеликий: можна до 150 МБ' : 'Не вдалося прочитати файл. Потрібен zip або звуки MP3, OGG, WAV');
+      return;
+    }
+    if (!got.list.length) return toast('Не вдалося знайти звуків із відомими назвами, наприклад jump.ogg чи music-day.mp3');
+    // Новий файл замінює старий з тією самою назвою, решта набору лишається.
+    const old = list,
+      merge = (add) => {
+        const names = new Set(add.map(([n]) => n));
+        return [...old.filter(([n]) => !names.has(n)), ...add];
+      };
+    list = merge(got.list);
+    const broken = await usePack(list),
+      bad = broken.size;
+    // Зіпсовані файли відкидаємо, а на їхнє місце вертаємо те, що було.
+    if (bad) await usePack((list = merge(got.list.filter(([, b]) => !broken.has(b)))));
+    if (bad === got.list.length) return toast('Не вдалося прочитати ці звуки: файли зіпсовані або браузер не знає такого формату');
+    packUi(list);
+    let kept = true;
+    try {
+      await writePack(list);
+    } catch (e) {
+      kept = false;
+    }
+    toast(`Набір увімкнено, файлів: ${got.list.length - bad}` + (bad ? `, не прочиталося: ${bad}` : '') + (kept ? '' : '. Браузер не зберіг його: після оновлення сторінки вибери знову'));
+  };
+  $('#bPackOff').onclick = async () => {
+    list = [];
+    packUi(list);
+    if (audioOn()) await usePack(list);
+    await wipePack().catch(() => {});
+    toast('Стандартні звуки повернуто');
+  };
+  document.addEventListener('visibilitychange', musicSleep);
+}
+
 export function initSound() {
+  initPack();
   addEventListener('pointerdown', audioInit, true);
   toast.hook = (t) => {
     if (BAD.test(t)) snd('no', { vol: 0.4, gap: 200 });
