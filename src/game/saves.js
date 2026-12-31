@@ -108,7 +108,21 @@ export function restore(sv) {
   }
   if (sv.gg != null) setGravG(sv.gg);
   else if (sv.g != null) setGrav(sv.g);
-  const made = (sv.e || []).map(([id, parts, on, paint, thr, aux, scl]) => {
+  const made = build(sv);
+  unpackRemote(sv.rc, made);
+  restoreForest(sv.tr, sv.ch);
+  if (sv.sn != null) setSnow(sv.sn);
+  try {
+    loadMarks(sv.sm);
+  } catch (e) {}
+  hist.length = 0;
+  return made;
+}
+
+// Ставить предмети й з'єднання зі знімка. had[i] — предмет, який уже є у світі; null — не ставити; undefined — поставити.
+export function build(sv, had = []) {
+  const made = (sv.e || []).map(([id, parts, on, paint, thr, aux, scl], i) => {
+    if (had[i] !== undefined) return had[i];
     const e = place(id, new CANNON.Vec3(0, 0, 0));
     if (!e || !e.parts) return null;
     if (aux && e.setAux) e.setAux(aux);
@@ -143,6 +157,8 @@ export function restore(sv) {
     const A = made[l.a[0]],
       B = l.b ? made[l.b[0]] : null;
     if (!A || (l.b && !B)) continue;
+    // Обидва предмети вже були у світі, отже, і з'єднання теж.
+    if (had[l.a[0]] && (!l.b || had[l.b[0]])) continue;
     const ba = A.parts[l.a[1]].body;
     let bb,
       anchor = null;
@@ -166,13 +182,6 @@ export function restore(sv) {
     if (l.h) L.h = l.h;
     if (CH[l.c]) bindLink(L, l.c);
   }
-  unpackRemote(sv.rc, made);
-  restoreForest(sv.tr, sv.ch);
-  if (sv.sn != null) setSnow(sv.sn);
-  try {
-    loadMarks(sv.sm);
-  } catch (e) {}
-  hist.length = 0;
   return made;
 }
 

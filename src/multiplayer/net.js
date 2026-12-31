@@ -24,6 +24,45 @@ async function wake(onSlow) {
   throw new Error('Сервер не відповідає. Спробуй ще раз трохи згодом');
 }
 
+// Сервер відключає гравця, від якого за 5 секунд прийшло понад 2 МБ або 1500 повідомлень.
+// Тому зайве чекає в черзі: за будь-які 5 секунд виходить не більше, ніж BURST + 5 · RATE.
+const RATE = [240e3, 180], // символів і повідомлень за секунду
+  BURST = [700e3, 500];
+
+function lane(ws) {
+  const q = [],
+    left = [...BURST];
+  let t = performance.now(),
+    timer = 0;
+  const pump = () => {
+    const now = performance.now();
+    for (const i of [0, 1]) left[i] = Math.min(BURST[i], left[i] + (RATE[i] * (now - t)) / 1000);
+    t = now;
+    while (q.length && left[0] > 0 && left[1] >= 1) {
+      const s = q.shift();
+      left[0] -= s.length;
+      left[1]--;
+      if (ws.readyState === 1) ws.send(s);
+    }
+    if (q.length && !timer)
+      timer = setTimeout(() => {
+        timer = 0;
+        pump();
+      }, 50);
+  };
+  return {
+    size: () => q.length,
+    // first — поза чергою: місце гравця швидко застаріває.
+    put(o, first) {
+      const s = JSON.stringify(o);
+      if (first) q.unshift(s);
+      else q.push(s);
+      pump();
+      return Promise.resolve();
+    },
+  };
+}
+
 export async function openRoom(code, create, { onSlow, onLost }) {
   await wake(onSlow);
   const ws = new WebSocket(HTTP.replace(/^http/, 'ws'));
@@ -33,22 +72,19 @@ export async function openRoom(code, create, { onSlow, onLost }) {
     onPeers = () => {},
     closing = false;
 
-  const put = (o) => {
-    if (ws.readyState === 1) ws.send(JSON.stringify(o));
-    return Promise.resolve();
-  };
+  const { put, size } = lane(ws);
   const room = {
     peers: () => [...peers.values()],
     on: (t, f) => on.set(t, f),
     onPeers: (f) => (onPeers = f),
     emit(t, d) {
       // На повільному зв'язку пропускаємо проміжні позиції, щоб не відставати.
-      if (t === 'st' && ws.bufferedAmount > 300000) return Promise.resolve();
+      if (t === 'st' && (ws.bufferedAmount > 300000 || size() > 60)) return Promise.resolve();
       return put({ k: 'm', t, d });
     },
     presence(p) {
       peers.get(me).presence = p;
-      return put({ k: 'p', p });
+      return put({ k: 'p', p }, true);
     },
     close() {
       closing = true;
@@ -57,7 +93,7 @@ export async function openRoom(code, create, { onSlow, onLost }) {
   };
   // Закриту вкладку друзі мають побачити одразу. Якщо сторінка повернеться з історії, гра під'єднається знову.
   const bye = () => {
-    put({ k: 'bye' });
+    if (ws.readyState === 1) ws.send(JSON.stringify({ k: 'bye' }));
     ws.close();
   };
   addEventListener('pagehide', bye);

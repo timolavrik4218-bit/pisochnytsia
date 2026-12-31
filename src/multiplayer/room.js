@@ -7,11 +7,11 @@ import { CANNON } from '../physics/cannon.js';
 import { S } from '../core/state.js';
 import { $, toast } from '../core/dom.js';
 import { place } from '../entities/catalog.js';
-import { ents, hist, mesh, removeEnt } from '../entities/core.js';
+import { LIMITS, ents, hist, mesh, removeEnt } from '../entities/core.js';
 import { applyPaint, okPaint, setFrozen } from '../entities/modifiers.js';
 import { explode, nukeFX } from '../game/explosions.js';
 import { autosave } from '../game/autosave.js';
-import { clearAll } from '../game/saves.js';
+import { build, clearAll, snapshot } from '../game/saves.js';
 import { portalsHello, portalsLeft, portalsOn } from '../game/portals.js';
 import { walk } from '../game/walk.js';
 import { endMission, mission } from '../missions/missions.js';
@@ -43,6 +43,10 @@ export const MP = {
   fullT: 0,
   presT: 0,
   slowT: 0,
+  flow: 0, // скільки символів ще можна віддати на рух предметів
+  round: 0, // номер повного знімка: раз на 3 секунди надсилаємо все
+  from: 0, // з якого предмета продовжити, коли за раз усі не влізли
+  keep: null, // мої предмети на час обриву зв'язку
   frameAt: 0, // коли востаннє малювали кадр
   applying: false,
   net: false, // кімната на власному сервері
@@ -103,6 +107,7 @@ function mpChunks(items) {
     }
     cur.push(it);
     len += l;
+    MP.flow -= l;
   }
   if (cur.length) out.push(cur);
   return out;
@@ -228,7 +233,8 @@ function mpCreate(it, owner) {
     !mpValid(it[3])
   )
     return;
-  if (ents.length >= 200) return;
+  // Друг може мати більшу межу, ніж я. Показуємо все, що він поставив.
+  if (ents.length >= LIMITS[LIMITS.length - 1] + 100) return;
   MP.applying = true;
   let e = null;
   try {
@@ -255,7 +261,9 @@ function mpCreate(it, owner) {
 function mpShare() {
   const fresh = ents.filter((e) => (e.sid || e.nsid) && !e.mid && !e.ms && !e.dead);
   for (const e of fresh) {
-    e.mid = MP.me + '.' + ++MP.seq;
+    // Після обриву номери лишаються ті самі, щоб друзі впізнали свої предмети.
+    e.mid = e.was && !MP.byMid.has(e.was) ? e.was : MP.me + '.' + ++MP.seq;
+    e.was = null;
     e.own = MP.me;
     MP.byMid.set(e.mid, e);
   }
@@ -571,28 +579,52 @@ export function mpTick(dt, pdt) {
   share(step, first && MP.room.peers().length > 1);
   MP.fullT -= step;
   MP.slowT -= step;
-  const full = MP.fullT <= 0,
-    slow = MP.slowT <= 0;
-  if (full) MP.fullT = 3;
+  const slow = MP.slowT <= 0;
   if (slow) MP.slowT = 0.15;
+  if (MP.fullT <= 0) {
+    MP.fullT = 3;
+    MP.round++;
+  }
+  MP.flow = Math.min(FLOW / 2, Math.max(-FLOW / 2, MP.flow) + FLOW * step);
+  sendMoves(slow);
+}
+
+// Скільки символів за секунду йде на рух предметів. Межа сервера вища, решта лишається для іншого.
+const FLOW = 180e3;
+
+const isFast = (p) => p.body.velocity.lengthSquared() > 1;
+
+function sendMoves(slow) {
   // Коли летить надто багато уламків, надсилаємо рідше, щоб не забити зв'язок.
   let moving = 0;
-  if (!slow) for (const e of ents) if (e.own === MP.me) for (const p of e.parts) if (p.body.velocity.lengthSquared() > 1) moving++;
-  if (moving > 80 && !full) return;
-  const items = [];
-  for (const e of ents) {
-    if (!e.mid || e.own !== MP.me || e.dead) continue;
-    // Швидкі предмети надсилаємо 20 разів на секунду, повільні — 7, нерухомі — ні.
-    if (!full && !slow && e !== S.ctl && !e.parts.some((p) => p.body.velocity.lengthSquared() > 1)) continue;
+  if (!slow) for (const e of ents) if (e.own === MP.me) for (const p of e.parts) if (isFast(p)) moving++;
+  const whole = [],
+    items = [];
+  let left = MP.flow;
+  const visit = (e, must) => {
+    if (!e.mid || e.own !== MP.me || e.dead) return;
+    const full = e.round !== MP.round;
+    // Швидкі предмети надсилаємо 20 разів на секунду, повільні — 7, нерухомі — раз на 3 секунди.
+    if (!full && !must && !slow && (moving > 80 || !e.parts.some(isFast))) return;
     const it = [e.mid, e.paint || 0, mpParts(e)];
     if (e.aux || e.scl) it.push(e.aux ? e.aux() : 0);
     if (e.scl) it.push(e.scl);
     const key = it.join();
-    if (!full && key === e.sentKey) continue;
+    if (!full && key === e.sentKey) return;
     e.sentKey = key;
-    items.push(it);
-  }
-  for (const c of mpChunks(items)) mpEmit('st', full ? { s: c, full: 1 } : { s: c });
+    e.round = MP.round;
+    left -= key.length + 12 + 2 * e.parts.length;
+    (full ? whole : items).push(it);
+  };
+  // Спершу те, чим гравець керує або що тримає. Решта по колу: чого не встигли, те піде наступного разу.
+  if (S.ctl) visit(S.ctl, true);
+  if (S.grab) visit(S.grab.ent, true);
+  const n = ents.length;
+  let k = 0;
+  while (k < n && left > 0) visit(ents[(MP.from + k++) % n]);
+  MP.from = k < n ? (MP.from + k) % n : 0;
+  for (const c of mpChunks(whole)) mpEmit('st', { s: c, full: 1 });
+  for (const c of mpChunks(items)) mpEmit('st', { s: c });
 }
 
 // Вкладку згорнуто або сховано, кадри не малюються: попереджаємо друзів і далі передаємо нові предмети.
@@ -666,13 +698,45 @@ async function mpJoin(code, create) {
 
 // Зв'язок обірвався: світ лишається, пробуємо повернутися в ту саму кімнату.
 async function mpLost(code) {
+  MP.keep = MP.keep || { code, sv: snapshot(), ids: ents.filter((e) => e.sid && !e.dead).map((e) => [e.mid, e.own === MP.me]) };
   mpDisconnect();
   toast('Зв’язок утрачено. Під’єднуюсь знову…');
   for (const s of [1, 3, 8]) {
     await new Promise((ok) => setTimeout(ok, s * 1000));
-    if (MP.on || MP.busy) return;
+    if (MP.on || MP.busy) break;
     if (await mpJoin(code, true)) return;
   }
+  if (!MP.on) MP.keep = null;
+}
+
+// Після обриву світ приходить від друзів. Моїх предметів, яких у них немає (старіша версія гри), там бракує: повертаємо.
+function mpRevive(keep) {
+  if (!MP.on || MP.keep !== keep) return;
+  MP.keep = null;
+  if (MP.code !== keep.code) return;
+  const had = keep.ids.map(([mid]) => MP.byMid.get(mid)),
+    used = new Set(had);
+  keep.ids.forEach(([mid, mine], i) => {
+    if (had[i]) return;
+    // Хто повернувся першим, міг дати предметам нові номери. Шукаємо такий самий на тому самому місці.
+    const [sid, [q]] = keep.sv.e[i],
+      e = q && ents.find((o) => o.sid === sid && !used.has(o) && o.parts[0].body.position.distanceTo(new CANNON.Vec3(q[0], q[1], q[2])) < 1);
+    if (e) used.add(e);
+    had[i] = e || (mine && mid ? undefined : null);
+  });
+  const back = [];
+  build(keep.sv, had).forEach((e, i) => {
+    if (!e || had[i]) return;
+    e.mid = keep.ids[i][0];
+    e.own = MP.me;
+    MP.byMid.set(e.mid, e);
+    back.push(e);
+  });
+  if (!back.length) return;
+  for (const c of mpChunks(back.map(mpEnc))) mpEmit('ents', { e: c });
+  // У третього гравця могли лишитися копії без власника.
+  if (mpPlayers().length > 2) for (const e of back) mpEmit('own', { id: e.mid });
+  toast('Повернуто твоїх предметів: ' + back.length);
 }
 
 async function mpConnect() {
@@ -706,7 +770,10 @@ async function mpStart(own) {
     MP.applying = false;
     mpEmit('hello', {});
     toast('Підключено! Завантажую світ друзів…');
-  } else toast(MP.net ? 'Кімната ' + MP.code + ' готова. Надішли друзям посилання' : 'Ти перший у грі. Друзі, які під’єднаються, побачать твій світ');
+    const keep = MP.keep;
+    if (keep) setTimeout(() => mpRevive(keep), 3000);
+  } else MP.keep = null;
+  if (!others.length) toast(MP.net ? 'Кімната ' + MP.code + ' готова. Надішли друзям посилання' : 'Ти перший у грі. Друзі, які під’єднаються, побачать твій світ');
   mpRenderBox();
 }
 
@@ -722,6 +789,7 @@ function mpDisconnect() {
   for (const e of ents) {
     if (e.remote) makeLocal(e);
     e.own = null;
+    e.was = e.mid;
     e.mid = null;
   }
   MP.byMid.clear();
