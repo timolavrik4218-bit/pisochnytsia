@@ -4,7 +4,7 @@ import { CANNON } from '../physics/cannon.js';
 import { S } from '../core/state.js';
 import { glassSnd } from '../audio/audio.js';
 import { toast } from '../core/dom.js';
-import { addPart, hist, mesh, mkEnt, removeEnt } from './core.js';
+import { addPart, ents, hist, mesh, mkEnt, removeEnt } from './core.js';
 import { mpClaim } from '../multiplayer/room.js';
 import { UP, world } from '../physics/world.js';
 import { Glow } from '../render/lights.js';
@@ -117,6 +117,7 @@ function drawCracks(e) {
     o.userData.own = true; // «Заморозка» не копіює матеріал
     e.parts[0].mesh.add(o);
     e.crack = { c, t, o, m };
+    if (e.sides != null) showSides(geo, e.sides);
   }
   const { c, t } = e.crack,
     g = c.getContext('2d');
@@ -153,6 +154,70 @@ function spot(e, at) {
   }
   const f = (v) => Math.round(Math.max(0.03, Math.min(0.97, v + 0.5)) * 100) / 100;
   return [f(x), f(y)];
+}
+
+/* Суцільне скло з блоків */
+
+const SIDES = [
+  [1, 0, 0],
+  [-1, 0, 0],
+  [0, 1, 0],
+  [0, -1, 0],
+  [0, 0, 1],
+  [0, 0, -1],
+];
+const FULL = 63;
+const joints = new Map(); // набір видимих граней → спільна геометрія
+let joined = 0;
+
+function showSides(geo, mask) {
+  const idx = [];
+  for (let i = 0; i < 6; i++) if (mask & (1 << i)) idx.push(...[0, 2, 1, 2, 3, 1].map((k) => i * 4 + k));
+  geo.setIndex(idx);
+  return geo;
+}
+
+function setSides(e, mask) {
+  if ((e.sides ?? FULL) === mask) return;
+  e.sides = mask;
+  if (!joints.has(mask)) joints.set(mask, showSides(new THREE.BoxGeometry(1, 1, 1), mask));
+  e.parts[0].mesh.geometry = joints.get(mask);
+  if (e.crack) showSides(e.crack.o.geometry, mask);
+}
+
+// Ховає грані між сусідніми блоками однакового скла, щоб усередині не було перегородок.
+export function joinGlass() {
+  const list = [];
+  let dirty = false;
+  for (const e of ents) {
+    if (!e.glass || !e.block || e.dead) continue;
+    const { body: b, frozen } = e.parts[0],
+      p = b.position,
+      fits = frozen && Math.abs(b.quaternion.w) > 0.99999,
+      paint = e.paint || 0,
+      o = e.joint;
+    if (!o || o.fits !== fits || o.paint !== paint || (fits && (o.x !== p.x || o.y !== p.y || o.z !== p.z))) {
+      e.joint = { x: p.x, y: p.y, z: p.z, fits, paint };
+      dirty = true;
+    }
+    list.push(e);
+  }
+  if (!dirty && list.length === joined) return;
+  joined = list.length;
+  const near = (a, b) => Math.abs(a - b) < 0.02;
+  for (const e of list) {
+    const a = e.joint;
+    let mask = FULL;
+    if (a.fits)
+      for (const f of list) {
+        const b = f.joint;
+        if (f === e || !b.fits || f.sid !== e.sid || b.paint !== a.paint || Math.abs(b.x - a.x) > 1.1 || Math.abs(b.z - a.z) > 1.1) continue;
+        SIDES.forEach((d, i) => {
+          if (near(b.x - a.x, d[0]) && near(b.y - a.y, d[1]) && near(b.z - a.z, d[2])) mask &= ~(1 << i);
+        });
+      }
+    setSides(e, mask);
+  }
 }
 
 /* Пошкодження */

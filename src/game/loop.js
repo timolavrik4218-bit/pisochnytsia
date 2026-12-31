@@ -10,7 +10,7 @@ import { ents, hooks, removeEnt } from '../entities/core.js';
 import { applyPaint, setFire, setFrozen } from '../entities/modifiers.js';
 import { attractors } from '../entities/nature.js';
 import { splitSlime } from '../entities/npc.js';
-import { shatterEnt } from '../entities/glass.js';
+import { joinGlass, shatterEnt } from '../entities/glass.js';
 import { popEnt } from '../entities/props.js';
 import { boomEnt, iced } from './explosions.js';
 import { jetTick } from './jetpack.js';
@@ -424,6 +424,7 @@ export function frame(now) {
       p.mesh.position.copy(p.body.position);
       p.mesh.quaternion.copy(p.body.quaternion);
     }
+  joinGlass();
   puffTick(dt, attractors);
   for (let i = fx.length - 1; i >= 0; i--) {
     const f = fx[i];
