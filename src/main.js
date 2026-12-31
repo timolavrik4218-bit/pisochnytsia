@@ -81,6 +81,8 @@ function firstScene() {
   place('chicken', new CANNON.Vec3(4, 0, 7));
   place('chicken', new CANNON.Vec3(2, 0, 7.5));
   place('robot', new CANNON.Vec3(-2, 0, 9));
+  place('pump', new CANNON.Vec3(-7, 0, 9));
+  place('canister', new CANNON.Vec3(-5.6, 0, 9.4));
   place('glass', new CANNON.Vec3(-12, 0, 0));
   place('fan', new CANNON.Vec3(10, 0, 6));
   place('turret', new CANNON.Vec3(9, 0, -8));

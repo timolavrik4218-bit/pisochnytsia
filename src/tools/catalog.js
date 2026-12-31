@@ -162,9 +162,9 @@ export const TOOLS = [
   },
   {
     id: 'teleport',
-    name: 'Телепорт',
-    svg: ic('<circle cx="12" cy="12" r="8" stroke-dasharray="3 2"/><circle cx="12" cy="12" r="3"/>'),
-    hint: 'Телепорт: торкнись будь-якого місця, і ти миттєво опинишся там.',
+    name: 'Телепорт (портали)',
+    svg: ic('<ellipse cx="7" cy="12" rx="4" ry="8"/><ellipse cx="17" cy="12" rx="4" ry="8" stroke-dasharray="4 2"/>'),
+    hint: 'Телепорт: постав синій і помаранчевий портали на стіни чи землю й пройди крізь них.',
   },
   {
     id: 'remove',

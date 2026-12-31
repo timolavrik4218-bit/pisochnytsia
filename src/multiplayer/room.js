@@ -9,6 +9,7 @@ import { applyPaint, okPaint, setFrozen } from '../entities/modifiers.js';
 import { explode, nukeFX } from '../game/explosions.js';
 import { autosave } from '../game/autosave.js';
 import { clearAll } from '../game/saves.js';
+import { portalsHello, portalsLeft, portalsOn } from '../game/portals.js';
 import { walk } from '../game/walk.js';
 import { endMission, mission } from '../missions/missions.js';
 import { MT, std } from '../render/materials.js';
@@ -322,11 +323,13 @@ function mpOn(t, d, msg) {
     for (const c of mpChunks(items)) mpEmit('ents', { e: c });
     syncHello(mpEmit, MP);
     forestHello(mpEmit);
+    portalsHello();
   } else if (t === 'ev') {
     if (d.i === 1) quake();
     if (d.i === 2) forestOn(d);
     if (d.i === 3 && fin(d.a)) setSnow(d.a);
     if (d.i === 4) blizzard();
+    if (d.i === 5) portalsOn(d, msg.peer);
   } else if (t === 'chat') {
     if (typeof d.t === 'string' && d.t.trim()) {
       const p = MP.room.peers().find((q) => q.peer === msg.peer);
@@ -609,7 +612,10 @@ function bindRoom(r) {
     });
   r.onPeers((ch) => {
     if (!MP.on) return;
-    for (const pr of ch.left) mpAdopt(pr.peer);
+    for (const pr of ch.left) {
+      mpAdopt(pr.peer);
+      portalsLeft(pr.peer);
+    }
     if (MP.net) {
       for (const pr of ch.joined) chatLine(mpName(pr.peer) + ' тепер у грі', pr.presence.c);
       for (const pr of ch.left) if (pr.presence.mp) chatLine(String(pr.presence.n).slice(0, 20) + ' більше не в грі', pr.presence.c);
@@ -705,6 +711,7 @@ function mpDisconnect() {
     e.mid = null;
   }
   MP.byMid.clear();
+  portalsLeft();
   syncStop();
   for (const [, a] of MP.av) scene.remove(a.g);
   MP.av.clear();

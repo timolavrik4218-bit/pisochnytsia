@@ -8,6 +8,7 @@ import { $ } from '../core/dom.js';
 import { hitAt } from '../core/raycast.js';
 import { SET } from '../core/settings.js';
 import { setFrozen } from '../entities/modifiers.js';
+import { closePortals, shootPortal } from '../game/portals.js';
 import { setWalk, walk } from '../game/walk.js';
 import { mpChat, mpClaim } from '../multiplayer/room.js';
 import { setFlash } from '../render/flashlight.js';
@@ -129,6 +130,7 @@ const HOTKEYS = {
   KeyJ: () => pressRemote(0),
   KeyK: () => pressRemote(1),
   KeyL: () => pressRemote(2),
+  KeyR: () => curTool() === 'teleport' && !S.ctl && closePortals(true),
   KeyT: mpChat,
   Escape: closeSheets,
 };
@@ -196,7 +198,8 @@ export function init() {
     else if (S.grab) {
       setFrozen(S.grab.part, true);
       dropGrab();
-    } else useAt(lk ? innerWidth / 2 : ev.clientX, lk ? innerHeight / 2 : ev.clientY);
+    } else if (curTool() === 'teleport') shootPortal(hitAt(lk ? innerWidth / 2 : ev.clientX, lk ? innerHeight / 2 : ev.clientY), 1);
+    else useAt(lk ? innerWidth / 2 : ev.clientX, lk ? innerHeight / 2 : ev.clientY);
   });
   addEventListener(
     'wheel',

@@ -155,6 +155,55 @@ export function boomSnd(v) {
   } catch (e) {}
 }
 
+// Портали: 0 і 1 — відкрився синій чи помаранчевий, 2 — не вийшло або закрився, 3 — хтось пройшов.
+export function portalSnd(k) {
+  if (!AC) return;
+  try {
+    const t = AC.currentTime,
+      o = AC.createOscillator(),
+      g = AC.createGain(),
+      [a, b, len, vol] = [[300, 880, 0.28, 0.07], [240, 660, 0.3, 0.07], [260, 80, 0.25, 0.06], [520, 210, 0.35, 0.08]][k];
+    o.type = k === 2 ? 'sawtooth' : 'sine';
+    o.frequency.setValueAtTime(a, t);
+    o.frequency.exponentialRampToValueAtTime(b, t + len);
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + len);
+    o.connect(g);
+    g.connect(AC.destination);
+    o.start(t);
+    o.stop(t + len);
+  } catch (e) {}
+}
+
+let jet = null;
+
+// Гул джетпака: v — сила тяги, 0 — тихо.
+export function jetSnd(v) {
+  if (!AC || (!jet && !v)) return;
+  try {
+    if (!jet) {
+      const n = AC.sampleRate,
+        buf = AC.createBuffer(1, n, n),
+        d = buf.getChannelData(0);
+      for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+      const s = AC.createBufferSource(),
+        f = AC.createBiquadFilter(),
+        g = AC.createGain();
+      s.buffer = buf;
+      s.loop = true;
+      f.type = 'lowpass';
+      g.gain.value = 0;
+      s.connect(f);
+      f.connect(g);
+      g.connect(AC.destination);
+      s.start();
+      jet = { f, g };
+    }
+    jet.g.gain.setTargetAtTime(v * 0.16, AC.currentTime, 0.05);
+    if (v) jet.f.frequency.setTargetAtTime(350 + v * 900, AC.currentTime, 0.08);
+  } catch (e) {}
+}
+
 let eng = null;
 
 export function engStart() {

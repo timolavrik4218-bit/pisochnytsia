@@ -4,11 +4,11 @@ import { KIND } from '../entities/plants.js';
 export const CATS = {
   item: {
     Основне: ['crate', 'bigcrate', 'plank', 'plate', 'barrel', 'wall', 'glass', 'wheel', 'ball', 'bigball'],
-    Техніка: ['car', 'tank', 'drone', 'heli', 'plane', 'mobil', 'sani', 'ledyanka', 'pl_Вантажний дрон'],
+    Техніка: ['car', 'tank', 'drone', 'heli', 'plane', 'mobil', 'sani', 'ledyanka', 'pl_Вантажний дрон', 'pump', 'canister'],
     Вибухи: ['xbarrel', 'dynamite', 'bomb', 'rocket', 'mine', 'cluster', 'gbomb', 'nuke', 'pl_Цар-бомба', 'firework'],
     Зброя: ['turret', 'cannon', 'pl_Мегагармата', 'salvo', 'snowgun', 'target'],
     Живі: ['ragdoll', 'dog', 'chicken', 'penguin', 'robot', 'slime'],
-    Механізми: ['fan', 'magnet', 'tramp', 'conveyor', 'elevator', 'portals', 'gzone'],
+    Механізми: ['fan', 'magnet', 'tramp', 'conveyor', 'elevator', 'pump', 'portals', 'gzone'],
     Стихії: ['tornado', 'bhole', 'lava', 'pool'],
     Розваги: ['bowling', 'goal', 'target', 'ball', 'bigball', 'tramp', 'firework', 'gift'],
     Зима: ['snowman', 'rollball', 'rink', 'snowgun', 'gift', 'penguin', 'xmas', 'ledyanka', 'sani', 'mobil'],

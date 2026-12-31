@@ -1,6 +1,8 @@
 // Режим ходьби.
+import { pc } from '../core/device.js';
 import { CANNON } from '../physics/cannon.js';
 import { S } from '../core/state.js';
+import { jetOff } from './jetpack.js';
 import { $ } from '../core/dom.js';
 import { MC, world } from '../physics/world.js';
 import { cam } from '../render/renderer.js';
@@ -21,11 +23,18 @@ export function setWalk(on) {
     b.position.set(cam.position.x, Math.max(ground(cam.position.x, cam.position.z) + 0.45, cam.position.y - 1.25), cam.position.z);
     world.addBody(b);
     walk = { b, gT: 0, jcd: 0 };
-    showHint('Ходьба: джойстик — іти, ▲ — стрибок, свайп — огляд.');
+    showHint(
+      pc()
+        ? 'Ходьба: WASD — іти, Пробіл — стрибок, у повітрі — джетпак. З Shift — турбо, C — зависнути.'
+        : 'Ходьба: джойстик — іти, ▲ — стрибок, у повітрі — джетпак, ▼ — зависнути.',
+    );
   } else if (!on && walk) {
     world.removeBody(walk.b);
     walk = null;
+    S.eye = null;
+    jetOff();
   }
+  document.body.classList.toggle('walking', !!walk);
   $('#bWalk span').textContent = walk ? 'Політ' : 'Ходьба';
   $('#mode').textContent = walk ? 'Ходьба' : 'Вільна камера';
 }

@@ -1,5 +1,6 @@
 // Список предметів інвентаря та створення за id.
 import * as THREE from 'three';
+import { canister, canisterVis, pump, pumpVis } from './fuel.js';
 import { CANNON } from '../physics/cannon.js';
 import { ground, tilt } from '../world/terrain.js';
 import { makeBlock } from './blocks.js';
@@ -99,6 +100,8 @@ export const SP = [
     make: (p) => ballEnt("М'яч", 0.5, { x: p.x, y: p.y + 0.55, z: p.z }, MT.ball, 3, true),
   },
   { id: 'barrel', name: 'Бочка', vis: () => barrelVis(false), make: (p) => barrel(p, false) },
+  { id: 'canister', name: 'Каністра', vis: canisterVis, make: (p) => canister(p) },
+  { id: 'pump', name: 'Заправка', vis: pumpVis, make: (p) => pump(p) },
   { id: 'xbarrel', name: 'Вибухова бочка', vis: () => barrelVis(true), make: (p) => barrel(p, true) },
   { id: 'ragdoll', name: 'Лялька', vis: ragdollVis, make: (p) => ragdoll(p) },
   { id: 'rocket', name: 'Ракета', vis: rocketVis, make: (p) => rocket(p) },

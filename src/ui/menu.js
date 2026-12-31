@@ -1,4 +1,6 @@
 // Меню гри.
+import { JET_MODES, jetMode, setJetMode } from '../game/jetpack.js';
+import { PVIEWS, portalView } from '../render/portal-view.js';
 import { pc, setInput } from '../core/device.js';
 import { S } from '../core/state.js';
 import { $, toast } from '../core/dom.js';
@@ -114,6 +116,21 @@ function renderLiving() {
     setLiving(i === 0);
     renderLiving();
     toast(i ? 'Небо, вода й лава звичайні' : 'Хмари пливуть, вода й лава рухаються');
+  });
+}
+
+function renderJet() {
+  pillRow('#jetRow', JET_MODES, jetMode(), (i) => {
+    setJetMode(i);
+    renderJet();
+  });
+}
+
+function renderPv() {
+  pillRow('#pvRow', PVIEWS, portalView(), (i) => {
+    SET.pview = i;
+    saveSet();
+    renderPv();
   });
 }
 
@@ -407,6 +424,8 @@ export function init() {
     renderView();
     renderTOD();
     renderTS();
+    renderJet();
+    renderPv();
     syncSet();
     toggle('#menuSheet', '#bMenu');
   };

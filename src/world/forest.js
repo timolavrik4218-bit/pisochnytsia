@@ -20,7 +20,7 @@ import { chunks, gap, newPlant, plantsOf, streamChunks, wildId } from './chunks.
 import { farGone, farTick, resetFar } from './far.js';
 import { snowCap } from './snow.js';
 import { ground } from './terrain.js';
-import { CHUNK, nearChunks, viewChunks } from './view.js';
+import { CHUNK, nearChunks, viewChunks, sights } from './view.js';
 
 const FAR = 70, // далі рослини не хитаються
   MAX_ENTS = 150,
@@ -168,7 +168,7 @@ function look() {
       c.far = d > NEAR;
       stale = true;
     }
-    const on = gap(c.cx, c.cz, cam.position.x, cam.position.z) <= edge && (d < SHADE + CHUNK || (d < far && frustum.intersectsSphere(ball)));
+    const on = gap(c.cx, c.cz, cam.position.x, cam.position.z) <= edge && (d < SHADE + CHUNK || (d < far && (frustum.intersectsSphere(ball) || sights.some((s) => s.f.intersectsSphere(ball) || Math.hypot(c.x - s.x, c.z - s.z) < 30))));
     if (on !== c.seen) {
       c.seen = on;
       stale = true;

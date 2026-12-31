@@ -318,6 +318,16 @@ function air(e, dt) {
     blow(p.x, p.z, e.kind === 'Лава' ? 3 : 1.5, (i, x, z, k) => melt(i, dt * k * 0.4));
 }
 
+// Прибирає траву й сніг на місці: наприклад, під порталом у землі.
+export function mow(x, z, r) {
+  if (ox === null) return;
+  blow(x, z, r, (i) => {
+    ht[i] = 0;
+    melt(i, 1);
+    touch(i);
+  });
+}
+
 const waves = [];
 
 // Вибух: випалює середину й жене траву хвилею.

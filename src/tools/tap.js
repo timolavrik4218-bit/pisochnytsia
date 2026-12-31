@@ -1,4 +1,6 @@
 // Дія від дотику: спавн предметів та інструменти.
+import { pc } from '../core/device.js';
+import { portalPick, shootPortal } from '../game/portals.js';
 import { CANNON } from '../physics/cannon.js';
 import { S } from '../core/state.js';
 import { beep1 } from '../audio/audio.js';
@@ -202,31 +204,7 @@ export function tap(x, y) {
     return;
   }
   if (tool === 'teleport') {
-    if (!h.point) {
-      toast('Торкнись землі чи предмета');
-      return;
-    }
-    const tp = h.point.clone().addScaledVector(h.normal, 1);
-    const from = walk ? walk.b.position.clone() : cam.position.clone();
-    if (walk) {
-      walk.b.position.set(tp.x, tp.y + 0.5, tp.z);
-      walk.b.velocity.set(0, 0, 0);
-    } else cam.position.set(tp.x, tp.y + 1.6, tp.z);
-    for (let i = 0; i < 10; i++) {
-      puff(
-        from.x,
-        from.y,
-        from.z,
-        0xb05be0,
-        0.2,
-        0.5,
-        0,
-        (Math.random() - 0.5) * 4,
-        (Math.random() - 0.5) * 4,
-      );
-      puff(tp.x, tp.y + 1, tp.z, 0xb05be0, 0.2, 0.5, 0, (Math.random() - 0.5) * 4, (Math.random() - 0.5) * 4);
-    }
-    beep1();
+    shootPortal(h, pc() && portalPick() < 0 ? 0 : undefined);
     return;
   }
   if (tool === 'icegren') {

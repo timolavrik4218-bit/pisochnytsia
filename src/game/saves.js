@@ -7,6 +7,7 @@ import { addThr, applyPaint, setFrozen } from '../entities/modifiers.js';
 import { addLink, links, mkAnchor, mkClamp, mkHinge, mkSpring, removeLink } from '../physics/links.js';
 import { cam } from '../render/renderer.js';
 import { CH, bindLink, packRemote, unpackRemote } from '../tools/remote.js';
+import { closePortals } from './portals.js';
 import { exitCtl } from '../vehicles/control.js';
 import { goneList, regrowForest, restoreForest } from '../world/forest.js';
 import { gravG, setGrav, setGravG } from '../world/gravity.js';
@@ -14,6 +15,7 @@ import { loadMarks, setSnow, snowAmount, snowMarks } from '../world/snow.js';
 import { ground } from '../world/terrain.js';
 
 export function clearAll() {
+  closePortals();
   for (const e of ents.slice()) removeEnt(e);
   for (const l of links.slice()) removeLink(l);
   hist.length = 0;

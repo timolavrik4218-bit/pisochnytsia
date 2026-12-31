@@ -12,6 +12,8 @@ import { attractors } from '../entities/nature.js';
 import { splitSlime } from '../entities/npc.js';
 import { popEnt, shatterEnt } from '../entities/props.js';
 import { boomEnt, iced } from './explosions.js';
+import { jetTick } from './jetpack.js';
+import { flyThrough, portalsTick } from './portals.js';
 import { walk } from './walk.js';
 import { mission, renderMsHud } from '../missions/missions.js';
 import { MP, mpContacts, mpPlayers, mpTick } from '../multiplayer/room.js';
@@ -24,6 +26,7 @@ import { lightsTick } from '../render/lights.js';
 import { livingTick } from '../render/living.js';
 import { frameDue, paceTick } from '../render/pace.js';
 import { fx, puff, puffTick, scorches } from '../render/particles.js';
+import { portalDraw, portalSights } from '../render/portal-view.js';
 import { R, cam, scene, sun } from '../render/renderer.js';
 import { WX } from '../render/weather.js';
 import { holdTick, lz } from '../tools/beams.js';
@@ -124,7 +127,8 @@ export function frame(now) {
       gr = walk.gT > 0,
       // На втоптаній замерзлій стежці ноги роз'їжджаються.
       glaze = gr && b.position.y - 0.4 - ground(b.position.x, b.position.z) < 0.3 ? iceAt(b.position.x, b.position.z) : 0,
-      ac = ice ? 0.018 : gr ? 0.25 - 0.235 * glaze : 0.06;
+      // Розігнався порталом: у повітрі швидкість майже не гасне.
+      ac = ice ? 0.018 : gr ? 0.25 - 0.235 * glaze : Math.hypot(v.x, v.z) > 10 ? 0.006 : 0.06;
     v.x += (tx - v.x) * ac;
     v.z += (tz - v.z) * ac;
     // На схилі йдемо вздовж землі: угору не гальмує, униз не підкидає, на місці не з'їжджаємо.
@@ -146,31 +150,20 @@ export function frame(now) {
       walk.gT = 0;
     }
     if (kUp && !S.grab && performance.now() - (walk.wet || 0) < 200) v.y = Math.min(v.y + 18 * dt, 4);
-    if (walk.jet == null) walk.jet = 3;
-    if (gr) {
-      walk.jet = Math.min(3, walk.jet + dt);
-      if (walk.jetShown) {
-        walk.jetShown = false;
-        $('#mode').textContent = 'Ходьба';
-      }
-    } else if (kUp && !S.grab && walk.jcd <= 0 && walk.jet > 0 && !(walk.frozenT > 0)) {
-      walk.jet -= dt;
-      walk.jetShown = true;
-      v.y = Math.max(-2, Math.min(v.y + 24 * dt, 7)) * 1;
-      const fp = b.position;
-      puff(fp.x, fp.y - 0.5 * us, fp.z, Math.random() < 0.5 ? 0xff7a1a : 0xffcc33, 0.12, 0.3, -3 * us);
-      $('#mode').textContent = 'Джетпак · паливо ' + Math.round((walk.jet / 3) * 100) + '%';
-    }
+    jetTick(walk, dt, { up: kUp, down: keys.tdn || kb.KeyC, turbo: kb.ShiftLeft || kb.ShiftRight, busy: !!S.grab, us });
     cam.position.set(b.position.x, b.position.y + 1.25 * us, b.position.z);
-    cam.rotation.set(S.pitch, S.yaw, 0);
+    if (S.eye) cam.position.add(S.eye);
+    cam.rotation.set(S.pitch, S.yaw, S.roll);
   } else if (!S.ctl) {
     fwdV.set(-Math.sin(S.yaw) * Math.cos(S.pitch), Math.sin(S.pitch), -Math.cos(S.yaw) * Math.cos(S.pitch));
     rgtV.set(Math.cos(S.yaw), 0, -Math.sin(S.yaw));
-    const sp = (kb.ShiftRight ? 18 : 9) * dt;
+    const sp = (kb.ShiftRight ? 18 : 9) * dt,
+      from = cam.position.clone();
     cam.position.addScaledVector(fwdV, jy * sp).addScaledVector(rgtV, jx * sp);
     if (!S.grab) cam.position.y += ((kUp ? 1 : 0) - (kDn ? 1 : 0)) * sp;
     cam.position.y = Math.max(ground(cam.position.x, cam.position.z) + snowAt(cam.position.x, cam.position.z) + 0.4, cam.position.y);
-    cam.rotation.set(S.pitch, S.yaw, 0);
+    flyThrough(from);
+    cam.rotation.set(S.pitch, S.yaw, S.roll);
   }
   if (S.grab) {
     const p = ptrs.get(S.grab.id);
@@ -181,6 +174,7 @@ export function frame(now) {
       if (kDn) S.grab.dist = Math.max(1.5, S.grab.dist - dt * 9);
       const t = rc.ray.origin.clone().addScaledVector(rc.ray.direction, S.grab.dist).add(S.grab.off),
         b = S.grab.part.body;
+      if (S.grab.via) t.applyMatrix4(S.grab.via); // тримаємо крізь портал
       let vx = (t.x - b.position.x) * 12,
         vy = (t.y - b.position.y) * 12,
         vz = (t.z - b.position.z) * 12;
@@ -203,9 +197,9 @@ export function frame(now) {
       a[0] = s.x;
       a[1] = s.y;
       a[2] = s.z;
-      a[3] = b.position.x;
-      a[4] = b.position.y;
-      a[5] = b.position.z;
+      const at = new THREE.Vector3(b.position.x, b.position.y, b.position.z);
+      if (S.grab.via) at.applyMatrix4(S.grab.via.clone().invert());
+      at.toArray(a, 3);
       beamG.attributes.position.needsUpdate = true;
     }
   }
@@ -281,6 +275,7 @@ export function frame(now) {
       }
     }
   }
+  portalsTick(dt);
   world.step(1 / 60, pdt, 3);
   mpContacts(world.contacts);
   if (walk) {
@@ -527,11 +522,13 @@ export function frame(now) {
       applyEnv(cycEnv(S.cycT));
     }
   }
+  portalSights();
   forestTick(pdt);
   grassTick(pdt);
   livingTick();
   lightsTick();
   paceTick();
+  portalDraw();
   R.render(scene, cam);
   requestAnimationFrame(frame);
 }

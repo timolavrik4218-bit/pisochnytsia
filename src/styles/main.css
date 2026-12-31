@@ -1092,3 +1092,67 @@ body.pc #remote {
 body.photo #remote {
   display: none;
 }
+
+/* Паливо джетпака */
+#jet {
+  position: fixed;
+  right: calc(var(--sr) + 14px);
+  top: calc(var(--st) + 64px);
+  width: 14px;
+  height: 84px;
+  padding: 2px;
+  display: none;
+  flex-direction: column;
+  justify-content: flex-end;
+  background: #000a;
+  border-radius: 8px;
+  pointer-events: none;
+}
+body.walking:not(.drive, .photo) #jet {
+  display: flex;
+}
+#jet i {
+  display: block;
+  background: linear-gradient(#ffd54a, #ff7a1a);
+  border-radius: 6px;
+}
+#jet.low i {
+  background: #ff4a3a;
+}
+#jet span {
+  position: absolute;
+  right: 20px;
+  bottom: 0;
+  font-size: 11px;
+  font-weight: 600;
+  text-shadow: 0 1px 3px #000;
+}
+
+/* Приціл порталів: дуга яскрава, коли портал уже стоїть */
+body.portaling #cross {
+  width: 34px;
+  height: 34px;
+  margin: -17px 0 0 -17px;
+  border: 3px solid;
+  border-color: #ff8a1a55 #ff8a1a55 #2f9bff55 #2f9bff55;
+  border-radius: 50%;
+  transform: rotate(0deg);
+}
+body.portaling #cross.blue {
+  border-bottom-color: #2f9bff;
+  border-left-color: #2f9bff;
+}
+body.portaling #cross.orange {
+  border-top-color: #ff8a1a;
+  border-right-color: #ff8a1a;
+}
+body.portaling #cross::before {
+  left: 13px;
+  top: 10px;
+  height: 8px;
+}
+body.portaling #cross::after {
+  top: 13px;
+  left: 10px;
+  width: 8px;
+}

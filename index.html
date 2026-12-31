@@ -27,6 +27,7 @@
 <div id="mission"></div>
 <button id="unphoto" class="pill">Показати інтерфейс</button>
 <div id="cross"></div>
+<div id="jet" role="img"><i></i><span>Паливо</span></div>
 <div id="free">Клацни, щоб керувати мишею · Esc звільняє курсор</div>
 <div id="clog" aria-live="polite"></div>
 <input type="text" id="chat" maxlength="140" placeholder="Повідомлення. Enter — надіслати" autocomplete="off">
@@ -40,6 +41,7 @@
   <div><kbd>F</kbd> ходьба, вийти з техніки</div>
   <div><kbd>Z</kbd> скасувати <kbd>G</kbd> ліхтарик</div>
   <div><kbd>T</kbd> чат <kbd>B</kbd> шейдер <kbd>H</kbd> сховати це</div>
+  <div><kbd>Пробіл</kbd> джетпак <kbd>C</kbd> зависнути</div>
   <div><kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd> кнопки пульта</div>
 </div>
 <div id="hint"></div>
@@ -113,6 +115,9 @@
   <div class="row" id="gravRow"></div>
   <label class="set">Своє значення<input type="range" id="sGrav" min="-3" max="3" step="0.05"><output id="oGrav"></output></label>
   <p>Від'ємне значення тягне все вгору, 0 — невагомість, 1 g — як на Землі.</p>
+  <h3>Паливо джетпака</h3>
+  <div class="row" id="jetRow"></div>
+  <p>Бак наповнює «Заправка» або «Каністра» (інструмент «Дія»). Стрибни й тримай ▲ чи пробіл, щоб летіти; ▼ або C — зависнути, Shift — турбо.</p>
   <h3>Швидкість часу</h3>
   <div class="row" id="tsRow"></div>
   </section>
@@ -139,6 +144,9 @@
   <div class="row" id="fxRow"></div>
   <h3>Хмари, вода й лава</h3>
   <div class="row" id="lvRow"></div>
+  <h3>Вигляд крізь портали</h3>
+  <div class="row" id="pvRow"></div>
+  <p>Крізь портал видно інший бік. Якщо біля порталів лагає, вимкни.</p>
   <h3>Ліхтарик</h3>
   <div class="row" id="flRow"></div>
   <h3>Дальність прогрузки</h3>

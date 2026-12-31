@@ -1,5 +1,7 @@
 // Смужка над панеллю: матеріали для «Будівництва» кольори для «Фарби» або кнопки «Пульта».
 import { S } from '../core/state.js';
+import { PCOL, closePortals, crossUI, portalOpen, portalPick, setPortalPick } from '../game/portals.js';
+import { pc } from '../core/device.js';
 import { $ } from '../core/dom.js';
 import { BM } from '../entities/blocks.js';
 import { PAL } from '../entities/modifiers.js';
@@ -42,6 +44,16 @@ export function renderMats() {
     el.append(...remoteBar(button, renderMats));
     return;
   }
+  if (curTool() === 'teleport') {
+    const css = (c) => '#' + PCOL[c].toString(16).padStart(6, '0'),
+      pick = (c, name) =>
+        button(portalPick() === c, c < 0 ? '' : css(c), name + (c >= 0 && portalOpen(c) ? ' ✓' : ''), () => {
+          setPortalPick(c);
+          renderMats();
+        });
+    el.append(pick(-1, pc() ? 'ЛКМ синій, ПКМ помаранчевий' : 'По черзі'), pick(0, 'Синій'), pick(1, 'Помаранчевий'), button(false, '', pc() ? 'Закрити · R' : 'Закрити', () => closePortals(true)));
+    return;
+  }
   if (curTool() !== 'paint') {
     BM.forEach((B, i) =>
       el.append(
@@ -69,12 +81,18 @@ export function renderMats() {
   );
 }
 
+S.portalUI = () => {
+  crossUI();
+  if (curTool() === 'teleport' && !S.ctl) renderMats();
+};
+
 let shown = '';
 
 export function updMats() {
   const t = S.ctl ? '' : curTool(),
-    on = t === 'build' || t === 'paint' || t === 'remote';
+    on = t === 'build' || t === 'paint' || t === 'remote' || t === 'teleport';
   document.body.classList.toggle('building', on);
+  document.body.classList.toggle('portaling', t === 'teleport');
   if (on && t !== shown) renderMats();
   shown = t;
 }

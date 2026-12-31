@@ -25,6 +25,7 @@ export function hitAt(x, y) {
     ? h.face.normal.clone().transformDirection(h.object.matrixWorld)
     : new THREE.Vector3(0, 1, 0);
   return {
+    obj: h.object,
     ent: h.object.userData.ent || null,
     wild: h.object.userData.wild ? h.object.userData.wild[h.instanceId].i : null, // рослина лісу
     part: h.object.userData.part | 0,
