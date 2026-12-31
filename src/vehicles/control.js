@@ -1,6 +1,6 @@
 // Вхід у керування технікою та вихід.
 import { S } from '../core/state.js';
-import { engStart, engStop } from '../audio/audio.js';
+import { engStart, engStop, snd } from '../audio/audio.js';
 import { $ } from '../core/dom.js';
 import { walk } from '../game/walk.js';
 import { mpClaim } from '../multiplayer/room.js';
@@ -20,7 +20,8 @@ export function control(e) {
   S.hold = null;
   lz.visible = false;
   updMats();
-  if (e.engF) engStart();
+  snd('doorOpen', { vol: 0.5 });
+  if (e.engF) engStart(e.kind);
   closeSheets();
   $('#hot').style.display = 'none';
   document.body.classList.add('drive');
@@ -44,6 +45,7 @@ export function exitCtl() {
   const e = S.ctl;
   S.ctl = null;
   if (e) {
+    snd('doorClose', { vol: 0.6 });
     S.yaw = e.getYaw ? e.getYaw() : e.yaw;
     S.pitch = -0.25;
     if (walk) {

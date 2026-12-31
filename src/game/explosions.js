@@ -1,7 +1,7 @@
 // Вибухи, крижаний вибух, ядерний спалах.
 import * as THREE from 'three';
 import { S } from '../core/state.js';
-import { boomSnd, glassSnd } from '../audio/audio.js';
+import { boomSnd, snd } from '../audio/audio.js';
 import { $, toast } from '../core/dom.js';
 import { ents, removeEnt } from '../entities/core.js';
 import { grenade } from '../entities/explosives.js';
@@ -121,7 +121,7 @@ export function explode(p, power) {
       navigator.vibrate(Math.round(Math.min(400, power * 120 * (1 - cd / 45))));
   } catch (e) {}
   S.shake = Math.max(S.shake, power * Math.max(0, 1 - cd / 45) * 0.6);
-  boomSnd(power * Math.max(0.15, 1 - cd / 70));
+  boomSnd(p, power);
 }
 
 export function boomEnt(e) {
@@ -162,7 +162,8 @@ function iceBlast(p) {
       0.4,
     );
   }
-  glassSnd(0.3);
+  snd('freeze', { at: p, vol: 1 });
+  snd('glassBreak', { at: p, vol: 0.4 });
   let n = 0;
   for (const e of ents) {
     if (!e.parts.some((pt) => pt.body.position.distanceTo(p) < 6)) continue;
@@ -215,5 +216,5 @@ export function nukeFX(p) {
     );
   }
   S.shake = Math.max(S.shake, 2.2);
-  boomSnd(1);
+  snd('nuke', { at: p, vol: 1.4, far: 900, late: 0.15, dull: true });
 }

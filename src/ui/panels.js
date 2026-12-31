@@ -1,4 +1,5 @@
 // Відкриття панелей, повний екран.
+import { snd } from '../audio/audio.js';
 import { S } from '../core/state.js';
 import { $, toast } from '../core/dom.js';
 import { ents, hist, removeEnt } from '../entities/core.js';
@@ -16,6 +17,7 @@ export const sheetOpen = () => !!document.querySelector('.sheet.on');
 export function toggle(sheet, btn) {
   const on = !$(sheet).classList.contains('on');
   closeSheets();
+  snd(on ? 'open' : 'close', { vol: 0.5 });
   if (document.activeElement) document.activeElement.blur();
   if (on) {
     unlock();

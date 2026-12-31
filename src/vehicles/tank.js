@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { CANNON } from '../physics/cannon.js';
 import { S } from '../core/state.js';
-import { boomSnd } from '../audio/audio.js';
+import { snd } from '../audio/audio.js';
 import { addPart, hist, mesh, mkEnt } from '../entities/core.js';
 import { bomb } from '../entities/explosives.js';
 import { holdSlope } from '../world/terrain.js';
@@ -102,7 +102,7 @@ export function tank(p) {
         d.x * 5 + (Math.random() - 0.5) * 2,
         d.z * 5 + (Math.random() - 0.5) * 2,
       );
-    boomSnd(0.5);
+    snd('cannon', { at: m, vol: 1.2, far: 160, rate: 0.8, dull: true });
     S.shake = Math.max(S.shake, 0.3);
   };
   e.buttons = [

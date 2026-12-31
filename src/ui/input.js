@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { pc, toggleKeys } from '../core/device.js';
 import { nextFx } from '../render/screen-fx.js';
 import { S } from '../core/state.js';
-import { audioInit } from '../audio/audio.js';
+import { audioInit, snd } from '../audio/audio.js';
 import { $ } from '../core/dom.js';
 import { hitAt } from '../core/raycast.js';
 import { SET } from '../core/settings.js';
@@ -124,7 +124,10 @@ const HOTKEYS = {
   KeyM: () => sheetKey('#bMenu'),
   KeyF: () => (S.ctl ? exitCtl() : setWalk(!walk)),
   KeyZ: () => $('#bUndo').click(),
-  KeyG: () => setFlash(!SET.flash),
+  KeyG: () => {
+    snd(SET.flash ? 'switchOff' : 'switchOn', { vol: 0.5 });
+    setFlash(!SET.flash);
+  },
   KeyB: nextFx,
   KeyH: toggleKeys,
   KeyJ: () => pressRemote(0),
@@ -268,6 +271,7 @@ export function init() {
             off: new THREE.Vector3(bp.x - h.point.x, bp.y - h.point.y, bp.z - h.point.z),
           };
           p.grab = true;
+          snd('grab', { vol: 0.6 });
           beam.visible = true;
         }
       }

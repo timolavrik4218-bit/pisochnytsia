@@ -1,4 +1,5 @@
 // Хапач: промінь і відпускання.
+import { snd } from '../audio/audio.js';
 import * as THREE from 'three';
 import { S } from '../core/state.js';
 import { links } from '../physics/links.js';
@@ -42,6 +43,7 @@ export function carry(dv) {
 }
 
 export function dropGrab() {
+  if (S.grab) snd('drop', { vol: 0.5 });
   S.grab = null;
   beam.visible = false;
 }

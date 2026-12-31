@@ -1,7 +1,7 @@
 // Курча, робот, собака, слайми.
 import * as THREE from 'three';
 import { CANNON } from '../physics/cannon.js';
-import { bark, chirp, glassSnd } from '../audio/audio.js';
+import { snd } from '../audio/audio.js';
 import { toast } from '../core/dom.js';
 import { addPart, ents, hist, mesh, mkEnt, removeEnt } from './core.js';
 import { addScore } from './sport.js';
@@ -57,7 +57,7 @@ export function chicken(p) {
     b.velocity.set(Math.cos(a) * 2.2, 3.2 * us, Math.sin(a) * 2.2);
     b.quaternion.setFromAxisAngle(UP, Math.atan2(-Math.cos(a), -Math.sin(a)));
     b.wakeUp();
-    if (Math.random() < 0.3 && cam.position.distanceTo(b.position) < 20) chirp();
+    if (Math.random() < 0.3) snd('chick', { at: b.position, vol: 0.4, far: 20 });
   };
   return e;
 }
@@ -207,7 +207,7 @@ export function splitSlime(e) {
       (Math.random() - 0.5) * 4,
       (Math.random() - 0.5) * 4,
     );
-  glassSnd(0.05);
+  snd('slime', { at: p, vol: 0.9 });
   addScore(l * 5);
   if (l > 1)
     for (let k = 0; k < 2; k++) {
@@ -276,7 +276,7 @@ export function dog(p) {
   let t = 0,
     bk = 0;
   e.use = () => {
-    bark();
+    snd('dog', { at: b.position, vol: 0.8, gap: 250 });
     toast('Гав!');
   };
   e.tick = (dt) => {
@@ -293,7 +293,7 @@ export function dog(p) {
           if (e.chase !== o) {
             e.chase = o;
             if (bk <= 0) {
-              bark();
+              snd('dog', { at: b.position, vol: 0.8, gap: 250 });
               bk = 2;
             }
           }

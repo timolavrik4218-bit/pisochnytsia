@@ -1,7 +1,7 @@
 // Ракети, бомби, динаміт, міни, гранати, феєрверки.
 import * as THREE from 'three';
 import { CANNON } from '../physics/cannon.js';
-import { beep1, boomSnd } from '../audio/audio.js';
+import { beep1, snd } from '../audio/audio.js';
 import { toast } from '../core/dom.js';
 import { addPart, cylBody, hist, mesh, mkEnt } from './core.js';
 import { holePull } from './nature.js';
@@ -177,7 +177,7 @@ export function dynamite(p) {
     puff(tp.x, tp.y, tp.z, Math.random() < 0.5 ? 0xffe080 : 0xff7a1a, 0.05, 0.15, 0.4);
     if (bt <= 0) {
       bt = e.fuse < 1.5 ? 0.2 : 0.8;
-      beep1();
+      beep1(b.position);
     }
     if (e.fuse <= 0) e.boom = true;
   };
@@ -231,7 +231,7 @@ export function nuke(p) {
     led.material.color.setHex(((e.fuse * 4) | 0) % 2 ? 0xff2020 : 0x330000);
     if (bt <= 0) {
       bt = e.fuse < 2 ? 0.25 : 0.7;
-      beep1();
+      beep1(b.position);
     }
     if (e.fuse <= 0) e.boom = true;
   };
@@ -298,7 +298,7 @@ export function firework(p) {
           Math.sin(ph) * Math.sin(th) * sp,
         );
       }
-      boomSnd(0.25);
+      snd('firework', { at: b.position, vol: 1, far: 160, dull: true });
       e.gone = true;
     }
   };
@@ -424,7 +424,7 @@ export function clusterBomb(p) {
     led.material.color.setHex(((e.fuse * 6) | 0) % 2 ? 0xff2020 : 0x330000);
     if (bt <= 0) {
       bt = 0.5;
-      beep1();
+      beep1(b.position);
     }
     if (e.fuse <= 0) e.boom = true;
   };

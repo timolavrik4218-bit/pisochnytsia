@@ -111,13 +111,16 @@ function bombMesh() {
 /* ---------- Звук ---------- */
 let AC = null,
   out = null,
+  loud = null,
   noise = null;
 function audio() {
   if (!AC) {
     try {
       AC = new (window.AudioContext || window.webkitAudioContext)();
       out = AC.createDynamicsCompressor();
-      out.connect(AC.destination);
+      loud = AC.createGain();
+      out.connect(loud);
+      loud.connect(AC.destination);
       noise = AC.createBuffer(1, AC.sampleRate * 4, AC.sampleRate);
       const d = noise.getChannelData(0);
       for (let i = 0, b = 0; i < d.length; i++) {
@@ -128,6 +131,7 @@ function audio() {
       AC = null;
     }
   }
+  if (loud) loud.gain.value = api.volume ? api.volume() : 1;
   if (AC && AC.state === 'suspended') AC.resume().catch(() => {});
   return AC;
 }

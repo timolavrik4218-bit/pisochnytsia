@@ -1,7 +1,7 @@
 // Події: метеоритний дощ, землетрус, курчата, слайм-рейд.
 import { CANNON } from '../physics/cannon.js';
 import { S } from '../core/state.js';
-import { boomSnd } from '../audio/audio.js';
+import { hold } from '../audio/audio.js';
 import { $, toast } from '../core/dom.js';
 import { place } from '../entities/catalog.js';
 import { ballEnt, bodiesFor, hist } from '../entities/core.js';
@@ -35,7 +35,7 @@ export function quake() {
         if (Math.random() < 0.08) bd.velocity.y += Math.random() * 2;
         bd.wakeUp();
       });
-      if (Math.random() < 0.1) boomSnd(0.08);
+      hold('quake', 'quake', { vol: 1.2 });
     },
   });
 }

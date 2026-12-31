@@ -618,8 +618,8 @@ function bindRoom(r) {
       portalsLeft(pr.peer);
     }
     if (MP.net) {
-      for (const pr of ch.joined) chatLine(mpName(pr.peer) + ' тепер у грі', pr.presence.c);
-      for (const pr of ch.left) if (pr.presence.mp) chatLine(String(pr.presence.n).slice(0, 20) + ' більше не в грі', pr.presence.c);
+      for (const pr of ch.joined) chatLine(mpName(pr.peer) + ' тепер у грі', pr.presence.c, 'join');
+      for (const pr of ch.left) if (pr.presence.mp) chatLine(String(pr.presence.n).slice(0, 20) + ' більше не в грі', pr.presence.c, 'leave');
     }
     if ($('#menuSheet').classList.contains('on')) mpRenderList();
   });

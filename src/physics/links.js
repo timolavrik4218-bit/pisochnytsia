@@ -1,4 +1,5 @@
 // З’єднання: зварювання, мотузки, пружини, осі, нитки кульок.
+import { snd } from '../audio/audio.js';
 import * as THREE from 'three';
 import { CANNON } from './cannon.js';
 import { S } from '../core/state.js';
@@ -163,5 +164,6 @@ export function makeJoin(type, XA, pA, XB, pB) {
   ba.wakeUp();
   bb.wakeUp();
   addLink(type, XA, XB, c, anchor);
+  snd(type, { at: ba.position, vol: 0.8 });
   toast(type === 'weld' ? 'Зварено' : type === 'spring' ? 'З’єднано пружиною' : 'Зв’язано мотузкою');
 }

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { CANNON } from '../physics/cannon.js';
 import { S } from '../core/state.js';
-import { beep, beep1 } from '../audio/audio.js';
+import { snd } from '../audio/audio.js';
 import { $, toast } from '../core/dom.js';
 import { addPart, ballEnt, cylBody, ents, mesh, mkEnt } from './core.js';
 import { FWC } from './explosives.js';
@@ -98,6 +98,7 @@ export function targetVis() {
 
 export function addScore(n) {
   S.score += n;
+  if (n > 0) snd('score', { vol: 0.35, gap: 160 });
   const el = $('#score');
   el.style.display = 'block';
   el.textContent = 'Очки: ' + S.score;
@@ -124,7 +125,7 @@ export function target(p) {
     const pts = rad < 0.2 ? 50 : rad < 0.42 ? 25 : rad < 0.65 ? 10 : 5;
     addScore(pts);
     toast(pts === 50 ? 'В яблучко! +50' : '+' + pts);
-    beep1();
+    snd('full', { at: b.position, vol: 0.8 });
   });
   return e;
 }
@@ -186,7 +187,7 @@ export function goal(p) {
         e.cool = 3;
         addScore(100);
         toast('ГОЛ! +100');
-        beep();
+        snd('cheer', { vol: 0.9 });
         const c = b.pointToWorldFrame(new CANNON.Vec3(0, 2.6, -0.7));
         for (let i = 0; i < 40; i++) {
           const th = Math.random() * 6.28,

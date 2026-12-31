@@ -157,6 +157,7 @@ function smokeTick(dt) {
 let AC = null,
   noise = null;
 function bang(vol) {
+  vol *= (api.volume ? api.volume() : 1);
   if (!vol) return;
   try {
     if (!AC) {

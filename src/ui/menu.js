@@ -1,4 +1,5 @@
 // Меню гри.
+import { setVolume, snd, volume } from '../audio/audio.js';
 import { JET_MODES, jetMode, setJetMode } from '../game/jetpack.js';
 import { PVIEWS, portalView } from '../render/portal-view.js';
 import { pc, setInput } from '../core/device.js';
@@ -152,6 +153,9 @@ export function applyView() {
 function syncSet() {
   $('#sSens').value = SET.sens;
   $('#oSens').textContent = (+SET.sens).toFixed(1);
+  const v = Math.round(volume() * 100);
+  $('#sVol').value = v;
+  $('#oVol').textContent = v ? v + '%' : 'тихо';
   $('#sFov').value = SET.fov;
   $('#oFov').textContent = SET.fov + '°';
   $('#sFps').checked = !!SET.fps;
@@ -296,6 +300,12 @@ export function init() {
     SET.sens = +ev.target.value;
     saveSet();
     syncSet();
+  };
+  $('#sVol').oninput = (ev) => {
+    setVolume(+ev.target.value);
+    saveSet();
+    syncSet();
+    snd('click', { vol: 0.5, gap: 120 });
   };
   $('#sFov').oninput = (ev) => {
     SET.fov = +ev.target.value;

@@ -1,4 +1,5 @@
 // API, доступне плагінам.
+import { snd, volume } from '../audio/audio.js';
 import * as THREE from 'three';
 import { CANNON } from '../physics/cannon.js';
 import { $, toast } from '../core/dom.js';
@@ -33,6 +34,8 @@ export const api = {
     addPart(e, obj, body);
     return e;
   },
+  volume, // гучність із меню, 0…1
+  sound: (name, p, vol) => snd(name, { at: p, vol: vol ?? 1 }), // звук гри: назви в src/audio/bank.js
   explode: (p, power) => explode(V(p), power),
   remove: removeEnt,
   claim: (e, soft) => mpClaim(e, soft), // у кімнаті: забрати предмет собі

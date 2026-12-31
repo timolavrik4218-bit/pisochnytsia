@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { CANNON } from '../physics/cannon.js';
 import { S } from '../core/state.js';
-import { boomSnd } from '../audio/audio.js';
+import { snd } from '../audio/audio.js';
 import { toast } from '../core/dom.js';
 import { addPart, boxEnt, cylBody, mesh, mkEnt, removeEnt } from './core.js';
 import { UP } from '../physics/world.js';
@@ -154,6 +154,7 @@ export function balloon(p, col) {
 export function popEnt(e) {
   const b = e.parts[0].body,
     p = b.position.clone();
+  e.quiet = true;
   removeEnt(e);
   for (let i = 0; i < 6; i++)
     puff(
@@ -165,5 +166,5 @@ export function popEnt(e) {
       0.35,
       0,
     );
-  boomSnd(0.12);
+  snd('pop', { at: p, vol: 0.9, gap: 30 });
 }

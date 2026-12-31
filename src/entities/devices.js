@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { CANNON } from '../physics/cannon.js';
 import { S } from '../core/state.js';
-import { beep1 } from '../audio/audio.js';
+import { snd } from '../audio/audio.js';
 import { toast } from '../core/dom.js';
 import { addPart, bodiesFor, mesh, mkEnt } from './core.js';
 import { UP, world } from '../physics/world.js';
@@ -257,7 +257,7 @@ export function portals(p) {
             (Math.random() - 0.5) * 3,
           );
         }
-        beep1();
+        snd('warp', { at: B.position, vol: 0.6, gap: 120 });
         break;
       }
     });

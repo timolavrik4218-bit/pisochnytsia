@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { CANNON } from '../physics/cannon.js';
 import { S } from '../core/state.js';
-import { engSet } from '../audio/audio.js';
+import { soundTick } from '../audio/scene.js';
+import { engSet, snd } from '../audio/audio.js';
 import { $, toast } from '../core/dom.js';
 import { hitAt, rc, setRay } from '../core/raycast.js';
 import { SET } from '../core/settings.js';
@@ -151,6 +152,7 @@ export function frame(now) {
     if (kUp && gr && walk.jcd <= 0) {
       v.y = 6.5 * us;
       walk.jcd = 0.35;
+      snd('jump', { vol: 0.35 });
       walk.gT = 0;
     }
     if (kUp && performance.now() - (walk.wet || 0) < 200) v.y = Math.min(v.y + 18 * dt, 4);
@@ -306,8 +308,10 @@ export function frame(now) {
   if (walk) {
     const us = world.gravity.y <= 0 ? 1 : -1;
     for (const c of world.contacts) {
-      if (c.bi === walk.b && -c.ni.y * us > 0.5) walk.gT = 0.12;
-      if (c.bj === walk.b && c.ni.y * us > 0.5) walk.gT = 0.12;
+      const under = c.bi === walk.b && -c.ni.y * us > 0.5 ? c.bj : c.bj === walk.b && c.ni.y * us > 0.5 ? c.bi : null;
+      if (!under) continue;
+      walk.gT = 0.12;
+      walk.on = under;
     }
   }
   for (const e of ents.slice()) {
@@ -425,6 +429,7 @@ export function frame(now) {
       p.mesh.quaternion.copy(p.body.quaternion);
     }
   joinGlass();
+  soundTick(dt);
   puffTick(dt, attractors);
   for (let i = fx.length - 1; i >= 0; i--) {
     const f = fx[i];

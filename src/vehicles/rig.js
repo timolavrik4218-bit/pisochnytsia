@@ -1,4 +1,5 @@
 // Саморобні машини з коліс і осей.
+import { snd } from '../audio/audio.js';
 import * as THREE from 'three';
 import { CANNON } from '../physics/cannon.js';
 import { toast } from '../core/dom.js';
@@ -42,6 +43,7 @@ export function makeAxle(A, XB) {
   l.h = h;
   ba.wakeUp();
   bb.wakeUp();
+  snd('axle', { vol: 0.8 });
   toast('Вісь готова. «Дія» на корпусі — сісти й керувати');
 }
 

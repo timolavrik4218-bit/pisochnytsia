@@ -37,7 +37,7 @@ src/game/         головний цикл, вибухи, збереження,
 src/missions/     місії
 src/multiplayer/  гра разом: кімната, з'єднання, чат
 src/plugins/      API та запуск плагінів
-src/audio/        звуки
+src/audio/        звуки: audio.js відтворює, bank.js — список файлів, scene.js слухає світ
 src/styles/       CSS
 plugins/          плагіни: вбудовані (`BUILTIN` у `src/plugins/plugins.js`) і приклади
 public/textures/  фототекстури
@@ -111,6 +111,8 @@ npm start
 Світло ліхтарів, фар, вибухів і лави йде через постійний набір джерел у `src/render/lights.js`: зміна їхньої кількості змушує рушій наново збирати шейдери, і гра завмирає. Нове світло додавайте через `Glow`, а не через `THREE.PointLight`. Шейдери екрана лежать у `src/render/screen-fx.js`, хмари, вода й лава — у `src/render/living.js`. Коли пристрій не встигає, `src/render/pace.js` зменшує густоту трави й чіткість картинки.
 
 Фототекстури бетону, цегли, дерева й металу в `public/textures/` взято з [Poly Haven](https://polyhaven.com/textures), ліцензія CC0. Гра накладає їх у `src/render/photos.js`. Якщо вони не завантажаться, лишаться намальовані.
+
+Звуки в `public/sounds/` — справжні записи з ліцензією CC0 (Kenney, Wyzowl, plinkfx та інші), узяті зі збірки [free-sfx-library](https://github.com/Robj1925/free-sfx-library). Походження кожного файлу — у `public/sounds/CREDITS.md`. Окремий звук грає `snd('hitWood', { at, vol })`, безперервний — `hold(ключ, назва, …)` щокадру, поки він потрібен. `src/audio/scene.js` порівнює стан предметів між кадрами, тож сам озвучує появу, видалення, вмикання, вогонь, фарбу й лід, зокрема в друзів. Щоб додати звук, покладіть файли `назва1.mp3`, `назва2.mp3` у теку й допишіть рядок у `src/audio/bank.js`.
 
 ## Збереження
 

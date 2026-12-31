@@ -1,4 +1,5 @@
 // Хотбар, інвентар, підказки.
+import { snd } from '../audio/audio.js';
 import { words } from '../core/device.js';
 import { S } from '../core/state.js';
 import { $, toast } from '../core/dom.js';
@@ -59,6 +60,7 @@ export function renderHot() {
 }
 
 export function selectSlot(i) {
+  snd('slot', { vol: 0.4, gap: 30 });
   sel = i;
   if (hot[i]) last[hot[i].t] = i;
   S.pick1 = null;

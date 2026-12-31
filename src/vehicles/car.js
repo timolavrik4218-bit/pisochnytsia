@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { CANNON } from '../physics/cannon.js';
 import { S } from '../core/state.js';
-import { beep } from '../audio/audio.js';
+import { snd } from '../audio/audio.js';
 import { addPart, mesh, mkEnt } from '../entities/core.js';
 import { MC, UP, world } from '../physics/world.js';
 import { curEnv } from '../render/environment.js';
@@ -91,6 +91,7 @@ export function car(p) {
       () => {
         if (e.cd > 0) return;
         e.cd = 2;
+        snd('nitro', { vol: 0.8 });
         const f = F();
         b.velocity.x += f.x * 12;
         b.velocity.z += f.z * 12;
@@ -108,7 +109,7 @@ export function car(p) {
       },
       true,
     ],
-    ['Сигнал', () => beep()],
+    ['Сигнал', () => snd('horn', { vol: 0.8, gap: 250 })],
     [
       'Перевернути',
       () => {

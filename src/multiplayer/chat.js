@@ -1,8 +1,10 @@
 // Чат на екрані: журнал повідомлень і поле вводу (клавіша T).
+import { snd } from '../audio/audio.js';
 import { $ } from '../core/dom.js';
 import { lock, unlock } from '../ui/pointer.js';
 
-export function chatLine(text, col) {
+export function chatLine(text, col, name = 'chat') {
+  snd(name, { vol: 0.5, gap: 200 });
   const el = $('#clog'),
     d = document.createElement('div');
   d.textContent = text;

@@ -341,7 +341,7 @@ const turnV = (v, q, Q, least) => {
 };
 
 function flash(P, Q) {
-  portalSnd(3);
+  portalSnd(3, Q.pos);
   for (const X of [P, Q])
     for (let i = 0; i < 8; i++) {
       const a = Math.random() * 6.28,

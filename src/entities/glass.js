@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { CANNON } from '../physics/cannon.js';
 import { S } from '../core/state.js';
-import { glassSnd } from '../audio/audio.js';
+import { snd } from '../audio/audio.js';
 import { toast } from '../core/dom.js';
 import { addPart, ents, hist, mesh, mkEnt, removeEnt } from './core.js';
 import { mpClaim } from '../multiplayer/room.js';
@@ -239,7 +239,7 @@ export function glassHit(e, n, at) {
     e.markT = world.time;
   }
   drawCracks(e);
-  glassSnd(0.12);
+  snd('glassCrack', { at: at || e.parts[0].body.position, vol: 0.8 });
   const p = at || e.parts[0].body.position;
   for (let i = 0; i < 4; i++) puff(p.x, p.y, p.z, 0xe8f4f8, 0.05, 0.5, Math.random() * 1.5, (Math.random() - 0.5) * 2, (Math.random() - 0.5) * 2);
 }
@@ -357,6 +357,7 @@ function make(o, p) {
     e.use = () => {
       mode = (mode + 1) % (L ? GLOWS.length : 2);
       show();
+      snd('link', { vol: 0.4 });
       toast(L ? 'Світло: ' + GLOWS[mode][0] : mode ? 'Скло прозоре' : 'Скло непрозоре');
     };
     e.keep = true;
@@ -392,8 +393,9 @@ export function shatterEnt(e) {
     o = e.look || {},
     root = e.parts[0].mesh,
     own = (root.isMesh ? root : root.children[0]).material;
+  e.quiet = true;
   removeEnt(e);
-  glassSnd(e.max ? 0.5 : 0.35);
+  snd('glassBreak', { at: pos, vol: e.max ? 1.1 : 0.85, rate: o.crumbs ? 1.25 : W > 3 ? 0.8 : 1 });
   const n = o.crumbs ? 22 : W > 3 ? 20 : 12;
   for (let i = 0; i < n; i++) {
     const s0 = o.crumbs ? 0.08 : 0.2,

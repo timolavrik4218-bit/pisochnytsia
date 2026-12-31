@@ -7,6 +7,7 @@ import { $, toast } from './core/dom.js';
 import { SET } from './core/settings.js';
 import { SP, place } from './entities/catalog.js';
 import { boxEnt, ents, hist } from './entities/core.js';
+import { initSound } from './audio/scene.js';
 import { startAuto } from './game/autosave.js';
 import { frame } from './game/loop.js';
 import { addLink } from './physics/links.js';
@@ -44,6 +45,7 @@ initMenu();
 initColor();
 initRoom();
 initQuality();
+initSound();
 
 initForest();
 makeIcons(SP);

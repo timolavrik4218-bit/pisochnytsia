@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { CANNON } from '../physics/cannon.js';
 import { S } from '../core/state.js';
-import { chirp } from '../audio/audio.js';
+import { snd } from '../audio/audio.js';
 import { toast } from '../core/dom.js';
 import { addFuel, jetFuel, jetMode } from '../game/jetpack.js';
 import { addPart, boxBody, ents, mesh, mkEnt } from './core.js';
@@ -66,7 +66,7 @@ export function canister(p) {
     if (jetFuel() > 99.5) return toast('Бак джетпака повний. У каністрі ' + Math.round(e.fuel) + '%');
     e.fuel -= addFuel(e.fuel);
     e.show();
-    chirp();
+    snd('pour', { vol: 0.7 });
     toast('У баку ' + Math.round(jetFuel()) + '%, у каністрі лишилося ' + Math.round(e.fuel) + '%');
   };
   e.keep = true;

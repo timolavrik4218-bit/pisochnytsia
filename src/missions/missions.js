@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { CANNON } from '../physics/cannon.js';
 import { S } from '../core/state.js';
-import { beep } from '../audio/audio.js';
+import { snd } from '../audio/audio.js';
 import { $, toast } from '../core/dom.js';
 import { boxEnt, ents, hist, removeEnt } from '../entities/core.js';
 import { applyPaint } from '../entities/modifiers.js';
@@ -343,5 +343,5 @@ export function endMission(win, silent, reason) {
   row.append(ag, cl);
   el.append(b, sp, row);
   el.style.display = 'block';
-  if (rec) beep();
+  snd(win ? 'win' : 'lose', { vol: 0.7 });
 }

@@ -1,4 +1,5 @@
 // Лазер і водомет.
+import { hold } from '../audio/audio.js';
 import { glassLaser } from '../entities/glass.js';
 import * as THREE from 'three';
 import { S } from '../core/state.js';
@@ -48,6 +49,7 @@ export function holdTick(p, dt) {
   const h = hitAt(p.x, p.y),
     water = S.hold.tool !== 'laser',
     t = snowRay(h.origin, h.dir, Math.min(water ? 14 : 40, h.distance || 99));
+  hold('tool', water ? 'water' : 'laser', { vol: water ? 0.7 : 0.3, rate: water ? 1.2 : 1.7 });
   if (t > 0) {
     const q = h.origin.clone().addScaledVector(h.dir, t);
     if (water) shove(q, h.dir, 0.6, 1.6 * dt, 7, 2);

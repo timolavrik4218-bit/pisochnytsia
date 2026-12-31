@@ -3,7 +3,7 @@ import { pc } from '../core/device.js';
 import { portalPick, shootPortal } from '../game/portals.js';
 import { CANNON } from '../physics/cannon.js';
 import { S } from '../core/state.js';
-import { beep1 } from '../audio/audio.js';
+import { snd } from '../audio/audio.js';
 import { toast } from '../core/dom.js';
 import { hitAt } from '../core/raycast.js';
 import { makeBlock } from '../entities/blocks.js';
@@ -122,6 +122,7 @@ export function tap(x, y) {
   const tool = o.id;
   if (tool === 'launcher') {
     const d = h.dir;
+    snd('rocket', { vol: 0.8 });
     rocket(cam.position.clone().add(d.clone().multiplyScalar(1.6)), d, true);
     return;
   }
@@ -151,6 +152,7 @@ export function tap(x, y) {
         n: h.normal.clone(),
         lp: X ? X.ent.parts[X.part].body.pointToLocalFrame(V(h.point)) : null,
       };
+      snd('link', { vol: 0.35 });
       toast((X ? X.ent.kind : 'Точку') + ' вибрано. Тепер торкнись другого.');
       return;
     }
@@ -210,6 +212,8 @@ export function tap(x, y) {
   if (tool === 'icegren') {
     const d = h.dir;
     const g = grenade(cam.position.clone().add(d.clone().multiplyScalar(1.2)), d);
+    snd('throw', { vol: 0.7 });
+    snd('pin', { vol: 0.5 });
     g.ice = true;
     g.kind = 'Крижана граната';
     g.parts[0].mesh.children[0].material = MT.iceg;
@@ -252,16 +256,20 @@ export function tap(x, y) {
   }
   if (tool === 'grenade') {
     const d = h.dir;
+    snd('throw', { vol: 0.7 });
+    snd('pin', { vol: 0.5 });
     grenade(cam.position.clone().add(d.clone().multiplyScalar(1.2)), d);
     return;
   }
   if (tool === 'snowball') {
     const d = h.dir;
+    snd('throw', { vol: 0.7, rate: 1.15 });
     snowball(cam.position.clone().add(d.clone().multiplyScalar(0.9)), d);
     return;
   }
   if (tool === 'detonator') {
     let n = 0;
+    snd('switchOn', { vol: 0.9, rate: 0.8 });
     for (const e of ents)
       if (e.explosive || e.dyn || e.nuke || e.grenade || e.cluster || e.kind === 'Бомба') {
         e.boomT = 0.05 + n * 0.12;
@@ -271,6 +279,7 @@ export function tap(x, y) {
     return;
   }
   if (tool === 'push' || tool === 'gravgun') {
+    snd(tool === 'push' ? 'push' : 'gravgun', { vol: 0.7 });
     // Сніг ближчий за предмет: здуваємо кучугуру.
     const t = snowRay(h.origin, h.dir, Math.min(25, h.distance || 99));
     if (t > 0 && !h.ent) {
@@ -330,6 +339,7 @@ export function tap(x, y) {
       ld = b.vectorToLocalFrame(new CANNON.Vec3(-h.normal.x, -h.normal.y, -h.normal.z));
     ld.normalize();
     addThr(e, h.part, lp, ld);
+    snd('install', { at: h.point, vol: 0.8 });
     toast('Двигун встановлено. Увімкни «Дією»');
     return;
   }
@@ -358,6 +368,7 @@ export function tap(x, y) {
       n.paint = e.paint;
       applyPaint(n);
     }
+    snd('copy', { vol: 0.5 });
     toast('Скопійовано: ' + e.kind);
     return;
   }

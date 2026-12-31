@@ -1,5 +1,5 @@
 // Джетпак: паливо, тяга, турбо, зависання й заправка.
-import { chirp, jetSnd } from '../audio/audio.js';
+import { hold, snd } from '../audio/audio.js';
 import { $, toast } from '../core/dom.js';
 import { S } from '../core/state.js';
 import { SET, saveSet } from '../core/settings.js';
@@ -60,7 +60,7 @@ function spend(k) {
   fuel = Math.max(0, fuel - k);
   if (fuel < 20 && low <= 0) {
     low = 1.2;
-    chirp();
+    snd('lowFuel', { vol: 0.5 });
   }
   if (!fuel && !dry) {
     dry = true;
@@ -96,7 +96,7 @@ export function jetTick(w, dt, { up, down, turbo, us }) {
     for (const k of [-0.16, 0.16])
       puff(p.x + c * k + s * 0.3, p.y + 0.1 * us, p.z - s * k + c * 0.3, Math.random() < 0.5 ? 0xff7a1a : 0xffcc33, 0.07 + power * 0.07, 0.3, v.y - 5 * us);
   }
-  jetSnd(power);
+  if (power) hold('jet', 'jet', { vol: 0.35 + power * 0.45, rate: 0.8 + power * 0.5 });
   const mode = jetMode();
   if (onFoot && mode === 1) addFuel(34 * dt);
   else if (onFoot && mode === 0 && fuel < SPARE) {
@@ -129,10 +129,11 @@ function station(p, dt) {
     const q = e.parts[0].body.position;
     if (Math.hypot(q.x - p.x, q.y - p.y - 0.4, q.z - p.z) > NEAR) continue;
     addFuel(28 * dt);
+    hold('fill', 'pump', { vol: 0.35 });
     e.hoseT = 0.2;
     e.hoseTo = { x: p.x, y: p.y + 0.6, z: p.z };
     if (fuel >= 100) {
-      chirp();
+      snd('full', { vol: 0.6 });
       toast('Бак повний');
     } else if (performance.now() - told > 20000) {
       told = performance.now();
@@ -158,7 +159,6 @@ function gauge() {
 // Гравець перестав ходити.
 export function jetOff() {
   text = '';
-  jetSnd(0);
   try {
     localStorage.setItem(KEY, fuel.toFixed(1));
   } catch (e) {}

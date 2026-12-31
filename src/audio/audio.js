@@ -1,248 +1,266 @@
-// Звуки, згенеровані через Web Audio.
+// Звук: завантаження файлів, відтворення з відстанню й напрямком, безперервні звуки.
+import { SET } from '../core/settings.js';
 import { cam } from '../render/renderer.js';
+import { BANK, LOOPS } from './bank.js';
 
-export function beep1() {
-  if (!AC) return;
+let AC = null,
+  out = null;
+
+const bufs = new Map(), // файл → розкодований звук
+  last = new Map(), // звук → коли востаннє грав
+  loops = new Map(); // ключ → безперервний звук, що грає
+
+const VOICES = 28;
+let voices = 0;
+
+/* Гучність */
+
+export const volume = () => (Number.isFinite(SET.vol) ? Math.max(0, Math.min(1, SET.vol / 100)) : 0.8);
+
+export function setVolume(v) {
+  SET.vol = v;
+  if (out) out.gain.setTargetAtTime(volume(), AC.currentTime, 0.03);
+}
+
+/* Завантаження */
+
+async function load(name) {
   try {
-    const o = AC.createOscillator(),
-      g = AC.createGain();
-    o.type = 'square';
-    o.frequency.value = 880;
-    g.gain.value = 0.05;
-    o.connect(g);
-    g.connect(AC.destination);
-    o.start();
-    o.stop(AC.currentTime + 0.07);
+    const r = await fetch(import.meta.env.BASE_URL + 'sounds/' + name + '.mp3');
+    if (!r.ok) return;
+    const d = await r.arrayBuffer();
+    bufs.set(name, await new Promise((ok, no) => AC.decodeAudioData(d, ok, no)));
   } catch (e) {}
 }
 
-export function chirp() {
-  if (!AC) return;
-  try {
-    const o = AC.createOscillator(),
-      g = AC.createGain();
-    o.type = 'triangle';
-    o.frequency.setValueAtTime(1100, AC.currentTime);
-    o.frequency.exponentialRampToValueAtTime(650, AC.currentTime + 0.12);
-    g.gain.value = 0.04;
-    o.connect(g);
-    g.connect(AC.destination);
-    o.start();
-    o.stop(AC.currentTime + 0.13);
-  } catch (e) {}
+async function loadAll() {
+  const list = Object.keys(BANK).flatMap((k) => Array.from({ length: BANK[k] }, (_, i) => k + (i + 1)));
+  list.push(...LOOPS.map((k) => 'loop-' + k));
+  const next = async () => {
+    while (list.length) await load(list.shift());
+  };
+  await Promise.all(Array.from({ length: 6 }, next));
 }
 
-export function bark() {
-  if (!AC) return;
-  try {
-    const o = AC.createOscillator(),
-      g = AC.createGain();
-    o.type = 'square';
-    o.frequency.setValueAtTime(320, AC.currentTime);
-    o.frequency.exponentialRampToValueAtTime(180, AC.currentTime + 0.12);
-    g.gain.value = 0.05;
-    o.connect(g);
-    g.connect(AC.destination);
-    o.start();
-    o.stop(AC.currentTime + 0.13);
-  } catch (e) {}
-}
-
-export function beep() {
-  audioInit();
-  if (!AC) return;
-  try {
-    for (const [f, t0] of [
-      [420, 0],
-      [420, 0.22],
-    ]) {
-      const o = AC.createOscillator(),
-        g = AC.createGain();
-      o.type = 'square';
-      o.frequency.value = f;
-      g.gain.value = 0.07;
-      o.connect(g);
-      g.connect(AC.destination);
-      o.start(AC.currentTime + t0);
-      o.stop(AC.currentTime + t0 + 0.16);
-    }
-  } catch (e) {}
-}
-
-let AC = null;
-
-let noiseBuf = null;
-
-let hitBuf = null;
-
-let lastHit = 0;
-
-export function hitSnd(ev) {
-  if (!AC || !hitBuf || !ev.contact) return;
-  const v = Math.abs(ev.contact.getImpactVelocityAlongNormal());
-  if (v < 3.5) return;
-  const now = performance.now();
-  if (now - lastHit < 45) return;
-  lastHit = now;
-  const p = ev.target.position,
-    d = cam.position.distanceTo(p),
-    vol = Math.min(0.5, v / 25) * Math.max(0, 1 - d / 50);
-  if (vol < 0.02) return;
-  try {
-    const s = AC.createBufferSource();
-    s.buffer = hitBuf;
-    const f = AC.createBiquadFilter();
-    f.type = 'bandpass';
-    f.frequency.value = 300 + Math.random() * 500;
-    const g = AC.createGain();
-    g.gain.value = vol;
-    s.connect(f);
-    f.connect(g);
-    g.connect(AC.destination);
-    s.start();
-  } catch (e) {}
-}
-
-export function glassSnd(v) {
-  if (!AC) return;
-  try {
-    const s = AC.createBufferSource();
-    s.buffer = noiseBuf;
-    const f = AC.createBiquadFilter();
-    f.type = 'highpass';
-    f.frequency.value = 3000;
-    const g = AC.createGain();
-    g.gain.value = v;
-    s.connect(f);
-    f.connect(g);
-    g.connect(AC.destination);
-    s.start();
-    s.stop(AC.currentTime + 0.35);
-  } catch (e) {}
-}
-
+// Браузер дозволяє звук лише після першого дотику чи клавіші.
 export function audioInit() {
-  if (AC) return;
+  if (AC) {
+    if (AC.state === 'suspended') AC.resume().catch(() => {});
+    return;
+  }
   try {
     AC = new (window.AudioContext || window.webkitAudioContext)();
-    const n = (AC.sampleRate * 0.9) | 0;
-    noiseBuf = AC.createBuffer(1, n, AC.sampleRate);
-    const d = noiseBuf.getChannelData(0);
-    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3);
-    const n2 = (AC.sampleRate * 0.12) | 0;
-    hitBuf = AC.createBuffer(1, n2, AC.sampleRate);
-    const d2 = hitBuf.getChannelData(0);
-    for (let i = 0; i < n2; i++) d2[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n2, 6);
+    const c = AC.createDynamicsCompressor();
+    out = AC.createGain();
+    out.gain.value = volume();
+    out.connect(c);
+    c.connect(AC.destination);
+    loadAll();
+    setInterval(watchdog, 400);
   } catch (e) {
     AC = null;
   }
 }
 
-export function boomSnd(v) {
-  if (!AC || v <= 0.02) return;
+export const audioOn = () => !!AC;
+
+/* Окремі звуки */
+
+// Наскільки гучно й з якого боку чути точку at.
+function place(at, far) {
+  if (!at) return [1, 0, 0];
+  const p = cam.position,
+    dx = at.x - p.x,
+    dy = at.y - p.y,
+    dz = at.z - p.z,
+    d = Math.hypot(dx, dy, dz),
+    m = cam.matrixWorld.elements;
+  return [d >= far ? 0 : (1 - d / far) ** 2, d < 0.5 ? 0 : ((dx * m[0] + dy * m[1] + dz * m[2]) / d) * Math.min(1, d / 4) * 0.75, d];
+}
+
+// Грає звук name. at — точка у світі (без неї звук біля вуха), far — звідки вже не чути, gap — найменша пауза між повторами в мс,
+// rate — висота, late — затримка в секундах, dull — далекий звук глухіший.
+export function snd(name, { at = null, vol = 1, rate = 1, gap = 50, far = 45, late = 0, dull = false } = {}) {
+  if (!AC || !BANK[name] || voices >= VOICES || document.hidden) return false;
+  const now = performance.now();
+  if (now - (last.get(name) || -1e9) < gap) return false;
+  const buf = bufs.get(name + (1 + ((Math.random() * BANK[name]) | 0))),
+    [k, side, d] = place(at, far),
+    v = vol * k;
+  if (!buf || v < 0.012) return false;
+  last.set(name, now);
   try {
-    const s = AC.createBufferSource();
-    s.buffer = noiseBuf;
-    const f = AC.createBiquadFilter();
-    f.type = 'lowpass';
-    f.frequency.value = 500;
-    const g = AC.createGain();
-    g.gain.value = Math.min(1, v);
-    s.connect(f);
-    f.connect(g);
-    g.connect(AC.destination);
-    s.start();
+    const s = AC.createBufferSource(),
+      g = AC.createGain();
+    s.buffer = buf;
+    s.playbackRate.value = rate * (0.95 + Math.random() * 0.1);
+    g.gain.value = Math.min(1.6, v);
+    let end = g;
+    if (dull && d > 15) {
+      const f = AC.createBiquadFilter();
+      f.type = 'lowpass';
+      f.frequency.value = Math.max(300, 9000 * Math.exp(-d / 45));
+      end = end.connect(f);
+    }
+    if (side && AC.createStereoPanner) {
+      const p = AC.createStereoPanner();
+      p.pan.value = side;
+      end = end.connect(p);
+    }
+    s.connect(g);
+    end.connect(out);
+    voices++;
+    s.onended = () => {
+      voices--;
+      end.disconnect();
+    };
+    s.start(AC.currentTime + late);
+  } catch (e) {
+    return false;
+  }
+  return true;
+}
+
+// Чи грав звук за останні ms мілісекунд.
+export const played = (name, ms) => performance.now() - (last.get(name) || -1e9) < ms;
+
+/* Безперервні звуки */
+
+let tickAt = 0;
+
+// Кличеться щокадру, поки звук має лунати. Перестали кликати — він стихає сам.
+export function hold(key, name, { at = null, vol = 1, rate = 1, far = 26 } = {}) {
+  const buf = bufs.get('loop-' + name);
+  if (!AC || !buf) return;
+  const [k, side] = place(at, far),
+    v = vol * k;
+  let l = loops.get(key);
+  if (!l) {
+    if (v < 0.01) return;
+    const s = AC.createBufferSource(),
+      g = AC.createGain(),
+      p = AC.createStereoPanner ? AC.createStereoPanner() : null;
+    s.buffer = buf;
+    s.loop = true;
+    s.loopStart = 0.1;
+    s.loopEnd = buf.duration - 0.1;
+    s.playbackRate.value = rate;
+    g.gain.value = 0;
+    s.connect(g);
+    (p ? g.connect(p) : g).connect(out);
+    s.start(0, 0.1 + Math.random() * (buf.duration - 0.2));
+    loops.set(key, (l = { s, g, p, v: 0, rate, quiet: 0 }));
+  }
+  l.live = true;
+  l.want = v;
+  if (Math.abs(rate - l.rate) > 0.005) l.s.playbackRate.setTargetAtTime((l.rate = rate), AC.currentTime, 0.06);
+  if (l.p) l.p.pan.setTargetAtTime(side, AC.currentTime, 0.05);
+}
+
+// Наприкінці кадру: стишує те, що більше не тримають.
+export function holdEnd(dt) {
+  tickAt = performance.now();
+  for (const [key, l] of loops) {
+    const v = l.live ? l.want : 0;
+    l.live = false;
+    if (Math.abs(v - l.v) > 0.004 || (!v && l.v)) l.g.gain.setTargetAtTime((l.v = v), AC.currentTime, 0.06);
+    l.quiet = v ? 0 : l.quiet + dt;
+    if (l.quiet > 0.6) stop(key, l);
+  }
+}
+
+function stop(key, l) {
+  loops.delete(key);
+  try {
+    l.s.stop();
+    (l.p || l.g).disconnect();
   } catch (e) {}
+}
+
+// Гру згорнуто або телефон повернули: кадри не малюються, тож гул треба вимкнути тут.
+function watchdog() {
+  if (performance.now() - tickAt < 600) return;
+  for (const [key, l] of loops) stop(key, l);
+}
+
+export const audioState = () => ({ files: bufs.size, voices, loops: [...loops.keys()], last: Object.fromEntries(last), state: AC && AC.state });
+
+/* Готові сполучення */
+
+export const beep1 = (at) => snd('beep', { at, vol: 0.5, far: 50 });
+
+// Наскільки гучніший чи тихіший удар різних матеріалів.
+const HEAVY = { hitMetal: 0.8, hitHeavy: 0.9, hitStone: 0.8, hitGlass: 0.6, hitBall: 0.9, spring: 0.7 };
+
+const KINDS = [
+  [/скло|скла|вітраж|вітрина/i, 'hitGlass'],
+  [/дерево|дошка|ящик|кегля|сани/i, 'hitWood'],
+  [/цегл|бетон|метеорит|мішень/i, 'hitStone'],
+  [/бочка|каністра/i, 'hitTin'],
+  [/плита|машина|танк|літак|гелікоптер|снігохід|гармата|установка|мегагармата|цар-бомба/i, 'hitHeavy'],
+  [/метал|ядро|бомба|ракета|міна|турель|робот|магніт|заправка|дрон|вентилятор|конвеєр|ліфт/i, 'hitMetal'],
+  [/м'яч|м’яч|колесо/i, 'hitBall'],
+  [/батут/i, 'spring'],
+  [/лялька|собака|курча|пінгвін/i, 'hitBody'],
+  [/слайм/i, 'slime'],
+  [/сніг|сніж/i, 'stepSnow'],
+];
+
+// З чого зроблено предмет — судячи з назви.
+export function hitOf(e) {
+  if (!e) return 'hitPlank';
+  if (!e.hitS) e.hitS = e.glass ? 'hitGlass' : e.plant ? 'hitPlank' : (KINDS.find(([r]) => r.test(e.kind)) || [0, 'hitSoft'])[1];
+  return e.hitS;
+}
+
+export function hitSnd(ev) {
+  if (!AC || !ev.contact) return;
+  const v = Math.abs(ev.contact.getImpactVelocityAlongNormal());
+  if (v < 1.8) return;
+  const e = ev.target.ent,
+    n = hitOf(e),
+    small = e && e.life ? 0.4 : 1; // уламки й кулі дрібні
+  snd(n, { at: ev.target.position, vol: Math.min(1, v / 14) * (HEAVY[n] || 1) * small, rate: ev.target.mass > 60 ? 0.8 : 1, gap: 70 });
+}
+
+// Вибух силою power у точці p. Звук долітає не одразу.
+export function boomSnd(p, power) {
+  const d = cam.position.distanceTo(p),
+    late = Math.min(1.5, d / 340),
+    far = 90 + power * 90;
+  if (power >= 2.5) snd('boomBig', { at: p, vol: 1.3, far, late, dull: true, gap: 60 });
+  else if (power >= 0.75) snd('boom', { at: p, vol: 0.7 + power * 0.3, far, late, dull: true, gap: 60, rate: 1.1 - power * 0.12 });
+  else snd('boomSmall', { at: p, vol: 0.4 + power * 0.5, far, late, dull: true, gap: 60 });
+  if (power >= 1) snd('boomSub', { at: p, vol: Math.min(1.2, power * 0.6), far: far * 1.3, late, gap: 90 });
 }
 
 // Портали: 0 і 1 — відкрився синій чи помаранчевий, 2 — не вийшло або закрився, 3 — хтось пройшов.
-export function portalSnd(k) {
-  if (!AC) return;
-  try {
-    const t = AC.currentTime,
-      o = AC.createOscillator(),
-      g = AC.createGain(),
-      [a, b, len, vol] = [[300, 880, 0.28, 0.07], [240, 660, 0.3, 0.07], [260, 80, 0.25, 0.06], [520, 210, 0.35, 0.08]][k];
-    o.type = k === 2 ? 'sawtooth' : 'sine';
-    o.frequency.setValueAtTime(a, t);
-    o.frequency.exponentialRampToValueAtTime(b, t + len);
-    g.gain.setValueAtTime(vol, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + len);
-    o.connect(g);
-    g.connect(AC.destination);
-    o.start(t);
-    o.stop(t + len);
-  } catch (e) {}
+export function portalSnd(k, at) {
+  if (k < 2) snd('portal', { at, vol: 0.6, rate: k ? 0.88 : 1.05 });
+  else snd(k === 2 ? 'fail' : 'warp', { at, vol: 0.55, gap: 120 });
 }
 
-let jet = null;
+/* Двигун техніки, якою керує гравець */
 
-// Гул джетпака: v — сила тяги, 0 — тихо.
-export function jetSnd(v) {
-  if (!AC || (!jet && !v)) return;
-  try {
-    if (!jet) {
-      const n = AC.sampleRate,
-        buf = AC.createBuffer(1, n, n),
-        d = buf.getChannelData(0);
-      for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
-      const s = AC.createBufferSource(),
-        f = AC.createBiquadFilter(),
-        g = AC.createGain();
-      s.buffer = buf;
-      s.loop = true;
-      f.type = 'lowpass';
-      g.gain.value = 0;
-      s.connect(f);
-      f.connect(g);
-      g.connect(AC.destination);
-      s.start();
-      jet = { f, g };
-    }
-    jet.g.gain.setTargetAtTime(v * 0.16, AC.currentTime, 0.05);
-    if (v) jet.f.frequency.setTargetAtTime(350 + v * 900, AC.currentTime, 0.08);
-  } catch (e) {}
-}
+// Предмет → [звук, висота на холостому ходу]
+const ENGINES = { Машина: ['car', 0.62], Танк: ['tank', 0.62], Літак: ['plane', 0.85], Гелікоптер: ['heli', 0.75], Снігохід: ['car', 0.9], Дрон: ['drone', 1.5] };
+
+export const engineOf = (kind) => ENGINES[kind] || (/дрон|нло/i.test(kind) ? ['drone', 1.1] : ['car', 0.7]);
 
 let eng = null;
 
-export function engStart() {
-  if (!AC || eng) return;
-  try {
-    const o = AC.createOscillator(),
-      f = AC.createBiquadFilter(),
-      g = AC.createGain();
-    o.type = 'sawtooth';
-    o.frequency.value = 50;
-    f.type = 'lowpass';
-    f.frequency.value = 600;
-    g.gain.value = 0;
-    o.connect(f);
-    f.connect(g);
-    g.connect(AC.destination);
-    o.start();
-    eng = { o, g };
-  } catch (e) {}
+export function engStart(kind) {
+  const [name, rate] = engineOf(kind || '');
+  eng = { name, rate, f0: 0 };
+  snd(name === 'drone' ? 'powerUp' : 'engineStart', { vol: 0.5 });
 }
 
 export function engStop() {
-  if (!eng) return;
-  const E = eng;
   eng = null;
-  try {
-    E.g.gain.setTargetAtTime(0, AC.currentTime, 0.05);
-    setTimeout(() => {
-      try {
-        E.o.stop();
-      } catch (e) {}
-    }, 400);
-  } catch (e) {}
 }
 
 export function engSet(fq, v) {
   if (!eng) return;
-  try {
-    eng.o.frequency.setTargetAtTime(fq, AC.currentTime, 0.06);
-    eng.g.gain.setTargetAtTime(v, AC.currentTime, 0.06);
-  } catch (e) {}
+  if (!eng.f0) eng.f0 = fq || 1;
+  hold('eng', eng.name, { vol: Math.min(0.6, v * 8), rate: Math.max(0.3, Math.min(3, eng.rate * Math.pow(fq / eng.f0, 0.75))) });
 }

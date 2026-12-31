@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { CANNON } from '../physics/cannon.js';
 import { S } from '../core/state.js';
-import { boomSnd } from '../audio/audio.js';
+import { snd } from '../audio/audio.js';
 import { toast } from '../core/dom.js';
 import { addPart, ballEnt, ents, hist, mesh, mkEnt } from './core.js';
 import { rocket } from './explosives.js';
@@ -96,7 +96,7 @@ export function turret(p) {
       const d = tip.clone().sub(hp).normalize();
       bullet(tip, d);
       puff(tip.x, tip.y, tip.z, 0xffd060, 0.12, 0.12, 0);
-      boomSnd(0.05);
+      snd('gun', { at: tip, vol: 0.6, far: 70 });
     }
   };
   return e;
@@ -166,7 +166,7 @@ export function cannon(p) {
         d.x * 4 + (Math.random() - 0.5),
         d.z * 4 + (Math.random() - 0.5),
       );
-    boomSnd(0.4);
+    snd('cannon', { at: m, vol: 1, far: 140, dull: true });
     S.shake = Math.max(S.shake, 0.15);
   };
   e.tick = (dt) => {
@@ -227,7 +227,7 @@ export function salvo(p) {
     d.normalize();
     rocket(m.clone().addScaledVector(d, 0.9), d, true);
     puff(m.x, m.y, m.z, 0x999999, 0.4, 1, 0.5);
-    boomSnd(0.15);
+    snd('rocket', { at: m, vol: 0.8, far: 90, gap: 90 });
   };
   return e;
 }

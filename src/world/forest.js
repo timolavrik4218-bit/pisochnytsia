@@ -2,7 +2,7 @@
 // далі ростуть у чанках (chunks.js), що завантажуються навколо гравця.
 // Поки рослина ціла, це лише екземпляр в InstancedMesh. Щойно з нею щось стається, вона стає справжнім предметом.
 import * as THREE from 'three';
-import { glassSnd, hitSnd } from '../audio/audio.js';
+import { hitSnd, snd } from '../audio/audio.js';
 import { pc } from '../core/device.js';
 import { SET, saveSet } from '../core/settings.js';
 import { place } from '../entities/catalog.js';
@@ -386,7 +386,7 @@ function rustle(v) {
   const now = performance.now();
   if (now - rustleT < 230) return;
   rustleT = now;
-  glassSnd(v);
+  snd('leaf', { vol: Math.min(0.8, v * 5) });
 }
 
 function shed(w, x, z, n) {
@@ -455,7 +455,10 @@ function fell(w, e, dx, dz, power) {
   rustle(0.14);
   if (!e) e = awaken(w.i, true);
   else if (e.remote) mpClaim(e);
-  if (e) topple(e, dx, dz, power);
+  if (e) {
+    snd('treeFall', { at: e.parts[0].body.position, vol: 0.9, far: 80, gap: 120 });
+    topple(e, dx, dz, power);
+  }
 }
 
 /* Удари */
@@ -659,6 +662,7 @@ function tidy() {
   if (i < 0) return;
   const e = lying.splice(i, 1)[0];
   shed(e.plant, e.parts[0].body.position.x, e.parts[0].body.position.z, 6);
+  e.quiet = true;
   removeEnt(e);
 }
 

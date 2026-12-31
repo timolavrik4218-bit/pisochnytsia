@@ -1,7 +1,7 @@
 // Чорна діра, торнадо, басейн, лава.
 import * as THREE from 'three';
 import { CANNON } from '../physics/cannon.js';
-import { glassSnd } from '../audio/audio.js';
+import { snd } from '../audio/audio.js';
 import { toast } from '../core/dom.js';
 import { addPart, bodiesFor, mesh, mkEnt, removeEnt } from './core.js';
 import { walk } from '../game/walk.js';
@@ -285,7 +285,7 @@ export function pool(p) {
       if (now - (bd.wetAt || 0) > 500 && Math.abs(bd.velocity.y) > 2.5) {
         for (let i = 0; i < 8; i++)
           puff(q.x, top, q.z, 0xddeeff, 0.15, 0.6, 2.5, (Math.random() - 0.5) * 3, (Math.random() - 0.5) * 3);
-        glassSnd(0.08);
+        snd('splash', { at: q, vol: Math.min(1, Math.abs(bd.velocity.y) / 9), gap: 90 });
       }
       bd.wetAt = now;
     });
@@ -351,6 +351,6 @@ export function coolLava(e) {
       1.5,
       2,
     );
-  glassSnd(0.12);
+  snd('fizz', { at: b.position, vol: 1 });
   toast('Лава застигла в камінь');
 }

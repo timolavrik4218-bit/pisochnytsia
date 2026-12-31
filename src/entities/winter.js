@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { CANNON } from '../physics/cannon.js';
 import { S } from '../core/state.js';
-import { beep1 } from '../audio/audio.js';
+import { snd } from '../audio/audio.js';
 import { toast } from '../core/dom.js';
 import { walk } from '../game/walk.js';
 import { MC, MI, UP, world } from '../physics/world.js';
@@ -148,7 +148,10 @@ export function snowman(p) {
     addPart(e, manPart(i), b);
     b.sleep();
   });
-  e.use = () => toast(['Сніговик махає гілкою', 'Сніговик просить ще снігу', 'Бр-р, гарна погода!'][(Math.random() * 3) | 0]);
+  e.use = () => {
+    snd('laugh', { at: e.parts[0].body.position, vol: 0.6 });
+    toast(['Сніговик махає гілкою', 'Сніговик просить ще снігу', 'Бр-р, гарна погода!'][(Math.random() * 3) | 0]);
+  };
   e.tick = (dt) => {
     if (!(e.fire > 0)) return;
     // Тане від вогню.
@@ -270,7 +273,6 @@ export function gift(p) {
     if (!e.open || e.dead) return;
     const q = b.position.clone();
     removeEnt(e);
-    beep1();
     for (let i = 0; i < 26; i++)
       puff(q.x, q.y + 0.3, q.z, [0xe8483b, 0xf4c430, 0x2ecc71, 0x2f8fff, 0xff7ac0][i % 5], 0.06, 1.1, 3 + Math.random() * 2, (Math.random() - 0.5) * 5, (Math.random() - 0.5) * 5);
     const n = place(INSIDE[(Math.random() * INSIDE.length) | 0], new CANNON.Vec3(q.x, Math.max(q.y - 0.3, ground(q.x, q.z)), q.z));
@@ -333,6 +335,7 @@ export function penguin(p) {
   e.setAux = (x) => (e.sl = x[0] ? 1 : 0);
   e.use = () => {
     b.velocity.y += 4;
+    snd('penguin', { at: b.position, vol: 0.9 });
     toast('Кря! Пінгвін радий');
   };
   // Рухає його лише власник, а вигляд оновлюється в усіх.

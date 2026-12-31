@@ -1,7 +1,7 @@
 // Кріплення, яке можна від'єднати здалеку, і пульт на три кнопки.
 // Пульт у кожного гравця свій: на ньому кріплення, мотузки й пристрої, які він прив'язав.
 import { CANNON } from '../physics/cannon.js';
-import { beep1 } from '../audio/audio.js';
+import { snd } from '../audio/audio.js';
 import { $, toast } from '../core/dom.js';
 import { pc } from '../core/device.js';
 import { setFrozen } from '../entities/modifiers.js';
@@ -84,7 +84,7 @@ export function makeClamp(a, b) {
   addLink('clamp', T, M, mkClamp(tb, mb), null);
   tb.wakeUp();
   mb.wakeUp();
-  beep1();
+  snd('clamp', { vol: 0.9 });
   toast('Закріплено: ' + M.ent.kind + '. Прив’яжи інструментом «Пульт»');
 }
 
@@ -144,7 +144,7 @@ export function bindTap(h) {
     for (const l of ls) bindLink(l, chan);
     toast((ls.length > 1 ? 'З’єднань: ' + ls.length : 'З’єднання: ' + e.kind) + ' → кнопка ' + n + ' пульта');
   }
-  beep1();
+  snd('link', { vol: 0.5 });
   renderRemote();
 }
 
@@ -155,6 +155,7 @@ function release(it) {
     it.rel = { p: a.pointToLocalFrame(b.position), q: a.quaternion.inverse().mult(b.quaternion) };
   }
   mpClaim((it.B || it.A).ent, true);
+  snd('unlink', { at: bodyOf(it.A).position, vol: 0.8 });
   removeLink(it.l);
   for (const X of [it.A, it.B]) if (X) bodyOf(X).wakeUp();
 }
@@ -178,6 +179,7 @@ function attach(it) {
   }
   it.l = addLink(it.type, it.A, it.B, c, anchor);
   it.l.ch = it.ch;
+  snd(it.type === 'balloon' ? 'rope' : it.type, { at: a.position, vol: 0.8 });
   a.wakeUp();
   if (b) b.wakeUp();
   return true;
@@ -211,7 +213,7 @@ export function pressRemote(ch) {
       if (it.type === 'axle' || it.type === 'balloon') drop(it); // вісь і кулька назад не чіпляються
     } else if (!off && !held(it)) attach(it) ? did++ : far++;
   }
-  beep1();
+  snd('link', { vol: 0.5 });
   const ls = list.some((it) => !it.e);
   if (far && !did) toast('Задалеко, щоб з’єднати. Наблизь предмети одне до одного');
   else if (ls) toast(off ? 'Від’єднано' : 'З’єднано');
