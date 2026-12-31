@@ -144,7 +144,7 @@ export function shootPortal(h, c) {
     open('me', c, at, q, { ent: h.ent || null, part, obj: h.obj, at: part && V(part.body.position) });
     next = 1 - c;
     if (MP.on) mpEmit('ev', pack(mine(c)));
-    portalSnd(c);
+    portalSnd(c, at);
     S.portalUI && S.portalUI();
     if (!other(mine(c)) && !shootPortal.told) {
       shootPortal.told = true;
@@ -192,7 +192,7 @@ export function closePortals(say) {
       n++;
     }
   if (n && MP.on) mpEmit('ev', { i: 5, x: 1 });
-  if (n) portalSnd(2);
+  if (n) portalSnd(4);
   if (say) toast(n ? 'Портали закрито' : 'Порталів немає');
   next = 0;
   S.portalUI && S.portalUI();
@@ -517,7 +517,7 @@ export function portalsTick(dt) {
     const gone = h.part ? h.ent.dead || !still(h.part) || V(h.part.body.position).distanceTo(h.at) > 0.03 : h.obj && !h.obj.visible;
     if (!gone) continue;
     shut(P);
-    portalSnd(2);
+    portalSnd(4, P.pos);
     toast('Портал закрився: його поверхня зрушила або зникла');
     if (MP.on) {
       mpEmit('ev', { i: 5, x: 1 });

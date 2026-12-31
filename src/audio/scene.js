@@ -4,6 +4,7 @@ import { $, toast } from '../core/dom.js';
 import { SET } from '../core/settings.js';
 import { ents } from '../entities/core.js';
 import { walk } from '../game/walk.js';
+import { portals } from '../game/portals.js';
 import { cam, sun } from '../render/renderer.js';
 import { iceAt, snowAt } from '../world/snow.js';
 import { ground } from '../world/terrain.js';
@@ -55,6 +56,15 @@ const look = (e) => ({
 const seen = new Map();
 let booted = false; // що стояло до ввімкнення звуку, мовчить
 
+// Блок звучить тим, з чого зроблений: ставиться глухим кроком, ламається хрустом.
+function blockSnd(e, at, broke) {
+  const m = hitOf(e);
+  if (broke && m === 'hitGlass') return snd('glassBreak', { at, vol: 0.8 });
+  snd(STEP[m] || 'stepWood', { at, vol: 1, rate: 0.8 });
+  if (broke) snd(m === 'hitStone' || m === 'hitMetal' ? 'mine' : 'dig', { at, vol: 0.7 });
+  else snd('dig', { at, vol: 0.35, rate: 0.8 });
+}
+
 function born(e) {
   // Скло розбилося в друга: до нас долітають лише уламки.
   if (e.remote && e.kind === 'Уламок скла') snd('glassBreak', { at: posOf(e), vol: 0.85, gap: 250 });
@@ -62,7 +72,7 @@ function born(e) {
   const at = posOf(e);
   if (e.balloon) snd('inflate', { at, vol: 0.5 });
   else if (e.plant) snd('leaf', { at, vol: 0.7 });
-  else if (e.block) snd(hitOf(e), { at, vol: 0.8 });
+  else if (e.block) blockSnd(e, at, false);
   else if (VOICE[e.kind]) snd(VOICE[e.kind], { at, vol: 0.6 });
   else snd('spawn', { at, vol: 0.6, gap: 90 });
 }
@@ -70,7 +80,8 @@ function born(e) {
 function gone(e, w) {
   if (!e.sid || e.quiet) return; // quiet — про зникнення вже подбав інший звук
   if (['boom', 'boomBig', 'boomSmall', 'pop', 'glassBreak', 'slime'].some((n) => played(n, 250))) return;
-  if (e.open) snd('gift', { at: w.at, vol: 0.8 });
+  if (e.block) blockSnd(e, w.at, true);
+  else if (e.open) snd('gift', { at: w.at, vol: 0.8 });
   else if (e.balloon && e.remote) snd('pop', { at: w.at, vol: 0.9 });
   else snd('remove', { at: w.at, vol: 0.5, gap: 120 });
 }
@@ -88,7 +99,10 @@ function changed(e, a, b) {
   if (!e.plant && b.ice < a.ice) snd('freeze', { at, vol: 0.25, rate: 1.6, gap: 120 });
   if (b.fire > 0 && !(a.fire > 0)) snd('ignite', { at, vol: 0.7, gap: 120 });
   if (a.fire > 0.3 && !(b.fire > 0)) snd('fizz', { at, vol: 0.7, gap: 150 });
-  if (b.fuse && !a.fuse) snd('pin', { at, vol: 0.8 });
+  if (b.fuse && !a.fuse) {
+    snd('pin', { at, vol: 0.6 });
+    snd('hiss', { at, vol: 0.6 });
+  }
   if (b.lit && !a.lit) snd('rocket', { at, vol: 0.8, far: 70 });
   if (b.gst !== a.gst && b.gst) snd(b.gst === 1 ? 'pin' : 'powerUp', { at, vol: 0.7 });
   if (a.arm && !b.arm) snd('link', { at, vol: 0.5 });
@@ -150,6 +164,26 @@ function things() {
     hums(e);
   }
   for (const [name, o] of near) hold('near-' + name, name, { at: posOf(o.e), vol: o.vol, rate: o.rate, far: o.far });
+}
+
+// Відкритий портал тихо гуде, коли стоїш поруч.
+const heard = new WeakSet();
+
+function portalHum() {
+  let best = null,
+    d = 9;
+  for (const P of portals.values()) {
+    if (P.own !== 'me' && !heard.has(P)) {
+      heard.add(P);
+      snd('portal', { at: P.pos, vol: 0.7, rate: P.c ? 0.85 : 1.15 }); // відкрив друг
+    }
+    const l = cam.position.distanceTo(P.pos);
+    if (l < d) {
+      d = l;
+      best = P;
+    }
+  }
+  if (best) hold('portal', 'portal', { at: best.pos, vol: 0.4, rate: best.c ? 0.9 : 1.1, far: 9 });
 }
 
 /* Кроки */
@@ -236,6 +270,7 @@ function skid() {
 export function soundTick(dt) {
   if (!audioOn()) return;
   things();
+  portalHum();
   steps(dt);
   skid();
   weather(dt);

@@ -234,10 +234,15 @@ export function boomSnd(p, power) {
   if (power >= 1) snd('boomSub', { at: p, vol: Math.min(1.2, power * 0.6), far: far * 1.3, late, gap: 90 });
 }
 
-// Портали: 0 і 1 — відкрився синій чи помаранчевий, 2 — не вийшло або закрився, 3 — хтось пройшов.
+// Портали: 0 і 1 — постріл і відкриття синього чи помаранчевого, 2 — поверхня не підходить, 3 — хтось пройшов, 4 — портал згас.
 export function portalSnd(k, at) {
-  if (k < 2) snd('portal', { at, vol: 0.6, rate: k ? 0.88 : 1.05 });
-  else snd(k === 2 ? 'fail' : 'warp', { at, vol: 0.55, gap: 120 });
+  if (k < 2) {
+    snd('portalShot', { vol: 0.7, rate: k ? 0.88 : 1.2 });
+    snd('portal', { at, vol: 0.7, rate: k ? 0.85 : 1.15, late: 0.09 });
+  } else if (k === 2) {
+    snd('portalShot', { vol: 0.5 });
+    snd('fail', { vol: 0.5, late: 0.08, gap: 120 });
+  } else snd(k === 3 ? 'warp' : 'portalOff', { at, vol: 0.55, gap: 120 });
 }
 
 /* Двигун техніки, якою керує гравець */

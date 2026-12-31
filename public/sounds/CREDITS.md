@@ -30,17 +30,21 @@
 | chick2.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/creature/chirp-2.ogg` |
 | chick3.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/creature/chirp-3.ogg` |
 | clamp1.mp3 | Kenney (kenney.nl) | `sounds/lavender-cc0-sounds/kenney_rpgaudio/Audio/metalLatch.ogg` |
-| click1.mp3 | Kenney (kenney.nl) | `sounds/lavender-cc0-sounds/kenney_interfacesounds/Audio/click_001.ogg` |
-| click2.mp3 | Kenney (kenney.nl) | `sounds/lavender-cc0-sounds/kenney_interfacesounds/Audio/click_002.ogg` |
+| click1.mp3 | Wyzowl, SFX Kit | `sounds/sfx-kit/interface/click-button-firm.wav` |
+| click2.mp3 | Wyzowl, SFX Kit | `sounds/sfx-kit/interface/click-button-medium.wav` |
 | close1.mp3 | Kenney (kenney.nl) | `sounds/lavender-cc0-sounds/kenney_interfacesounds/Audio/close_001.ogg` |
 | copy1.mp3 | Wyzowl, SFX Kit | `sounds/sfx-kit/digital/digital-scan-subtle.wav` |
+| dig1.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/farm/dig-1.ogg` |
+| dig2.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/farm/dig-2.ogg` |
+| dig3.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/farm/dig-3.ogg` |
+| dig4.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/farm/dig-4.ogg` |
 | dog1.mp3 | 80-CC0-creature-SFX | `sounds/lavender-cc0-sounds/80-CC0-creature-SFX/barking_01.ogg` |
 | dog2.mp3 | 80-CC0-creature-SFX | `sounds/lavender-cc0-sounds/80-CC0-creature-SFX/barking_02.ogg` |
 | doorClose1.mp3 | Kenney (kenney.nl) | `sounds/lavender-cc0-sounds/kenney_rpgaudio/Audio/doorClose_1.ogg` |
 | doorOpen1.mp3 | Kenney (kenney.nl) | `sounds/lavender-cc0-sounds/kenney_rpgaudio/Audio/doorOpen_1.ogg` |
-| drop1.mp3 | Kenney (kenney.nl) | `sounds/lavender-cc0-sounds/kenney_interfacesounds/Audio/pluck_002.ogg` |
+| drop1.mp3 | Wyzowl, SFX Kit | `sounds/sfx-kit/pops/pop-large-out.wav` |
 | engineStart1.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/vehicle/engine-start-1.ogg` |
-| fail1.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/magic/dispel-1.ogg` |
+| fail1.mp3 | Wyzowl, SFX Kit | `sounds/sfx-kit/digital/digital-denied.wav` |
 | firework1.mp3 | 25-CC0-bang-sfx | `sounds/lavender-cc0-sounds/25-CC0-bang-sfx/fw_01.ogg` |
 | firework2.mp3 | 25-CC0-bang-sfx | `sounds/lavender-cc0-sounds/25-CC0-bang-sfx/fw_02.ogg` |
 | firework3.mp3 | 25-CC0-bang-sfx | `sounds/lavender-cc0-sounds/25-CC0-bang-sfx/fw_03.ogg` |
@@ -48,7 +52,8 @@
 | freeze1.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/magic/ice-1.ogg` |
 | freeze2.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/magic/ice-2.ogg` |
 | full1.mp3 | Wyzowl, SFX Kit | `sounds/sfx-kit/tones/tone-ding-high.wav` |
-| gift1.mp3 | Wyzowl, SFX Kit | `sounds/sfx-kit/celebration/celebration-popper.wav` |
+| gift1.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/mechanic/chest-open-1.ogg` |
+| gift2.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/mechanic/chest-open-2.ogg` |
 | glassBreak1.mp3 | 75-cc0-breaking-falling-hit-sfx | `sounds/lavender-cc0-sounds/75-cc0-breaking-falling-hit-sfx/bfh1_glass_breaking_01.ogg` |
 | glassBreak2.mp3 | 75-cc0-breaking-falling-hit-sfx | `sounds/lavender-cc0-sounds/75-cc0-breaking-falling-hit-sfx/bfh1_glass_breaking_02.ogg` |
 | glassBreak3.mp3 | 75-cc0-breaking-falling-hit-sfx | `sounds/lavender-cc0-sounds/75-cc0-breaking-falling-hit-sfx/bfh1_glass_breaking_03.ogg` |
@@ -56,11 +61,14 @@
 | glassCrack1.mp3 | Kenney (kenney.nl) | `sounds/lavender-cc0-sounds/kenney_impactsounds/Audio/impactGlass_heavy_000.ogg` |
 | glassCrack2.mp3 | Kenney (kenney.nl) | `sounds/lavender-cc0-sounds/kenney_impactsounds/Audio/impactGlass_heavy_001.ogg` |
 | glassCrack3.mp3 | Kenney (kenney.nl) | `sounds/lavender-cc0-sounds/kenney_impactsounds/Audio/impactGlass_heavy_002.ogg` |
-| grab1.mp3 | Kenney (kenney.nl) | `sounds/lavender-cc0-sounds/kenney_interfacesounds/Audio/pluck_001.ogg` |
+| grab1.mp3 | Wyzowl, SFX Kit | `sounds/sfx-kit/pops/pop-medium-in.wav` |
+| grab2.mp3 | Wyzowl, SFX Kit | `sounds/sfx-kit/pops/pop-small-in.wav` |
 | gravgun1.mp3 | Kenney (kenney.nl) | `sounds/lavender-cc0-sounds/sci-fi-sounds/Audio/forceField_000.ogg` |
 | gravgun2.mp3 | Kenney (kenney.nl) | `sounds/lavender-cc0-sounds/sci-fi-sounds/Audio/forceField_001.ogg` |
 | gun1.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/shoot/gunshot-1.ogg` |
 | gun2.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/shoot/gunshot-2.ogg` |
+| hiss1.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/explosion/bomb-fuse-1.ogg` |
+| hiss2.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/explosion/bomb-fuse-2.ogg` |
 | hitBall1.mp3 | Wyzowl, SFX Kit | `sounds/sfx-kit/impacts/impact-medium-firm.wav` |
 | hitBall2.mp3 | Wyzowl, SFX Kit | `sounds/sfx-kit/impacts/impact-medium-soft.wav` |
 | hitBody1.mp3 | Kenney (kenney.nl) | `sounds/lavender-cc0-sounds/kenney_impactsounds/Audio/impactPunch_medium_000.ogg` |
@@ -113,7 +121,7 @@
 | leaf2.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/nature/leaf-rustle-2.ogg` |
 | leaf3.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/nature/leaf-rustle-3.ogg` |
 | leave1.mp3 | Wyzowl, SFX Kit | `sounds/sfx-kit/notifications/notification-failure-minor.wav` |
-| link1.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/scifi/computer-beep-1.ogg` |
+| link1.mp3 | Wyzowl, SFX Kit | `sounds/sfx-kit/digital/digital-blip-clear.wav` |
 | loop-belt.mp3 | 30-cc0-sfx-loops | `sounds/lavender-cc0-sounds/30-cc0-sfx-loops/machine_06.ogg` |
 | loop-car.mp3 | The Motion Monkey | `sounds/lavender-cc0-sounds/MMRetroArcadeSoundsPack1_0_5/Vehicles/ogg/Engine1Loop.ogg` |
 | loop-drone.mp3 | Kenney (kenney.nl) | `sounds/lavender-cc0-sounds/sci-fi-sounds/Audio/engineCircular_001.ogg` |
@@ -129,6 +137,7 @@
 | loop-lava.mp3 | 30-cc0-sfx-loops | `sounds/lavender-cc0-sounds/30-cc0-sfx-loops/water_boiling.ogg` |
 | loop-lift.mp3 | 100-cc0-sfx-2 | `sounds/lavender-cc0-sounds/100-cc0-sfx-2/sfx100v2_loop_machine_04.ogg` |
 | loop-plane.mp3 | The Motion Monkey | `sounds/lavender-cc0-sounds/MMRetroArcadeSoundsPack1_0_5/Vehicles/ogg/Engine2Loop.ogg` |
+| loop-portal.mp3 | 50-cc0-sci-fi-sfx | `sounds/lavender-cc0-sounds/50-cc0-sci-fi-sfx/loop_ambient_01.ogg` |
 | loop-pump.mp3 | 30-cc0-sfx-loops | `sounds/lavender-cc0-sounds/30-cc0-sfx-loops/pump_01.ogg` |
 | loop-quake.mp3 | Wyzowl, SFX Kit | `sounds/sfx-kit/booms-and-bass/bass-rumble-long.wav` |
 | loop-rain.mp3 | 40-cc0-water-splash-slime-sfx | `sounds/lavender-cc0-sounds/40-cc0-water-splash-slime-sfx/loop_rain.ogg` |
@@ -137,8 +146,12 @@
 | loop-wind.mp3 | garsipal, Red Eclipse ambience | `sounds/redeclipse-ambience/eerie_wind.ogg` |
 | lose1.mp3 | Wyzowl, SFX Kit | `sounds/sfx-kit/notifications/notification-failure-fall.wav` |
 | lowFuel1.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/alert/low-health-1.ogg` |
+| mine1.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/farm/pickaxe-mine-1.ogg` |
+| mine2.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/farm/pickaxe-mine-2.ogg` |
+| mine3.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/farm/pickaxe-mine-3.ogg` |
+| mine4.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/farm/pickaxe-mine-4.ogg` |
 | nitro1.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/vehicle/boost-1.ogg` |
-| no1.mp3 | Kenney (kenney.nl) | `sounds/lavender-cc0-sounds/kenney_interfacesounds/Audio/error_004.ogg` |
+| no1.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/scifi/access-denied-1.ogg` |
 | nuke1.mp3 | Wyzowl, SFX Kit | `sounds/sfx-kit/cinematic-hits/cinematic-thunder-massive.wav` |
 | ok1.mp3 | Kenney (kenney.nl) | `sounds/lavender-cc0-sounds/kenney_interfacesounds/Audio/confirmation_001.ogg` |
 | open1.mp3 | Kenney (kenney.nl) | `sounds/lavender-cc0-sounds/kenney_interfacesounds/Audio/open_001.ogg` |
@@ -146,20 +159,32 @@
 | penguin2.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/nature/frog-croak-2.ogg` |
 | pin1.mp3 | Kenney (kenney.nl) | `sounds/lavender-cc0-sounds/kenney_rpgaudio/Audio/metalClick.ogg` |
 | pop1.mp3 | Soundza, soundkit | `sounds/soundkit/sfx/cartoon-balloon-pop.wav` |
-| portal1.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/magic/portal-1.ogg` |
-| portal2.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/magic/portal-2.ogg` |
+| portal1.mp3 | Kenney (kenney.nl) | `sounds/lavender-cc0-sounds/sci-fi-sounds/Audio/forceField_002.ogg` |
+| portal2.mp3 | Kenney (kenney.nl) | `sounds/lavender-cc0-sounds/sci-fi-sounds/Audio/forceField_004.ogg` |
+| portalOff1.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/scifi/shutdown-1.ogg` |
+| portalOff2.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/scifi/shutdown-2.ogg` |
+| portalShot1.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/shoot/plasma-1.ogg` |
+| portalShot2.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/shoot/plasma-2.ogg` |
+| portalShot3.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/shoot/plasma-3.ogg` |
+| portalShot4.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/shoot/plasma-4.ogg` |
 | pour1.mp3 | Wyzowl, SFX Kit | `sounds/sfx-kit/shape-changes/transform-fill.wav` |
-| powerDown1.mp3 | Wyzowl, SFX Kit | `sounds/sfx-kit/digital/digital-power-down.wav` |
+| powerDown1.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/scifi/shutdown-3.ogg` |
 | powerUp1.mp3 | Wyzowl, SFX Kit | `sounds/sfx-kit/digital/digital-power-up.wav` |
 | push1.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/world/whoosh-1.ogg` |
 | push2.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/world/whoosh-2.ogg` |
-| remove1.mp3 | Wyzowl, SFX Kit | `sounds/sfx-kit/appear-and-vanish/appear-poof.wav` |
+| remove1.mp3 | Wyzowl, SFX Kit | `sounds/sfx-kit/pops/pop-medium-bubble.wav` |
+| remove2.mp3 | Wyzowl, SFX Kit | `sounds/sfx-kit/pops/pop-large-bubble.wav` |
 | robot1.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/scifi/robot-chatter-1.ogg` |
 | robot2.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/scifi/robot-chatter-2.ogg` |
+| robot3.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/scifi/robot-chatter-3.ogg` |
+| robot4.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/scifi/robot-chatter-4.ogg` |
 | rocket1.mp3 | 50-cc0-sci-fi-sfx | `sounds/lavender-cc0-sounds/50-cc0-sci-fi-sfx/rocket_01.ogg` |
 | rope1.mp3 | Kenney (kenney.nl) | `sounds/lavender-cc0-sounds/kenney_rpgaudio/Audio/beltHandle1.ogg` |
 | rope2.mp3 | Kenney (kenney.nl) | `sounds/lavender-cc0-sounds/kenney_rpgaudio/Audio/beltHandle2.ogg` |
-| score1.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/pickup/coin-1.ogg` |
+| score1.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/pickup/xp-orb-1.ogg` |
+| score2.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/pickup/xp-orb-2.ogg` |
+| score3.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/pickup/xp-orb-3.ogg` |
+| score4.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/pickup/xp-orb-4.ogg` |
 | skid1.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/vehicle/tire-screech-1.ogg` |
 | slime1.mp3 | 40-cc0-water-splash-slime-sfx | `sounds/lavender-cc0-sounds/40-cc0-water-splash-slime-sfx/slime_01.ogg` |
 | slime2.mp3 | 40-cc0-water-splash-slime-sfx | `sounds/lavender-cc0-sounds/40-cc0-water-splash-slime-sfx/slime_02.ogg` |
@@ -167,9 +192,8 @@
 | slime4.mp3 | 40-cc0-water-splash-slime-sfx | `sounds/lavender-cc0-sounds/40-cc0-water-splash-slime-sfx/slime_04.ogg` |
 | slot1.mp3 | Kenney (kenney.nl) | `sounds/lavender-cc0-sounds/kenney_interfacesounds/Audio/tick_001.ogg` |
 | slot2.mp3 | Kenney (kenney.nl) | `sounds/lavender-cc0-sounds/kenney_interfacesounds/Audio/tick_002.ogg` |
-| spawn1.mp3 | Kenney (kenney.nl) | `sounds/lavender-cc0-sounds/kenney_interfacesounds/Audio/drop_001.ogg` |
-| spawn2.mp3 | Kenney (kenney.nl) | `sounds/lavender-cc0-sounds/kenney_interfacesounds/Audio/drop_002.ogg` |
-| spawn3.mp3 | Kenney (kenney.nl) | `sounds/lavender-cc0-sounds/kenney_interfacesounds/Audio/drop_003.ogg` |
+| spawn1.mp3 | Wyzowl, SFX Kit | `sounds/sfx-kit/pops/pop-large-in.wav` |
+| spawn2.mp3 | Wyzowl, SFX Kit | `sounds/sfx-kit/pops/pop-medium-out.wav` |
 | splash1.mp3 | 40-cc0-water-splash-slime-sfx | `sounds/lavender-cc0-sounds/40-cc0-water-splash-slime-sfx/splash_02.ogg` |
 | splash2.mp3 | 40-cc0-water-splash-slime-sfx | `sounds/lavender-cc0-sounds/40-cc0-water-splash-slime-sfx/splash_03.ogg` |
 | splash3.mp3 | 40-cc0-water-splash-slime-sfx | `sounds/lavender-cc0-sounds/40-cc0-water-splash-slime-sfx/splash_04.ogg` |
@@ -179,11 +203,10 @@
 | spring1.mp3 | 100-CC0-SFX | `sounds/lavender-cc0-sounds/100-CC0-SFX/spring_01.ogg` |
 | spring2.mp3 | 100-CC0-SFX | `sounds/lavender-cc0-sounds/100-CC0-SFX/spring_02.ogg` |
 | spring3.mp3 | 100-CC0-SFX | `sounds/lavender-cc0-sounds/100-CC0-SFX/spring_03.ogg` |
-| stepGrass1.mp3 | Kenney (kenney.nl) | `sounds/lavender-cc0-sounds/kenney_impactsounds/Audio/footstep_grass_000.ogg` |
-| stepGrass2.mp3 | Kenney (kenney.nl) | `sounds/lavender-cc0-sounds/kenney_impactsounds/Audio/footstep_grass_001.ogg` |
-| stepGrass3.mp3 | Kenney (kenney.nl) | `sounds/lavender-cc0-sounds/kenney_impactsounds/Audio/footstep_grass_002.ogg` |
-| stepGrass4.mp3 | Kenney (kenney.nl) | `sounds/lavender-cc0-sounds/kenney_impactsounds/Audio/footstep_grass_003.ogg` |
-| stepGrass5.mp3 | Kenney (kenney.nl) | `sounds/lavender-cc0-sounds/kenney_impactsounds/Audio/footstep_grass_004.ogg` |
+| stepGrass1.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/footstep/step-grass-1.ogg` |
+| stepGrass2.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/footstep/step-grass-2.ogg` |
+| stepGrass3.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/footstep/step-grass-3.ogg` |
+| stepGrass4.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/footstep/step-grass-4.ogg` |
 | stepMetal1.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/footstep/step-metal-1.ogg` |
 | stepMetal2.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/footstep/step-metal-2.ogg` |
 | stepMetal3.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/footstep/step-metal-3.ogg` |
@@ -205,16 +228,17 @@
 | stepWood3.mp3 | Kenney (kenney.nl) | `sounds/lavender-cc0-sounds/kenney_impactsounds/Audio/footstep_wood_002.ogg` |
 | stepWood4.mp3 | Kenney (kenney.nl) | `sounds/lavender-cc0-sounds/kenney_impactsounds/Audio/footstep_wood_003.ogg` |
 | stepWood5.mp3 | Kenney (kenney.nl) | `sounds/lavender-cc0-sounds/kenney_impactsounds/Audio/footstep_wood_004.ogg` |
-| switchOff1.mp3 | Kenney (kenney.nl) | `sounds/lavender-cc0-sounds/kenney_uiaudio/Audio/switch7.ogg` |
-| switchOff2.mp3 | Kenney (kenney.nl) | `sounds/lavender-cc0-sounds/kenney_uiaudio/Audio/switch8.ogg` |
-| switchOn1.mp3 | Kenney (kenney.nl) | `sounds/lavender-cc0-sounds/kenney_uiaudio/Audio/switch2.ogg` |
-| switchOn2.mp3 | Kenney (kenney.nl) | `sounds/lavender-cc0-sounds/kenney_uiaudio/Audio/switch3.ogg` |
+| switchOff1.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/mechanic/button-3.ogg` |
+| switchOff2.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/mechanic/button-4.ogg` |
+| switchOn1.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/mechanic/button-1.ogg` |
+| switchOn2.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/mechanic/button-2.ogg` |
 | throw1.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/world/toss-1.ogg` |
 | throw2.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/world/toss-2.ogg` |
 | treeFall1.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/farm/tree-fall-1.ogg` |
 | treeFall2.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/farm/tree-fall-2.ogg` |
 | unlink1.mp3 | Kenney (kenney.nl) | `sounds/lavender-cc0-sounds/kenney_rpgaudio/Audio/chop.ogg` |
-| warp1.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/magic/teleport-1.ogg` |
-| warp2.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/magic/teleport-2.ogg` |
+| warp1.mp3 | Soundza, soundkit | `sounds/soundkit/sfx/teleport-shimmer.wav` |
+| warp2.mp3 | 50-cc0-sci-fi-sfx | `sounds/lavender-cc0-sounds/50-cc0-sci-fi-sfx/teleport_01.ogg` |
 | weld1.mp3 | Wyzowl, SFX Kit | `sounds/sfx-kit/digital/digital-static.wav` |
-| win1.mp3 | Wyzowl, SFX Kit | `sounds/sfx-kit/notifications/notification-success-chime.wav` |
+| win1.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/powerup/level-up-1.ogg` |
+| win2.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/powerup/level-up-2.ogg` |
