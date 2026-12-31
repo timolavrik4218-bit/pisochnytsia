@@ -37,6 +37,7 @@ for (const m of [M0, MB, MC]) world.addContactMaterial(new CANNON.ContactMateria
 const usual = world.contactmaterials.map((c) => [c, c.friction, c.restitution]);
 
 export function setPhys() {
+  world.gravity.x = (SET.gx || 0) * 9.82;
   const f = Number.isFinite(SET.fric) ? SET.fric / 100 : 1,
     b = Number.isFinite(SET.bounce) ? SET.bounce / 100 : 0.15;
   for (const [c, fr, re] of usual) {

@@ -17,11 +17,15 @@ import { boomEnt, iced } from './explosions.js';
 import { jetTick } from './jetpack.js';
 import { flyThrough, portalsTick } from './portals.js';
 import { jumpK, movesOff, movesTick, setAim, thirdIn, thirdOut, touchWall, walkK } from './moves.js';
+import { abilityIn, abilityOff, abilityOut, jetFree, tall } from './abilities.js';
+import { floorTick, rulesTick } from './sandbox.js';
+import { homeAt } from './home.js';
 import { tempo } from './tempo.js';
 import { walk } from './walk.js';
 import { auroraTick } from '../render/aurora.js';
 import { scanTick } from '../tools/more-tools.js';
 import { overlayTick, photoTick } from '../ui/overlay.js';
+import { viewTick } from '../ui/view.js';
 import { mission, renderMsHud } from '../missions/missions.js';
 import { MP, mpContacts, mpPlayers, mpTick } from '../multiplayer/room.js';
 import { LIVE } from '../multiplayer/sync.js';
@@ -67,6 +71,17 @@ function contactExtra(c) {
       o.wakeUp();
     }
   }
+}
+
+// Приголомшені й приспані живі, які не мають власної перевірки, просто стоять.
+const OLD = /^(Собака|Курча|Робот|Пінгвін|Слайм|Турель)/;
+
+function dozing(e, dt) {
+  if (e.stun > 0 && !e.beast && !e.hurt) {
+    e.stun -= dt;
+    return true;
+  }
+  return SET.calm && OLD.test(e.kind);
 }
 
 let fpsT = 0;
@@ -119,6 +134,8 @@ export function frame(now) {
   if (kb.KeyS || kb.ArrowDown) jy = -1;
   if (kb.KeyA || kb.ArrowLeft) jx = -1;
   if (kb.KeyD || kb.ArrowRight) jx = 1;
+  if (jy < 0) S.auto = false;
+  if (S.auto && walk && !S.ctl && !jy) jy = 1;
   const halt = pace === 0 && walk && !S.ctl; // у паузі пішки не ходимо, лише роздивляємося
   if (halt) jx = jy = 0;
   const kUp = !halt && (keys.tup || kb.Space),
@@ -128,6 +145,7 @@ export function frame(now) {
   keys.up = kUp;
   keys.dn = kDn;
   if (!S.ctl && walk) {
+    const busy = pdt > 0 && abilityIn(pdt, { jx, jy, up: kUp, dn: kDn });
     const b = walk.b,
       v = b.velocity,
       us = world.gravity.y <= 0 ? 1 : -1,
@@ -142,10 +160,12 @@ export function frame(now) {
       // Розігнався порталом: у повітрі швидкість майже не гасне.
       ac = walk.slip > 0 ? 0.004 : ice ? 0.018 : gr ? 0.25 - 0.235 * glaze : Math.hypot(v.x, v.z) > Math.max(10, spd * 1.05) ? 0.006 : 0.06;
     const was = v.clone();
-    v.x += (tx - v.x) * ac;
-    v.z += (tz - v.z) * ac;
+    if (!busy) {
+      v.x += (tx - v.x) * ac;
+      v.z += (tz - v.z) * ac;
+    }
     // На схилі йдемо вздовж землі: угору не гальмує, униз не підкидає, на місці не з'їжджаємо.
-    if (gr && us > 0 && walk.jcd <= 0) {
+    if (gr && us > 0 && walk.jcd <= 0 && !busy) {
       const g = ground(b.position.x, b.position.z),
         up = v.x * slope.x + v.z * slope.z;
       if (g > 0 && b.position.y - 0.4 - g < 0.3 && v.y - up < 2) {
@@ -157,22 +177,22 @@ export function frame(now) {
     if (ice) walk.iceT -= dt;
     if (walk.frozenT > 0) walk.frozenT -= dt;
     walk.jcd -= dt;
-    if (kUp && gr && walk.jcd <= 0) {
+    if (kUp && gr && walk.jcd <= 0 && !busy) {
       v.y = 6.5 * us * Math.sqrt(jumpK());
       walk.jcd = 0.35;
       snd('jump', { vol: 0.35 });
       walk.gT = 0;
     }
     if (kUp && performance.now() - (walk.wet || 0) < 200) v.y = Math.min(v.y + 18 * dt, 4);
-    jetTick(walk, dt, { up: kUp, down: keys.tdn || kb.KeyC, turbo: kb.ShiftLeft || kb.ShiftRight, us });
-    if (pdt) movesTick(pdt, { jx, jy, up: kUp });
+    if (!busy) jetTick(walk, dt, { up: kUp && jetFree(), down: keys.tdn || kb.KeyC, turbo: kb.ShiftLeft || kb.ShiftRight, us });
+    if (pdt && !busy) movesTick(pdt, { jx, jy, up: kUp });
     if (S.grab && walk.gT <= 0) {
       const dv = new THREE.Vector3(v.x - was.x, v.y - was.y, v.z - was.z),
         n = dv.length();
       if (S.grab.via) dv.transformDirection(S.grab.via).multiplyScalar(n);
       carry(dv);
     }
-    cam.position.set(b.position.x, b.position.y + 1.25 * us, b.position.z);
+    cam.position.set(b.position.x, b.position.y + 1.25 * us * tall(), b.position.z);
     if (S.eye) cam.position.add(S.eye);
     cam.rotation.set(S.pitch, S.yaw, S.roll);
   } else if (!S.ctl) {
@@ -254,7 +274,11 @@ export function frame(now) {
       iced.splice(i, 1);
     }
   }
-  if (!walk || S.ctl) movesOff();
+  if (!walk || S.ctl) {
+    movesOff();
+    abilityOff();
+  }
+  if (pdt) abilityOut(pdt);
   if (mission && pace) {
     mission.t += dt;
     mission.M.tick(mission, dt);
@@ -271,7 +295,7 @@ export function frame(now) {
     if (ev.t <= 0) evts.splice(i, 1);
   }
   attractors.length = 0;
-  for (const e of ents.slice()) if (e.tick && !e.dead && (!e.remote || LIVE.has(e.kind))) e.tick(pdt);
+  for (const e of ents.slice()) if (e.tick && !e.dead && (!e.remote || e.live || LIVE.has(e.kind)) && !dozing(e, pdt)) e.tick(pdt);
   if (MP.on) mpTick(dt, pdt);
   if (S.ctl && S.ctl.rig) rigDrive(S.ctl);
   for (const e of ents)
@@ -295,7 +319,8 @@ export function frame(now) {
       f(pdt);
     } catch (err) {}
   }
-  const wind = SET.wind || 0;
+  const wind = SET.wind || 0,
+    wa = ((SET.windA || 0) * Math.PI) / 180;
   for (const e of ents) {
     const ng = e.nograv;
     if (!ng && !wind) continue;
@@ -306,14 +331,17 @@ export function frame(now) {
       if (wind) {
         const a = wind * (e.balloon ? 1.4 : 0.5 * Math.min(1, 3 / Math.max(p.mass, 0.5))) * pdt * 0.5;
         if (a > 0.002) {
-          b.velocity.x += a;
+          b.velocity.x += a * Math.cos(wa);
+          b.velocity.z += a * Math.sin(wa);
           if (p.mass < 6) b.wakeUp();
         }
       }
     }
   }
+  if (pdt) rulesTick(pdt);
   portalsTick(dt);
   if (pdt) world.step(1 / 60, pdt, pace > 1 ? 6 : 3);
+  if (pdt) floorTick();
   mpContacts(world.contacts);
   if (walk) {
     const us = world.gravity.y <= 0 ? 1 : -1;
@@ -343,7 +371,7 @@ export function frame(now) {
     );
     if (Math.random() < 0.2) puff(pt.x, pt.y + 0.5, pt.z, 0x444444, 0.25, 1.2, 1.2);
     e.fsp = (e.fsp || 0) - pdt;
-    if (e.fsp <= 0) {
+    if (e.fsp <= 0 && !SET.nospread) {
       e.fsp = 0.5;
       for (const t of ents.slice()) {
         if (t === e || t.dead || t.fire > 0 || t.burnt) continue;
@@ -434,7 +462,7 @@ export function frame(now) {
     if (yy < -40 || yy > 250) removeEnt(e);
   }
   if (walk && (walk.b.position.y < -40 || walk.b.position.y > 250)) {
-    walk.b.position.set(0, 2, 12);
+    walk.b.position.set(...homeAt());
     walk.b.velocity.set(0, 0, 0);
   }
   for (const e of ents)
@@ -518,12 +546,13 @@ export function frame(now) {
       const own = sn ? 0.55 + ((i * 0.618) % 1) * 1.1 : 1,
         gust = sn ? 1 + 0.6 * Math.sin(tm * 0.7 + a[i + 2] * 0.25 + a[i] * 0.12) : 1;
       a[i + 1] -= sp * own * gust * dt;
-      a[i] += wd * gust * dt + (sn ? Math.sin((a[i + 1] + i) * 0.7) * 0.7 * dt : 0);
+      a[i + 2] += wd * Math.sin(wa) * gust * dt;
+      a[i] += wd * Math.cos(wa) * gust * dt + (sn ? Math.sin((a[i + 1] + i) * 0.7) * 0.7 * dt : 0);
       if (sn) {
         a[i + 2] += Math.cos((a[i + 1] - i) * 0.6) * 0.6 * dt;
-        if (a[i + 2] > 20) a[i + 2] -= 40;
-        else if (a[i + 2] < -20) a[i + 2] += 40;
       }
+      if (a[i + 2] > 20) a[i + 2] -= 40;
+      else if (a[i + 2] < -20) a[i + 2] += 40;
       if (a[i + 1] < -12) a[i + 1] += 24;
       if (a[i] > 20) a[i] -= 40;
       else if (a[i] < -20) a[i] += 40;
@@ -546,8 +575,9 @@ export function frame(now) {
     if (el.textContent !== t) el.textContent = t;
   }
   if (S.shake > 0.002) {
-    cam.position.x += (Math.random() - 0.5) * S.shake;
-    cam.position.y += (Math.random() - 0.5) * S.shake;
+    const k = S.shake * ((SET.shakeP ?? 100) / 100);
+    cam.position.x += (Math.random() - 0.5) * k;
+    cam.position.y += (Math.random() - 0.5) * k;
     S.shake *= 0.88;
   }
   const side = thirdIn(dt);
@@ -562,7 +592,7 @@ export function frame(now) {
   stars.position.copy(cam.position);
   stars.scale.setScalar(cam.far / 400); // зорі завжди за найдальшим пагорбом
   if (SET.tod === 4) {
-    S.cycT = (S.cycT + dt / 240) % 1;
+    S.cycT = (S.cycT + dt / (60 * (SET.dayLen || 4))) % 1;
     envT -= dt;
     if (envT <= 0) {
       envT = 0.25;
@@ -570,6 +600,7 @@ export function frame(now) {
     }
   }
   auroraTick(dt);
+  viewTick(dt);
   overlayTick(dt);
   scanTick(dt);
   portalSights();

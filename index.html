@@ -33,7 +33,8 @@
 <input type="text" id="chat" maxlength="140" placeholder="Повідомлення. Enter — надіслати" autocomplete="off">
 <div id="hud"></div>
 <div id="scan" hidden></div>
-<div id="qk"><button id="qView">Вигляд</button><button id="qPara">Парашут</button><button id="qDash">Ривок</button></div>
+<div id="qk"><button id="qView">Вигляд</button><button id="qPara">Парашут</button><button id="qDash">Ривок</button><button id="qSkill">Уміння</button></div>
+<div id="skills"></div>
 <div id="legend">
   <div><kbd>WASD</kbd> рух</div>
   <div><kbd>Пробіл</kbd> <kbd>Shift</kbd> вгору, вниз</div>
@@ -47,6 +48,9 @@
   <div><kbd>Пробіл</kbd> джетпак <kbd>C</kbd> зависнути</div>
   <div><kbd>Q</kbd> ривок <kbd>X</kbd> парашут <kbd>V</kbd> вигляд</div>
   <div><kbd>P</kbd> пауза <kbd>I</kbd> мапа <kbd>O</kbd> знімок <kbd>N</kbd> місце</div>
+  <div><kbd>Y</kbd> блимання <kbd>U</kbd> перемотка <kbd>0</kbd> наблизити</div>
+  <div><kbd>,</kbd> удар об землю <kbd>.</kbd> крик <kbd>Caps</kbd> автобіг</div>
+  <div><kbd>Home</kbd> додому <kbd>`</kbd> селфі</div>
   <div><kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd> кнопки пульта</div>
 </div>
 <div id="hint"></div>
@@ -106,7 +110,9 @@
   <h3>Межа предметів</h3>
   <div class="row" id="limRow"></div>
   <h3>Усі предмети</h3>
-  <div class="row"><button class="pill" id="mClear">Прибрати все</button><button class="pill" id="aFreeze">Заморозити все</button><button class="pill" id="aThaw">Розморозити все</button><button class="pill" id="aFire">Загасити вогонь</button></div>
+  <div class="row"><button class="pill" id="mClear">Прибрати все</button><button class="pill" id="aFreeze">Заморозити все</button><button class="pill" id="aThaw">Розморозити все</button><button class="pill" id="aFire">Загасити вогонь</button><button class="pill" id="aRain">Розфарбувати все</button><button class="pill" id="aOn">Увімкнути все</button><button class="pill" id="aOff">Вимкнути все</button><button class="pill" id="aToss">Підкинути все</button><button class="pill" id="aGather">Зібрати докупи</button><button class="pill" id="aMix">Перемішати місцями</button><button class="pill" id="aUnburn">Відмити від сажі</button><button class="pill" id="aAsh">Прибрати обгоріле</button></div>
+  <h3>Прибирати уламки самому</h3>
+  <div class="row" id="cnRow"></div>
   </section>
   <section data-tab="Місії й події">
   <h3>Місії</h3>
@@ -118,12 +124,17 @@
   <h3>Погода й вітер</h3>
   <div class="row" id="wxRow"></div>
   <label class="set">Вітер<input type="range" id="sWind" min="0" max="20" step="1"><output id="oWind"></output></label>
+  <label class="set">Вітер дме<input type="range" id="sWindA"><output id="oWindA"></output></label>
   <label class="set">Глибина снігу<input type="range" id="sSnow"><output id="oSnow"></output></label>
   <div class="row"><button class="pill" id="snFill">Засипати снігом</button><button class="pill" id="snClear">Прибрати сніг</button></div>
   <p>Поки йде сніг, він накопичується. У ясну погоду лежить, від дощу й вогню тане. Де ходите й катаєтеся, він утрамбовується й замерзає: стає слизько.</p>
   <label class="set">Густота туману<input type="range" id="sFogk"><output id="oFogk"></output></label>
   <h3>Час доби</h3>
   <div class="row" id="todRow"></div>
+  <h3>Скільки триває доба</h3>
+  <div class="row" id="dlRow"></div>
+  <h3>Колір неба</h3>
+  <div class="row" id="skyRow"></div>
   <h3>Полярне сяйво</h3>
   <div class="row" id="auRow"></div>
   </section>
@@ -132,6 +143,7 @@
   <div class="row" id="gravRow"></div>
   <label class="set">Своє значення<input type="range" id="sGrav" min="-3" max="3" step="0.05"><output id="oGrav"></output></label>
   <p>Від'ємне значення тягне все вгору, 0 — невагомість, 1 g — як на Землі.</p>
+  <label class="set">Тягне вбік<input type="range" id="sGx"><output id="oGx"></output></label>
   <h3>Паливо джетпака</h3>
   <div class="row" id="jetRow"></div>
   <p>Бак наповнює «Заправка» або «Каністра» (інструмент «Дія»). Стрибни й тримай ▲ чи пробіл, щоб летіти; ▼ або C — зависнути, Shift — турбо.</p>
@@ -140,13 +152,39 @@
   <h3>Предмети й вибухи</h3>
   <label class="set">Пружність<input type="range" id="sBounce"><output id="oBounce"></output></label>
   <label class="set">Тертя<input type="range" id="sFric"><output id="oFric"></output></label>
+  <label class="set">Опір повітря<input type="range" id="sDrag"><output id="oDrag"></output></label>
   <label class="set">Сила вибухів<input type="range" id="sBoom"><output id="oBoom"></output></label>
   <div class="row"><button class="pill" id="phDef">Звичайна фізика</button></div>
+  <h3>Земля-батут</h3>
+  <div class="row" id="bfRow"></div>
+  <h3>Незламне скло</h3>
+  <div class="row" id="hgRow"></div>
+  <h3>Вогонь не поширюється</h3>
+  <div class="row" id="nsRow"></div>
+  <h3>Приспати всіх живих</h3>
+  <div class="row" id="cmRow"></div>
+  <h3>Сліди за предметами</h3>
+  <div class="row" id="trRow"></div>
   </section>
   <section data-tab="Рух">
   <h3>Пішки</h3>
   <label class="set">Висота стрибка<input type="range" id="sJump"><output id="oJump"></output></label>
   <label class="set">Швидкість ходьби<input type="range" id="sWalk"><output id="oWalk"></output></label>
+  <label class="set">Зріст<input type="range" id="sEye"><output id="oEye"></output></label>
+  <h3>Стрибки в повітрі</h3>
+  <div class="row" id="jmRow"></div>
+  <h3>Стрибок від стіни</h3>
+  <div class="row" id="wjRow"></div>
+  <h3>Пружинні черевики</h3>
+  <div class="row" id="shRow"></div>
+  <h3>Крила</h3>
+  <div class="row" id="wgRow"></div>
+  <h3>Крізь стіни</h3>
+  <div class="row" id="ncRow"></div>
+  <h3>Невидимка</h3>
+  <div class="row" id="hdRow"></div>
+  <h3>Уміння</h3>
+  <div class="row" id="skRow"></div>
   <h3>Вигляд</h3>
   <div class="row" id="thRow"></div>
   <h3>Лазіння по стінах</h3>
@@ -191,16 +229,37 @@
   <p>Менше кадрів — менше гріється пристрій і довше тримає батарея. Вище за частоту екрана FPS не підніметься.</p>
   <h3>Мінімапа</h3>
   <div class="row" id="miRow"></div>
+  <h3>Дальність мінімапи</h3>
+  <div class="row" id="mrRow"></div>
+  <h3>Годинник</h3>
+  <div class="row" id="clkRow"></div>
   <h3>Швидкість, висота, напрям</h3>
   <div class="row" id="huRow"></div>
   <h3>Приціл</h3>
   <div class="row" id="crRow"></div>
   <div class="row" id="ccRow"></div>
+  <label class="set">Розмір прицілу<input type="range" id="sCrs"><output id="oCrs"></output></label>
+  <h3>Підписи предметів</h3>
+  <div class="row" id="nmRow"></div>
+  <h3>Предмети крізь стіни</h3>
+  <div class="row" id="xrRow"></div>
+  <h3>Каркаси фізики</h3>
+  <div class="row" id="wrRow"></div>
+  <h3>Кольори</h3>
+  <label class="set">Яскравість<input type="range" id="sBri"><output id="oBri"></output></label>
+  <label class="set">Контраст<input type="range" id="sCon"><output id="oCon"></output></label>
+  <label class="set">Насиченість<input type="range" id="sSat"><output id="oSat"></output></label>
+  <div class="row" id="acRow"></div>
+  <div class="row"><button class="pill" id="coDef">Звичайні кольори</button></div>
   <h3>Екран</h3>
   <label class="set">Поле зору<input type="range" id="sFov" min="50" max="95" step="1"><output id="oFov"></output></label>
+  <label class="set">Тряска від вибухів<input type="range" id="sShk"><output id="oShk"></output></label>
   <label class="set chk"><input type="checkbox" id="sFps"> Показувати FPS</label>
+  <h3>Похитування при ходьбі</h3>
+  <div class="row" id="bbRow"></div>
   <h3>Режим фото</h3>
   <div class="row"><button class="pill" id="bPhoto">Сховати інтерфейс</button><button class="pill" id="bShot">Зберегти знімок</button></div>
+  <div class="row" id="ptRow"></div>
   </section>
   <section data-tab="Звук">
   <h3>Звук</h3>

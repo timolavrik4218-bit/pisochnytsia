@@ -1,4 +1,5 @@
 // Знімок сцени, відновлення, код сцени.
+import { canSize, setSize } from './sandbox.js';
 import { CANNON } from '../physics/cannon.js';
 import { S } from '../core/state.js';
 import { place } from '../entities/catalog.js';
@@ -57,7 +58,8 @@ export function snapshot(tracks) {
       e.parts.flatMap((p, i) =>
         (p.thr || []).map((t) => [i, t.lp.x, t.lp.y, t.lp.z, t.ld.x, t.ld.y, t.ld.z].map(r)),
       ),
-      ...(e.keep ? [e.aux()] : []),
+      ...(e.keep || e.scl ? [e.keep ? e.aux() : 0] : []),
+      ...(e.scl ? [e.scl] : []),
     ]),
     l: links
       .map((l) => ({
@@ -106,10 +108,11 @@ export function restore(sv) {
   }
   if (sv.gg != null) setGravG(sv.gg);
   else if (sv.g != null) setGrav(sv.g);
-  const made = (sv.e || []).map(([id, parts, on, paint, thr, aux]) => {
+  const made = (sv.e || []).map(([id, parts, on, paint, thr, aux, scl]) => {
     const e = place(id, new CANNON.Vec3(0, 0, 0));
     if (!e || !e.parts) return null;
     if (aux && e.setAux) e.setAux(aux);
+    if (scl && canSize(e)) setSize(e, scl);
     // Прилад лишається вимкненим чи ввімкненим, як його зберегли.
     if (typeof e.on === 'boolean' && e.saveOn) e.on = on !== 0;
     e.parts.forEach((p, i) => {

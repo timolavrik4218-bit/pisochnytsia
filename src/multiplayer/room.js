@@ -1,4 +1,6 @@
 // «Гра разом»: власний сервер кімнат (net.js) або кімната Claude (claude.use("room")).
+import { canSize, okSize, setSize } from '../game/sandbox.js';
+import { flipAll } from '../world/events2.js';
 import { floatAll, strike } from '../world/more-events.js';
 import * as THREE from 'three';
 import { CANNON } from '../physics/cannon.js';
@@ -83,7 +85,9 @@ function mpParts(e) {
 }
 
 function mpEnc(e) {
-  return [e.mid, e.sid || e.nsid, e.paint || 0, mpParts(e)];
+  const it = [e.mid, e.sid || e.nsid, e.paint || 0, mpParts(e)];
+  if (e.scl) it.push(e.scl);
+  return it;
 }
 
 function mpChunks(items) {
@@ -189,7 +193,7 @@ export function mpContacts(contacts) {
 function mpValid(ps) {
   return (
     Array.isArray(ps) &&
-    ps.length <= 12 &&
+    ps.length <= 16 &&
     ps.every((q) => Array.isArray(q) && q.length >= 7 && q.slice(0, 7).every(fin))
   );
 }
@@ -237,6 +241,7 @@ function mpCreate(it, owner) {
   e.mid = it[0];
   e.own = owner;
   MP.byMid.set(e.mid, e);
+  if (canSize(e) && okSize(it[4])) setSize(e, it[4]);
   mpApply(e, it[3], true);
   if (it[2] > 0 && okPaint(it[2])) {
     e.paint = it[2];
@@ -280,6 +285,7 @@ function mpOn(t, d, msg) {
         makeRemote(e);
       }
       if (e.setAux && Array.isArray(it[3]) && it[3].every(fin)) e.setAux(it[3]);
+      if (okSize(it[4]) && it[4] !== (e.scl || 1) && e.parts.length === 1 && !e.glass) setSize(e, it[4]);
       if (mpValid(it[2])) mpApply(e, it[2], false);
       if (it[1] !== (e.paint || 0) && okPaint(it[1])) {
         e.paint = it[1];
@@ -336,6 +342,7 @@ function mpOn(t, d, msg) {
     if (d.i === 5) portalsOn(d, msg.peer);
     if (d.i === 6 && nums3(d.p)) strike(new CANNON.Vec3(...d.p), false);
     if (d.i === 7) floatAll();
+    if (d.i === 8) flipAll();
   } else if (t === 'chat') {
     if (typeof d.t === 'string' && d.t.trim()) {
       const p = MP.room.peers().find((q) => q.peer === msg.peer);
@@ -578,7 +585,8 @@ export function mpTick(dt, pdt) {
     // Швидкі предмети надсилаємо 20 разів на секунду, повільні — 7, нерухомі — ні.
     if (!full && !slow && e !== S.ctl && !e.parts.some((p) => p.body.velocity.lengthSquared() > 1)) continue;
     const it = [e.mid, e.paint || 0, mpParts(e)];
-    if (e.aux) it.push(e.aux());
+    if (e.aux || e.scl) it.push(e.aux ? e.aux() : 0);
+    if (e.scl) it.push(e.scl);
     const key = it.join();
     if (!full && key === e.sentKey) continue;
     e.sentKey = key;

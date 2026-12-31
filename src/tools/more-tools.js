@@ -1,4 +1,5 @@
 // Інструменти: гак, лінійка, сканер, чарівна паличка, випрямлення, блискавка, розмноження.
+import { RUN2 } from './tools2.js';
 import * as THREE from 'three';
 import { CANNON } from '../physics/cannon.js';
 import { snd } from '../audio/audio.js';
@@ -260,7 +261,7 @@ function lightning(h) {
   strike(new CANNON.Vec3(h.point.x, h.point.y, h.point.z), true);
 }
 
-const RUN = { hook: hookTo, ruler, scan, wand, upright, bolt: lightning, multi: multiply };
+const RUN = { hook: hookTo, ruler, scan, wand, upright, bolt: lightning, multi: multiply, ...RUN2 };
 
 export const isMore = (id) => id in RUN;
 

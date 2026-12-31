@@ -3,14 +3,16 @@ import { snd } from '../audio/audio.js';
 import { $, toast } from '../core/dom.js';
 import { SET, saveSet } from '../core/settings.js';
 import { LIMITS, maxEnts } from '../entities/core.js';
-import { chuteKey, dash, jumpK, toggleThird, walkK } from '../game/moves.js';
+import { chuteKey, dash, jumpSet, toggleThird, walkSet } from '../game/moves.js';
 import { ACH, STATS, done, doneCount, forget, stat } from '../game/progress.js';
 import { SCENES, buildScene } from '../game/scenes.js';
 import { setPhys } from '../physics/world.js';
 import { auroraOn } from '../render/aurora.js';
 import { setFog } from '../render/weather.js';
 import { CROSS, CROSS_CN, applyCross, applyOverlay, goMark, marks, photo, setMark } from './overlay.js';
+import { RANGES2, initMore, renderMore } from './more-menu.js';
 import { closeSheets, pillRow, twice } from './panels.js';
+import { initView } from './view.js';
 
 const OFF_ON = ['Вимкнено', 'Увімкнено'];
 
@@ -18,12 +20,13 @@ const comma = (n, d = 1) => n.toFixed(d).replace('.', ',');
 
 // Повзунки: [номер поля, ключ, звичайне значення, [від, до, крок], підпис, що зробити]
 const RANGES = [
-  ['Jump', 'jumpK', 1, [0.5, 10, 0.5], (v) => comma(v) + '×', () => {}, jumpK],
-  ['Walk', 'walkK', 1, [0.5, 5, 0.1], (v) => comma(v) + '×', () => {}, walkK],
+  ['Jump', 'jumpK', 1, [0.5, 10, 0.5], (v) => comma(v) + '×', () => {}, jumpSet],
+  ['Walk', 'walkK', 1, [0.5, 5, 0.1], (v) => comma(v) + '×', () => {}, walkSet],
   ['Bounce', 'bounce', 15, [0, 100, 5], (v) => v + '%', setPhys],
   ['Fric', 'fric', 100, [0, 300, 10], (v) => (v ? v + '%' : 'ковзко'), setPhys],
   ['Boom', 'boom', 1, [0.2, 3, 0.1], (v) => comma(v) + '×', () => {}],
   ['Fogk', 'fogK', 0, [0, 90, 5], (v) => (v ? v + '%' : 'звичайний'), setFog],
+  ...RANGES2,
 ];
 
 function renderRanges() {
@@ -121,7 +124,7 @@ export function renderExtras() {
     SET.maxe = LIMITS[i];
     saveSet();
     renderExtras();
-    toast('До ' + LIMITS[i] + ' предметів' + (i ? '. На слабкому пристрої може лагати' : ''));
+    toast('До ' + LIMITS[i] + ' предметів' + (i > 2 ? '. Лише для потужного комп’ютера' : i ? '. На слабкому пристрої може лагати' : ''));
   });
   pillRow('#auRow', OFF_ON, auroraOn() ? 1 : 0, (i) => {
     SET.aurora = i === 1;
@@ -145,6 +148,7 @@ export function renderExtras() {
   });
   renderMarks();
   renderAch();
+  renderMore();
 }
 
 export function init() {
@@ -156,7 +160,7 @@ export function init() {
       renderRanges();
     };
   $('#phDef').onclick = () => {
-    for (const k of ['bounce', 'fric', 'boom']) delete SET[k];
+    for (const k of ['bounce', 'fric', 'boom', 'drag', 'gx']) delete SET[k];
     saveSet();
     setPhys();
     renderRanges();
@@ -175,6 +179,9 @@ export function init() {
   $('#qPara').onclick = chuteKey;
   $('#qView').onclick = toggleThird;
   renderScenes();
+  initMore();
+  document.addEventListener('ranges', renderRanges);
+  initView();
   applyCross();
   applyOverlay();
   setPhys();

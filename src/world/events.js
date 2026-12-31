@@ -19,6 +19,7 @@ import { puff } from '../render/particles.js';
 import { mpEmit } from '../multiplayer/room.js';
 import { closeSheets } from '../ui/panels.js';
 import { bump } from '../game/progress.js';
+import { MORE2, start2 } from './events2.js';
 import { MORE, startMore } from './more-events.js';
 
 export const evts = [];
@@ -82,11 +83,11 @@ export function blizzard(host) {
   });
 }
 
-function startEvent(i) {
+export function startEvent(i) {
   closeSheets();
   bump('event');
   if (i > 4) {
-    startMore(i - 5);
+    i < 5 + MORE.length ? startMore(i - 5) : start2(i - 5 - MORE.length);
     return;
   }
   const { o } = msFwd();
@@ -162,7 +163,7 @@ function startEvent(i) {
 export function init() {
   {
     const el = $('#evRow');
-    ['Метеоритний дощ', 'Землетрус', 'Нашестя курчат', 'Слайм-рейд', 'Хуртовина', ...MORE].forEach((n, i) => {
+    ['Метеоритний дощ', 'Землетрус', 'Нашестя курчат', 'Слайм-рейд', 'Хуртовина', ...MORE, ...MORE2].forEach((n, i) => {
       const b = document.createElement('button');
       b.className = 'pill';
       b.textContent = n;

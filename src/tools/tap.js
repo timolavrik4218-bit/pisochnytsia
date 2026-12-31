@@ -68,7 +68,7 @@ function spawn(d, x, y) {
 
 // Ці інструменти перетворюють рослину лісу на звичайний предмет.
 const WAKE = new Set(
-  'rope spring weld clamp axle balloon push gravgun antigrav fire thr copy paint freeze remove wand upright multi scan'.split(' '),
+  'rope spring weld clamp axle balloon push gravgun antigrav fire thr copy paint freeze remove wand upright multi scan grow shrink pull chill swap turn lift ring orbit glue'.split(' '),
 );
 
 // Дія з предметом: сісти за кермо, увімкнути, підпалити гніт.
@@ -113,7 +113,7 @@ export function tap(x, y) {
       h.part = 0;
     }
   }
-  if (h.ent && !['copy', 'multi', 'scan', 'ruler', 'hook'].includes(o.id) && o.id !== 'teleport' && o.id !== 'remote')
+  if (h.ent && !['copy', 'multi', 'scan', 'ruler', 'hook', 'stack', 'ring', 'blow', 'boomt', 'wallt', 'bridget', 'area', 'gardener'].includes(o.id) && o.id !== 'teleport' && o.id !== 'remote')
     mpClaim(h.ent, ['rope', 'spring', 'weld', 'clamp', 'axle', 'balloon'].includes(o.id));
   if (o.onTap) {
     try {

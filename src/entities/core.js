@@ -22,7 +22,7 @@ export const hist = [];
 export const hooks = [];
 
 // Скільки предметів може стояти одночасно.
-export const LIMITS = [160, 300, 500];
+export const LIMITS = [160, 300, 500, 800];
 
 export const maxEnts = () => (LIMITS.includes(SET.maxe) ? SET.maxe : 160);
 

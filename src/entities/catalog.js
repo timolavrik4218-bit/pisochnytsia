@@ -60,6 +60,7 @@ import { bullet, cannon, cannonVis, salvo, salvoVis, turret, turretVis } from '.
 import * as FUN from './fun.js';
 import * as MACH from './machines.js';
 import * as CREA from './creatures.js';
+import { PACK, PACK_X } from './pack.js';
 import * as HOV from '../vehicles/hover.js';
 import { api } from '../plugins/api.js';
 import { MT } from '../render/materials.js';
@@ -195,6 +196,7 @@ export const SP = [
   { id: 'zombie', name: 'Зомбі', vis: CREA.zombieVis, make: (p) => CREA.zombie(p) },
   { id: 'board', name: 'Ховерборд', vis: HOV.boardVis, make: (p) => HOV.board(p) },
   { id: 'saucer', name: 'Літаюча тарілка', vis: HOV.ufoVis, make: (p) => HOV.ufo(p) },
+  ...PACK,
   ...Object.keys(KIND).map((k) => ({ id: k, name: KIND[k].name, vis: () => plantVis(k), make: (p) => plant(p, k) })),
 ];
 
@@ -202,6 +204,7 @@ export const SP = [
 const small = (lvl) => ({ make: (p) => slime(p, lvl) });
 
 const XTRA = {
+  ...PACK_X,
   hball: { make: (p) => FUN.hball(p) },
   scrap: { make: (p) => MACH.scrap(p) },
   lavarock: { make: (p) => MACH.lavaRock(p) },
@@ -228,11 +231,11 @@ for (const k in KIND) for (const z in SIZES) if (z) XTRA[k + z] = { make: (p) =>
 
 // Ці стоять рівно й на схилі.
 const LEVEL = new Set(['Торнадо', 'Чорна діра', 'Басейн', 'Антигравітаційна зона', 'Ліфт', 'Дрон', 'Курча', 'Собака', 'Робот', 'Слайм', 'Пінгвін', 'Новорічна ялинка', 'Снігова куля',
-  'Баскетбольне кільце', 'Ліхтар', 'Диско-куля', 'Карусель', 'Тесла-вежа', 'Кнопка', 'Роздавач', 'Знищувач', 'Генератор щита', 'Вулкан', 'Кіт', 'Корова', 'Зомбі', 'Ховерборд', 'Літаюча тарілка']);
+  'Баскетбольне кільце', 'Ліхтар', 'Диско-куля', 'Карусель', 'Тесла-вежа', 'Кнопка', 'Роздавач', 'Знищувач', 'Генератор щита', 'Вулкан', 'Кіт', 'Корова', 'Зомбі', 'Ховерборд', 'Літаюча тарілка', 'Сходи', 'Світлофор', 'Прапор', 'Вказівник', 'Паркан', 'Драбина', 'Лунка для гольфу', 'Громовідвід', 'Датчик руху', 'Копіювальний апарат', 'Повітряна куля', 'Ракетоплан', 'Бойовий робот', 'Дощова хмарка', 'Біла діра', 'Зона часу', 'Ваги', 'Важіль', 'Таймер', 'Поворотний стіл', 'Арка з секундоміром', 'Фарбувальна арка', 'Музична доріжка', 'Бампер', 'Гейзер', 'Кінь', 'Дракон', 'Ігровий автомат', 'Поливалка']);
 
 // Кладе щойно поставлений предмет на схил. p — точка на землі.
 export function sit(e, p) {
-  if (e.parts.length !== 1 || e.plant || e.block || LEVEL.has(e.kind) || p.y > ground(p.x, p.z) + 0.3) return;
+  if (e.parts.length !== 1 || e.plant || e.block || LEVEL.has(e.kind) || e.beast || p.y > ground(p.x, p.z) + 0.3) return;
   const q = tilt(p.x, p.z);
   if (!q) return;
   const { body: b, mesh: m } = e.parts[0];

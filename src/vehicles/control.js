@@ -1,7 +1,8 @@
 // Вхід у керування технікою та вихід.
 import { S } from '../core/state.js';
 import { engStart, engStop, snd } from '../audio/audio.js';
-import { $ } from '../core/dom.js';
+import { $, toast } from '../core/dom.js';
+import { stand } from '../game/seat.js';
 import { walk } from '../game/walk.js';
 import { mpClaim } from '../multiplayer/room.js';
 import { lz } from '../tools/beams.js';
@@ -12,6 +13,8 @@ import { closeSheets } from '../ui/panels.js';
 import { ground } from '../world/terrain.js';
 
 export function control(e) {
+  if (e.dead_ > performance.now()) return toast('Техніка ще не отямилася від імпульсу');
+  stand(0);
   mpClaim(e);
   if (e.kind === 'Дрон' && !e.on) e.on = true;
   S.ctl = e;

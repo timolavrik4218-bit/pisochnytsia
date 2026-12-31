@@ -1,4 +1,5 @@
 // Місії та рекорди.
+import { MISSIONS2 } from './more.js';
 import * as THREE from 'three';
 import { CANNON } from '../physics/cannon.js';
 import { S } from '../core/state.js';
@@ -33,7 +34,7 @@ const saveBest = () => {
   } catch (e) {}
 };
 
-const fmtT = (t) => {
+export const fmtT = (t) => {
   const m = Math.floor(t / 60),
     sec = t - m * 60;
   return m + ':' + (sec < 10 ? '0' : '') + sec.toFixed(1);
@@ -55,7 +56,7 @@ function msTag(e) {
   return e;
 }
 
-const MISSIONS = [
+const BASE = [
   {
     id: 'range',
     n: 'Тир',
@@ -244,7 +245,10 @@ const MISSIONS = [
   },
 ];
 
+let MISSIONS = BASE;
+
 export function renderMs() {
+  if (MISSIONS === BASE) MISSIONS = [...BASE, ...MISSIONS2];
   const el = $('#msList');
   el.innerHTML = '';
   MISSIONS.forEach((M, i) => {
@@ -266,7 +270,8 @@ export function renderMs() {
   });
 }
 
-function startMission(i) {
+export function startMission(i) {
+  if (MISSIONS === BASE) MISSIONS = [...BASE, ...MISSIONS2];
   if (mission) endMission(false, true);
   if (S.ctl) exitCtl();
   const M = MISSIONS[i];

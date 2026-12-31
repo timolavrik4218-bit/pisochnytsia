@@ -27,6 +27,11 @@ const any = (a) => a[(Math.random() * a.length) | 0];
 
 // Удар блискавки: видно й чути всім; підпалює й розкидає лише той, хто її викликав.
 export function strike(p, host) {
+  const r = ents.find((e) => e.rod && !e.dead && Math.hypot(e.parts[0].body.position.x - p.x, e.parts[0].body.position.z - p.z) < 45);
+  if (r) {
+    p = r.tip();
+    if (!r.remote) r.zap();
+  }
   bolt({ x: p.x + (Math.random() - 0.5) * 26, y: p.y + 75, z: p.z + (Math.random() - 0.5) * 26 }, p, { w: 0.16, life: 0.35, glow: 6, wild: 0.3 });
   const d = cam.position.distanceTo(p);
   const f = $('#flash');
@@ -39,6 +44,7 @@ export function strike(p, host) {
   snd('thunder', { at: p, vol: 1.3, far: 600, late: Math.min(2.5, d / 340), dull: d > 120, gap: 200 });
   if (!host) return;
   mpEmit('ev', { i: 6, p: [r2(p.x), r2(p.y), r2(p.z)] });
+  if (r) return;
   for (const e of ents) if (!e.remote && !(e.fire > 0) && !e.burnt && !e.block && e.parts.some((x) => x.body.position.distanceTo(p) < 2)) setFire(e);
   explode(new CANNON.Vec3(p.x, p.y, p.z), 0.6);
 }

@@ -1,4 +1,5 @@
 // Поверх гри: мінімапа, прилади, вигляд прицілу, знімок екрана, запам'ятовані місця.
+import { photoIn } from './view.js';
 import { snd } from '../audio/audio.js';
 import { $, toast } from '../core/dom.js';
 import { SET, saveSet } from '../core/settings.js';
@@ -40,7 +41,7 @@ export function applyCross() {
 
 /* Мінімапа */
 
-const R = 70; // скільки метрів видно від центра
+let R = 70; // скільки метрів видно від центра
 
 const cvm = $('#mini'),
   g = cvm.getContext('2d');
@@ -54,6 +55,7 @@ const COLS = [
 const tone = (e) => e.mapC || (e.mapC = e.vehicle || /дрон|гелікоптер/i.test(e.kind) ? '#5ad1ff' : (COLS.find(([r]) => r.test(e.kind)) || [0, '#cfd6df'])[1]);
 
 function drawMini() {
+  R = SET.miniR || 70;
   const w = cvm.width,
     c = w / 2,
     k = c / R,
@@ -179,7 +181,7 @@ export function overlayTick(dt) {
 
 let ask = false;
 
-export const photo = () => (ask = true);
+export const photo = () => photoIn(SET.shotT || 0, () => (ask = true));
 
 // Одразу після малювання: пізніше полотно вже порожнє.
 export function photoTick() {

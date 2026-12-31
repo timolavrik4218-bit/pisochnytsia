@@ -11,6 +11,9 @@ import { curTool } from './hotbar.js';
 
 export let bmat = 0;
 
+// Колір для «Фарбобомби».
+export const curPaint = () => (paint === 'all' ? 1 + ((Math.random() * 6) | 0) : nextPaint(0));
+
 let paint = 'all'; // 'all' — по колу, 'own' — свій колір, інакше номер у PAL
 
 export function choosePaint(p) {
@@ -54,7 +57,7 @@ export function renderMats() {
     el.append(pick(-1, pc() ? 'ЛКМ синій, ПКМ помаранчевий' : 'По черзі'), pick(0, 'Синій'), pick(1, 'Помаранчевий'), button(false, '', pc() ? 'Закрити · R' : 'Закрити', () => closePortals(true)));
     return;
   }
-  if (curTool() !== 'paint') {
+  if (!['paint', 'area'].includes(curTool())) {
     BM.forEach((B, i) =>
       el.append(
         button(i === bmat, B.c, B.n, () => {

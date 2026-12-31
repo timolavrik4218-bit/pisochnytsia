@@ -23,6 +23,9 @@ import { curTool, selectSlot, stepSlot } from './hotbar.js';
 import { closeSheets, sheetOpen } from './panels.js';
 import { chuteKey, dash, toggleThird } from '../game/moves.js';
 import { pauseKey } from '../game/tempo.js';
+import { blink, rewind, shout, slam, toggleAuto } from '../game/abilities.js';
+import { goHome } from '../game/home.js';
+import { toggleSelfie, zoomHold, zoomK } from './view.js';
 import { markKey, photo, toggleMini } from './overlay.js';
 import { canLock, initPointer, lock, locked } from './pointer.js';
 
@@ -98,6 +101,7 @@ function press(sel, n) {
 }
 
 function look(dx, dy, k) {
+  k *= zoomK();
   if (S.ctl) {
     S.lookT = performance.now();
     if (S.ctl.getYaw) S.ctl.look -= dx * 1.2 * k;
@@ -115,6 +119,7 @@ function release() {
   if (S.grab) dropGrab();
   S.hold = null;
   lz.visible = false;
+  zoomHold(false);
   ptrs.clear();
 }
 
@@ -147,6 +152,14 @@ const HOTKEYS = {
   KeyI: toggleMini,
   KeyO: photo,
   KeyN: markKey,
+  KeyY: blink,
+  KeyU: rewind,
+  Comma: slam,
+  Period: shout,
+  CapsLock: toggleAuto,
+  Home: goHome,
+  Backquote: toggleSelfie,
+  Digit0: () => zoomHold(true),
   Escape: closeSheets,
 };
 
@@ -206,6 +219,7 @@ export function init() {
   });
   addEventListener('keyup', (ev) => {
     kb[ev.code] = false;
+    if (ev.code === 'Digit0') zoomHold(false);
   });
   initPointer(release);
   addEventListener('blur', release);

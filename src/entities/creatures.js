@@ -3,6 +3,9 @@ import * as THREE from 'three';
 import { CANNON } from '../physics/cannon.js';
 import { snd } from '../audio/audio.js';
 import { toast } from '../core/dom.js';
+import { SET } from '../core/settings.js';
+import { S } from '../core/state.js';
+import { buff } from '../game/boost.js';
 import { bump } from '../game/progress.js';
 import { walk } from '../game/walk.js';
 import { MC, UP, world } from '../physics/world.js';
@@ -25,7 +28,7 @@ Object.assign(MT, {
   zpants: std({ color: 0x2a2430, roughness: 0.95 }),
 });
 
-function legs(g, w, h, m, list) {
+export function legs(g, w, h, m, list) {
   const out = [];
   for (const [x, y, z] of list) {
     const q = new THREE.Group();
@@ -37,9 +40,9 @@ function legs(g, w, h, m, list) {
   return (g.userData.legs = out);
 }
 
-const stride = (ls, t, k) => ls.forEach((l, i) => (l.rotation.x = Math.sin(t * 11 + (i === 1 || i === 2 ? Math.PI : 0)) * Math.min(0.7, k * 0.16)));
+export const stride = (ls, t, k) => ls.forEach((l, i) => (l.rotation.x = Math.sin(t * 11 + (i === 1 || i === 2 ? Math.PI : 0)) * Math.min(0.7, k * 0.16)));
 
-function body(p, mass, half, y) {
+export function body(p, mass, half, y) {
   const b = new CANNON.Body({ mass, material: MC, linearDamping: 0.05 });
   b.addShape(new CANNON.Box(new CANNON.Vec3(...half)), new CANNON.Vec3(0, y, 0));
   b.fixedRotation = true;
@@ -50,17 +53,24 @@ function body(p, mass, half, y) {
 }
 
 // Іде до точки (dx, dz) зі швидкістю s; dir === null — стоїть.
-function go(b, dx, dz, s, dt) {
+export function go(b, dx, dz, s, dt) {
   const d = Math.hypot(dx, dz) || 1,
     v = b.velocity,
-    k = Math.min(1, dt * 9);
+    k = Math.min(1, dt * 9),
+    e = b.ent;
+  // Приголомшені й приспані стоять на місці.
+  if (e && e.stun > 0) e.stun -= dt;
+  if (SET.calm || (e && e.stun > 0)) s = 0;
   v.x += ((dx / d) * s - v.x) * k;
   v.z += ((dz / d) * s - v.z) * k;
   holdSlope(b, -world.gravity.y, dt);
   if (s > 0.1) b.quaternion.setFromAxisAngle(UP, Math.atan2(-dx, -dz));
 }
 
-const me = () => (walk ? walk.b.position : cam.position);
+const FAR = { x: 1e5, y: 0, z: 1e5 };
+
+// Невидимку ніхто не бачить.
+export const me = () => (SET.hide || buff('hide', 0) || S.hidden > performance.now() ? FAR : walk ? walk.b.position : cam.position);
 
 /* Кіт */
 
@@ -289,7 +299,7 @@ export function zombie(p) {
     // Відкинуло вибухом — летить, а не йде.
     if (Math.hypot(b.velocity.x, b.velocity.z) > 6) b.velocity.scale(1 - Math.min(1, dt * 1.5), b.velocity);
     else go(b, q.x - b.position.x, q.z - b.position.z, d > 60 || hurtT > 0 ? 0 : d > 0.9 ? 2.1 : 0, dt);
-    if (d < 1.35 && Math.abs(q.y - b.position.y) < 1.6 && cd <= 0) {
+    if (d < 1.35 && Math.abs(q.y - b.position.y) < 1.6 && cd <= 0 && !SET.calm && !(e.stun > 0)) {
       cd = 1.3;
       const k = 1 / (d || 1),
         dx = (q.x - b.position.x) * k,

@@ -186,7 +186,18 @@ export function cycEnv(ph) {
   return TOD[0];
 }
 
+// Свій колір неба: [зеніт, обрій, скільки домішати].
+const SKY = [null, [0x7a0f14, 0xff6a4a, 0.8], [0x0e5a3a, 0x9affb0, 0.75], [0x3a1470, 0xe08aff, 0.8], [0xa86a14, 0xffe08a, 0.75], [0x000000, 0x101014, 0.95]];
+
 export function applyEnv(t) {
+  const T = SKY[SET.tint];
+  if (T) {
+    const mix = (a, b) => _c1.setHex(a).lerp(_c2.setHex(b), T[2]).getHex(),
+      dim = 0.35 + (t.si > 0.5 ? 0.65 : 0);
+    const top = _c1.setHex(T[0]).multiplyScalar(dim).getHex(),
+      hor = _c1.setHex(T[1]).multiplyScalar(dim).getHex();
+    t = { ...t, top: mix(t.top, top), hor: mix(t.hor, hor), fog: mix(t.fog, hor), st: SET.tint === 5 ? 1 : t.st };
+  }
   scene.fog.color.setHex(t.fog);
   hemi.color.setHex(t.hs);
   hemi.groundColor.setHex(t.hg);

@@ -12,14 +12,21 @@ import { std } from '../render/materials.js';
 import { puff } from '../render/particles.js';
 import { cam, scene } from '../render/renderer.js';
 import { ground } from '../world/terrain.js';
+import { buff } from './boost.js';
 import { best, bump } from './progress.js';
+import { tall } from './abilities.js';
 import { setWalk, walk } from './walk.js';
 
 const num = (v, lo, hi, d) => (typeof v === 'number' && v >= lo && v <= hi ? v : d);
 
-export const jumpK = () => num(SET.jumpK, 0.5, 10, 1);
+// Значення повзунків, без тимчасових ефектів.
+export const jumpSet = () => num(SET.jumpK, 0.5, 10, 1);
 
-export const walkK = () => num(SET.walkK, 0.5, 5, 1);
+export const walkSet = () => num(SET.walkK, 0.5, 5, 1);
+
+export const jumpK = () => jumpSet() * buff('jump');
+
+export const walkK = () => walkSet() * buff('speed') * buff('slow');
 
 /* Ривок */
 
@@ -260,6 +267,7 @@ export function movesOff() {
 
 let av = null,
   dist = 0,
+  turnA = 0,
   aim = 20,
   step = 0,
   lastAt = null;
@@ -277,7 +285,8 @@ export function toggleThird() {
 }
 
 export function thirdIn(dt) {
-  if (!SET.third || !walk || S.ctl) {
+  const own = S.selfie || S.orbit;
+  if ((!SET.third && !own) || !walk || S.ctl) {
     if (av) av.g.visible = false;
     dist = 0;
     return false;
@@ -292,6 +301,7 @@ export function thirdIn(dt) {
   const b = walk.b,
     us = world.gravity.y <= 0 ? 1 : -1;
   av.g.visible = true;
+  av.g.scale.setScalar(tall());
   av.g.position.set(b.position.x, b.position.y - 0.4 * us, b.position.z);
   av.g.rotation.set(0, S.yaw, us > 0 ? 0 : Math.PI);
   const at = av.g.position,
@@ -312,6 +322,11 @@ export function thirdIn(dt) {
     r = new THREE.Vector3(1, 0, 0).applyQuaternion(rot),
     to = eye.clone().addScaledVector(f, -4.3).addScaledVector(r, 1.05);
   to.y += 0.35 * us;
+  if (S.selfie) to.copy(eye).addScaledVector(f, 2.6);
+  else if (S.orbit) {
+    turnA += dt * 0.6;
+    to.set(eye.x + Math.cos(turnA) * 6, eye.y + 1.6, eye.z + Math.sin(turnA) * 6);
+  }
   // Стіна за спиною підсуває камеру ближче.
   ray.reset();
   const g = b.collisionFilterGroup;
@@ -323,7 +338,8 @@ export function thirdIn(dt) {
   cam.position.lerpVectors(eye, to, dist);
   cam.position.y = Math.max(cam.position.y, ground(cam.position.x, cam.position.z) + 0.3);
   if (dist < 0.25) av.g.visible = false;
-  cam.lookAt(eye.x + f.x * aim, eye.y + f.y * aim, eye.z + f.z * aim);
+  if (own) cam.lookAt(eye.x, eye.y - 0.35 * us, eye.z);
+  else cam.lookAt(eye.x + f.x * aim, eye.y + f.y * aim, eye.z + f.z * aim);
   cam.updateMatrixWorld();
   return true;
 }

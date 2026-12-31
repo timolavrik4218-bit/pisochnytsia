@@ -5,12 +5,11 @@ import { snd } from '../audio/audio.js';
 import { toast } from '../core/dom.js';
 import { addPart, ents, hist, mesh, mkEnt, removeEnt } from './core.js';
 import { addScore } from './sport.js';
-import { walk } from '../game/walk.js';
+import { me as eyeing } from './creatures.js';
 import { holdSlope } from '../world/terrain.js';
 import { MC, UP, world } from '../physics/world.js';
 import { MT } from '../render/materials.js';
 import { puff } from '../render/particles.js';
-import { cam } from '../render/renderer.js';
 
 export function chickVis() {
   const g = new THREE.Group();
@@ -49,7 +48,7 @@ export function chicken(p) {
     if (hop > 0 || Math.abs(b.velocity.y) > 0.6) return;
     hop = 0.7 + Math.random() * 1.6;
     let a = Math.random() * 6.28;
-    const me = walk ? walk.b.position : cam.position,
+    const me = eyeing(),
       dx = b.position.x - me.x,
       dz = b.position.z - me.z;
     if (Math.hypot(dx, dz) < 4) a = Math.atan2(dz, dx) + (Math.random() - 0.5);
@@ -107,14 +106,14 @@ export function robot(p) {
   };
   e.tick = (dt) => {
     lt.material.color.setHex(e.follow ? 0x34c759 : 0xff9f0a);
-    const me = walk ? walk.b.position : cam.position,
+    const me = eyeing(),
       dx = me.x - b.position.x,
       dz = me.z - b.position.z,
       d = Math.hypot(dx, dz),
       v = b.velocity;
     let tx = 0,
       tz = 0;
-    if (e.follow && d > 3) {
+    if (e.follow && d > 3 && d < 1e4) {
       const s = Math.min(5, (d - 3) * 1.5);
       tx = (dx / d) * s;
       tz = (dz / d) * s;
@@ -172,7 +171,7 @@ export function slime(p, lvl) {
     g.scale.y += (1 - g.scale.y) * Math.min(1, dt * 8);
     if (hop > 0 || Math.abs(b.velocity.y) > 0.5) return;
     hop = 0.9 + (Math.random() * 1.2) / lvl;
-    const tg = walk ? walk.b.position : cam.position;
+    const tg = eyeing();
     let dx = tg.x - b.position.x,
       dz = tg.z - b.position.z;
     const d = Math.hypot(dx, dz) || 1;
@@ -303,7 +302,7 @@ export function dog(p) {
     }
     if (!tg) {
       e.chase = null;
-      tg = walk ? walk.b.position : cam.position;
+      tg = eyeing();
     }
     const dx = tg.x - b.position.x,
       dz = tg.z - b.position.z,
@@ -312,7 +311,7 @@ export function dog(p) {
       v = b.velocity;
     let tx = 0,
       tz = 0;
-    if (d > want) {
+    if (d > want && d < 1e4) {
       const sp = Math.min(run ? 8 : 5, (d - want) * 2);
       tx = (dx / d) * sp;
       tz = (dz / d) * sp;

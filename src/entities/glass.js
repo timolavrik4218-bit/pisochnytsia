@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { CANNON } from '../physics/cannon.js';
 import { S } from '../core/state.js';
+import { SET } from '../core/settings.js';
 import { snd } from '../audio/audio.js';
 import { toast } from '../core/dom.js';
 import { addPart, ents, hist, mesh, mkEnt, removeEnt } from './core.js';
@@ -224,7 +225,7 @@ export function joinGlass() {
 
 // Удар по склу силою n. Звичайне б'ється одразу, міцне тріскається.
 export function glassHit(e, n, at) {
-  if (!e.glass || e.remote || e.dead || e.shatter || !(n > 0) || e.max === Infinity) return;
+  if (!e.glass || e.remote || e.dead || e.shatter || !(n > 0) || e.max === Infinity || SET.hardGlass) return;
   if (!e.max || (e.hp -= n) <= 0) {
     e.shatter = true;
     return;
