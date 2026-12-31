@@ -168,9 +168,12 @@
   <label class="set">Музика<input type="range" id="sMus" min="0" max="100" step="5"><output id="oMus"></output></label>
   <h3>Свій набір звуків</h3>
   <p id="packInfo"></p>
-  <div class="row"><button class="pill" id="bPack">Завантажити набір</button><button class="pill" id="bPackOff">Повернути стандартні</button></div>
-  <input type="file" id="fPack" accept=".zip,application/zip,audio/*" multiple hidden>
-  <p>Вибери zip або окремі звуки з назвами на кшталт jump, stepGrass1, loop-rain, music-day, music-night, music-mission, music-menu. Набір грає лише на цьому пристрої: друзі його не чують.</p>
+  <div class="row"><button class="pill" id="bPack">Завантажити набір</button><button class="pill" id="bNames">Список назв</button><button class="pill" id="bPackOff">Заводські звуки</button></div>
+  <input type="file" id="fPack" multiple hidden>
+  <p>Набір — це zip або окремі файли з назвами зі списку. Він грає лише на цьому пристрої: друзі його не чують.</p>
+  <h3>Призначити звуки вручну</h3>
+  <p>Тут файл може називатися як завгодно. Вибереш кілька — гра братиме їх навмання.</p>
+  <div id="sndList"></div>
   </section>
   <section data-tab="Керування">
   <h3>Керування</h3>

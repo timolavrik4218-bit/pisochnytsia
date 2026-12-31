@@ -124,17 +124,22 @@ function ring(buf) {
   return b;
 }
 
+const cooked = new WeakMap(); // файл → готовий звук, щоб заміна одного не перечитувала весь набір
+
 // Замінює звуки гри своїми: [[назва, Blob], …]. Порожній список повертає стандартні. Повертає файли, які не розкодувалися.
 export async function setOwn(list) {
   const got = new Map();
   const bad = new Set();
   for (const [name, blob] of list) {
     try {
-      const b = await decode(await blob.arrayBuffer()),
-        loop = name.startsWith('loop-');
-      level(b, loop ? 0.18 : 0.25);
+      if (!cooked.has(blob)) {
+        const b = await decode(await blob.arrayBuffer()),
+          loop = name.startsWith('loop-');
+        level(b, loop ? 0.18 : 0.25);
+        cooked.set(blob, loop ? ring(b) : b);
+      }
       if (!got.has(name)) got.set(name, []);
-      got.get(name).push(loop ? ring(b) : b);
+      got.get(name).push(cooked.get(blob));
     } catch (e) {
       bad.add(blob);
     }
@@ -276,6 +281,35 @@ function watchdog() {
 }
 
 export const audioState = () => ({ files: bufs.size, own: Object.fromEntries([...own].map(([k, v]) => [k, v.length])), voices, loops: [...loops.keys()], last: Object.fromEntries(last), state: AC && AC.state });
+
+// Прослухати звук у меню: петлю — кілька секунд. Каже, чи вийшло.
+let trial = null;
+
+export function preview(name) {
+  const mine = own.get(name),
+    buf = mine ? mine[(Math.random() * mine.length) | 0] : bufs.get(BANK[name] ? name + (1 + ((Math.random() * BANK[name]) | 0)) : name);
+  if (!AC || !buf) return false;
+  try {
+    if (trial) trial.stop();
+  } catch (e) {}
+  const s = (trial = AC.createBufferSource()),
+    g = AC.createGain(),
+    t = AC.currentTime;
+  s.buffer = buf;
+  s.connect(g);
+  g.connect(out);
+  g.gain.value = 0.8;
+  if (name.startsWith('loop-')) {
+    s.loop = true;
+    s.loopStart = 0.1;
+    s.loopEnd = buf.duration - 0.1;
+    g.gain.setValueAtTime(0.8, t + 2.6);
+    g.gain.linearRampToValueAtTime(0, t + 3);
+  }
+  s.start(0, s.loop ? 0.1 : 0);
+  if (s.loop) s.stop(t + 3);
+  return true;
+}
 
 /* Готові сполучення */
 

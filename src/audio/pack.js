@@ -1,7 +1,5 @@
 // Свій набір звуків гравця. Файли лежать лише в IndexedDB цього браузера: ні на сайт, ні до друзів вони не йдуть.
-import { BANK, LOOPS } from './bank.js';
-
-export const TRACKS = ['music-day', 'music-night', 'music-mission', 'music-menu'];
+import { NAMES } from './names.js';
 
 const EXT = /\.(mp3|ogg|oga|wav|m4a|aac|flac|opus|webm)$/i,
   MAX = 150e6; // байтів на весь набір
@@ -72,7 +70,7 @@ async function unzip(file) {
 
 /* Назви */
 
-const KNOWN = new Map([...Object.keys(BANK), ...LOOPS.map((l) => 'loop-' + l), ...TRACKS].map((k) => [k.toLowerCase(), k]));
+const KNOWN = new Map(NAMES.map((k) => [k.toLowerCase(), k]));
 
 // «sounds/stepGrass2.ogg» → stepGrass. Невідомі назви → null.
 export function keyOf(path) {
@@ -80,18 +78,23 @@ export function keyOf(path) {
   return KNOWN.get(n) || KNOWN.get(n.replace(/[ _-]*\(?\d+\)?$/, '')) || null;
 }
 
-// Вибрані файли (zip чи окремі звуки) → { list: [[назва, Blob], …], skipped }.
+// Файли з будь-якими назвами для одного звуку: [[name, Blob], …] або null, якщо це не звуки.
+export function asFiles(name, files) {
+  const l = files.filter((f) => EXT.test(f.name) || /^audio\//.test(f.type));
+  if (!l.length || l.reduce((s, f) => s + f.size, 0) > MAX) return null;
+  return l.map((f) => [name, new Blob([f])]);
+}
+
+// Вибрані файли (zip чи окремі звуки зі знайомими назвами) → [[назва, Blob], …].
 export async function openFiles(files) {
   const list = [];
-  let skipped = 0,
-    total = 0;
+  let total = 0;
   for (const f of files) {
     if (/\.zip$/i.test(f.name) || /zip/.test(f.type)) {
       for (const [n, b] of await unzip(f)) list.push([keyOf(n), new Blob([b])]);
     } else if (EXT.test(f.name) && keyOf(f.name)) list.push([keyOf(f.name), new Blob([f])]);
-    else skipped++;
   }
   for (const [, b] of list) total += b.size;
   if (total > MAX) throw new Error('size');
-  return { list, skipped };
+  return list;
 }

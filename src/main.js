@@ -23,6 +23,7 @@ import { renderMats } from './ui/build-bar.js';
 import { renderHot } from './ui/hotbar.js';
 import { makeIcons } from './ui/icons.js';
 import { applyView } from './ui/menu.js';
+import { initSounds } from './ui/sounds.js';
 import { setMap } from './world/map.js';
 import { initForest } from './world/forest.js';
 import { init as initEvents } from './world/events.js';
@@ -46,6 +47,7 @@ initColor();
 initRoom();
 initQuality();
 initSound();
+initSounds();
 
 initForest();
 makeIcons(SP);
