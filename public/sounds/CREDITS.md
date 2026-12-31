@@ -1,6 +1,6 @@
 # Звуки гри
 
-Усі файли мають ліцензію CC0 1.0: їх можна вільно використовувати й змінювати, навіть без підпису.
+Усі файли мають ліцензію CC0 1.0 (синтезовані для гри — теж): їх можна вільно використовувати й змінювати, навіть без підпису.
 Узято зі збірки [free-sfx-library](https://github.com/Robj1925/free-sfx-library). Звуки обрізано, вирівняно за гучністю й перекодовано в MP3.
 
 | Файл | Автор або набір | Оригінал у збірці |
@@ -24,6 +24,9 @@
 | cannon1.mp3 | 25-CC0-bang-sfx | `sounds/lavender-cc0-sounds/25-CC0-bang-sfx/cannon_01.ogg` |
 | cannon2.mp3 | 25-CC0-bang-sfx | `sounds/lavender-cc0-sounds/25-CC0-bang-sfx/cannon_02.ogg` |
 | cannon3.mp3 | 25-CC0-bang-sfx | `sounds/lavender-cc0-sounds/25-CC0-bang-sfx/cannon_03.ogg` |
+| cat1.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/creature/cat-meow-1.ogg` |
+| cat2.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/creature/cat-meow-2.ogg` |
+| cat3.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/creature/cat-meow-3.ogg` |
 | chat1.mp3 | Wyzowl, SFX Kit | `sounds/sfx-kit/notifications/notification-message-in-soft.wav` |
 | cheer1.mp3 | Soundza, soundkit | `sounds/soundkit/sfx/crowd-clapping.wav` |
 | chick1.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/creature/chirp-1.ogg` |
@@ -34,6 +37,8 @@
 | click2.mp3 | Wyzowl, SFX Kit | `sounds/sfx-kit/interface/click-button-medium.wav` |
 | close1.mp3 | Kenney (kenney.nl) | `sounds/lavender-cc0-sounds/kenney_interfacesounds/Audio/close_001.ogg` |
 | copy1.mp3 | Wyzowl, SFX Kit | `sounds/sfx-kit/digital/digital-scan-subtle.wav` |
+| cow1.mp3 | синтезовано для цієї гри | — |
+| cow2.mp3 | синтезовано для цієї гри | — |
 | dig1.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/farm/dig-1.ogg` |
 | dig2.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/farm/dig-2.ogg` |
 | dig3.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/farm/dig-3.ogg` |
@@ -43,6 +48,7 @@
 | doorClose1.mp3 | Kenney (kenney.nl) | `sounds/lavender-cc0-sounds/kenney_rpgaudio/Audio/doorClose_1.ogg` |
 | doorOpen1.mp3 | Kenney (kenney.nl) | `sounds/lavender-cc0-sounds/kenney_rpgaudio/Audio/doorOpen_1.ogg` |
 | drop1.mp3 | Wyzowl, SFX Kit | `sounds/sfx-kit/pops/pop-large-out.wav` |
+| drum1.mp3 | синтезовано для цієї гри | — |
 | engineStart1.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/vehicle/engine-start-1.ogg` |
 | fail1.mp3 | Wyzowl, SFX Kit | `sounds/sfx-kit/digital/digital-denied.wav` |
 | firework1.mp3 | 25-CC0-bang-sfx | `sounds/lavender-cc0-sounds/25-CC0-bang-sfx/fw_01.ogg` |
@@ -152,6 +158,7 @@
 | mine4.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/farm/pickaxe-mine-4.ogg` |
 | nitro1.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/vehicle/boost-1.ogg` |
 | no1.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/scifi/access-denied-1.ogg` |
+| note1.mp3 | синтезовано для цієї гри | — |
 | nuke1.mp3 | Wyzowl, SFX Kit | `sounds/sfx-kit/cinematic-hits/cinematic-thunder-massive.wav` |
 | ok1.mp3 | Kenney (kenney.nl) | `sounds/lavender-cc0-sounds/kenney_interfacesounds/Audio/confirmation_001.ogg` |
 | open1.mp3 | Kenney (kenney.nl) | `sounds/lavender-cc0-sounds/kenney_interfacesounds/Audio/open_001.ogg` |
@@ -172,6 +179,8 @@
 | powerUp1.mp3 | Wyzowl, SFX Kit | `sounds/sfx-kit/digital/digital-power-up.wav` |
 | push1.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/world/whoosh-1.ogg` |
 | push2.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/world/whoosh-2.ogg` |
+| quack1.mp3 | синтезовано для цієї гри | — |
+| quack2.mp3 | синтезовано для цієї гри | — |
 | remove1.mp3 | Wyzowl, SFX Kit | `sounds/sfx-kit/pops/pop-medium-bubble.wav` |
 | remove2.mp3 | Wyzowl, SFX Kit | `sounds/sfx-kit/pops/pop-large-bubble.wav` |
 | robot1.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/scifi/robot-chatter-1.ogg` |
@@ -234,6 +243,7 @@
 | switchOn2.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/mechanic/button-2.ogg` |
 | throw1.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/world/toss-1.ogg` |
 | throw2.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/world/toss-2.ogg` |
+| thunder1.mp3 | 100-cc0-sfx-2 | `sounds/lavender-cc0-sounds/100-cc0-sfx-2/sfx100v2_thunder_01.ogg` |
 | treeFall1.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/farm/tree-fall-1.ogg` |
 | treeFall2.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/farm/tree-fall-2.ogg` |
 | unlink1.mp3 | Kenney (kenney.nl) | `sounds/lavender-cc0-sounds/kenney_rpgaudio/Audio/chop.ogg` |
@@ -242,3 +252,8 @@
 | weld1.mp3 | Wyzowl, SFX Kit | `sounds/sfx-kit/digital/digital-static.wav` |
 | win1.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/powerup/level-up-1.ogg` |
 | win2.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/powerup/level-up-2.ogg` |
+| zap1.mp3 | синтезовано для цієї гри | — |
+| zap2.mp3 | синтезовано для цієї гри | — |
+| zombie1.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/creature/zombie-groan-1.ogg` |
+| zombie2.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/creature/zombie-groan-2.ogg` |
+| zombie3.mp3 | Maximilian Feix, plinkfx | `sounds/plinkfx/creature/zombie-groan-3.ogg` |

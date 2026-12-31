@@ -262,7 +262,7 @@ function feet(id, x, y, z, yaw, dt) {
   s.x = x;
   s.z = z;
   s.d += m;
-  const go = m / dt > 0.4,
+  const go = m / (dt || 1) > 0.4,
     side = Math.floor(s.d / 0.7) % 2 ? 1 : -1,
     v = go ? { x: (dx / m) * 2, z: (dz / m) * 2 } : none;
   if (go && side !== s.side && y < 0.4 && snowTop())

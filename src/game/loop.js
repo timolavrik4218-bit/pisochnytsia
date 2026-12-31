@@ -16,7 +16,12 @@ import { popEnt } from '../entities/props.js';
 import { boomEnt, iced } from './explosions.js';
 import { jetTick } from './jetpack.js';
 import { flyThrough, portalsTick } from './portals.js';
+import { jumpK, movesOff, movesTick, setAim, thirdIn, thirdOut, touchWall, walkK } from './moves.js';
+import { tempo } from './tempo.js';
 import { walk } from './walk.js';
+import { auroraTick } from '../render/aurora.js';
+import { scanTick } from '../tools/more-tools.js';
+import { overlayTick, photoTick } from '../ui/overlay.js';
 import { mission, renderMsHud } from '../missions/missions.js';
 import { MP, mpContacts, mpPlayers, mpTick } from '../multiplayer/room.js';
 import { LIVE } from '../multiplayer/sync.js';
@@ -90,7 +95,8 @@ export function frame(now) {
     return;
   }
   const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)) || 0.016,
-    pdt = dt * (SET.slow ? 0.3 : 1);
+    pace = tempo(),
+    pdt = dt * pace;
   last = now;
   fpsT += dt;
   fpsN++;
@@ -113,8 +119,10 @@ export function frame(now) {
   if (kb.KeyS || kb.ArrowDown) jy = -1;
   if (kb.KeyA || kb.ArrowLeft) jx = -1;
   if (kb.KeyD || kb.ArrowRight) jx = 1;
-  const kUp = keys.tup || kb.Space,
-    kDn = keys.tdn || kb.ShiftLeft || kb.KeyC;
+  const halt = pace === 0 && walk && !S.ctl; // у паузі пішки не ходимо, лише роздивляємося
+  if (halt) jx = jy = 0;
+  const kUp = !halt && (keys.tup || kb.Space),
+    kDn = !halt && (keys.tdn || kb.ShiftLeft || kb.KeyC);
   joy.x = jx;
   joy.y = jy;
   keys.up = kUp;
@@ -125,14 +133,14 @@ export function frame(now) {
       us = world.gravity.y <= 0 ? 1 : -1,
       ice = walk.iceT > 0,
       wade = 1 - Math.min(0.5, snowAhead(b, 0.45) * 1.1), // у глибокому снігу важче
-      spd = walk.frozenT > 0 ? 0 : (kb.ShiftLeft || kb.ShiftRight ? 9 : 5.5) * wade,
+      spd = walk.frozenT > 0 ? 0 : (kb.ShiftLeft || kb.ShiftRight ? 9 : 5.5) * wade * walkK(),
       tx = (-Math.sin(S.yaw) * jy + Math.cos(S.yaw) * jx) * spd,
       tz = (-Math.cos(S.yaw) * jy - Math.sin(S.yaw) * jx) * spd,
       gr = walk.gT > 0,
       // На втоптаній замерзлій стежці ноги роз'їжджаються.
       glaze = gr && b.position.y - 0.4 - ground(b.position.x, b.position.z) < 0.3 ? iceAt(b.position.x, b.position.z) : 0,
       // Розігнався порталом: у повітрі швидкість майже не гасне.
-      ac = ice ? 0.018 : gr ? 0.25 - 0.235 * glaze : Math.hypot(v.x, v.z) > 10 ? 0.006 : 0.06;
+      ac = walk.slip > 0 ? 0.004 : ice ? 0.018 : gr ? 0.25 - 0.235 * glaze : Math.hypot(v.x, v.z) > Math.max(10, spd * 1.05) ? 0.006 : 0.06;
     const was = v.clone();
     v.x += (tx - v.x) * ac;
     v.z += (tz - v.z) * ac;
@@ -150,13 +158,14 @@ export function frame(now) {
     if (walk.frozenT > 0) walk.frozenT -= dt;
     walk.jcd -= dt;
     if (kUp && gr && walk.jcd <= 0) {
-      v.y = 6.5 * us;
+      v.y = 6.5 * us * Math.sqrt(jumpK());
       walk.jcd = 0.35;
       snd('jump', { vol: 0.35 });
       walk.gT = 0;
     }
     if (kUp && performance.now() - (walk.wet || 0) < 200) v.y = Math.min(v.y + 18 * dt, 4);
     jetTick(walk, dt, { up: kUp, down: keys.tdn || kb.KeyC, turbo: kb.ShiftLeft || kb.ShiftRight, us });
+    if (pdt) movesTick(pdt, { jx, jy, up: kUp });
     if (S.grab && walk.gT <= 0) {
       const dv = new THREE.Vector3(v.x - was.x, v.y - was.y, v.z - was.z),
         n = dv.length();
@@ -245,7 +254,8 @@ export function frame(now) {
       iced.splice(i, 1);
     }
   }
-  if (mission) {
+  if (!walk || S.ctl) movesOff();
+  if (mission && pace) {
     mission.t += dt;
     mission.M.tick(mission, dt);
     S.msHudT -= dt;
@@ -254,7 +264,7 @@ export function frame(now) {
       renderMsHud();
     }
   }
-  for (let i = evts.length - 1; i >= 0; i--) {
+  for (let i = pace ? evts.length - 1 : -1; i >= 0; i--) {
     const ev = evts[i];
     ev.t -= dt;
     ev.f(pdt);
@@ -303,13 +313,17 @@ export function frame(now) {
     }
   }
   portalsTick(dt);
-  world.step(1 / 60, pdt, 3);
+  if (pdt) world.step(1 / 60, pdt, pace > 1 ? 6 : 3);
   mpContacts(world.contacts);
   if (walk) {
     const us = world.gravity.y <= 0 ? 1 : -1;
     for (const c of world.contacts) {
       const under = c.bi === walk.b && -c.ni.y * us > 0.5 ? c.bj : c.bj === walk.b && c.ni.y * us > 0.5 ? c.bi : null;
-      if (!under) continue;
+      if (!under) {
+        const side = c.bi === walk.b ? 1 : c.bj === walk.b ? -1 : 0;
+        if (side && Math.abs(c.ni.y) < 0.5 && (side > 0 ? c.bj : c.bi).collisionResponse !== false) touchWall({ x: -c.ni.x * side, z: -c.ni.z * side });
+        continue;
+      }
       walk.gT = 0.12;
       walk.on = under;
     }
@@ -523,6 +537,7 @@ export function frame(now) {
     let t = '';
     if (!S.ctl) {
       const h = hitAt(innerWidth / 2, innerHeight / 2);
+      setAim(h.distance);
       if (h.ent && h.distance < 40)
         t = h.ent.kind + (h.ent.fire > 0 ? ' · горить' : '') + (h.ent.nograv ? ' · невагомий' : '') + (h.ent.info && h.ent.info() ? ' · ' + h.ent.info() : '');
       else if (h.wild != null && h.distance < 40) t = wildName(h.wild);
@@ -535,6 +550,7 @@ export function frame(now) {
     cam.position.y += (Math.random() - 0.5) * S.shake;
     S.shake *= 0.88;
   }
+  const side = thirdIn(dt);
   const cx = Math.round(cam.position.x / 8) * 8,
     cz = Math.round(cam.position.z / 8) * 8,
     cy = Math.round(ground(cx, cz));
@@ -553,6 +569,9 @@ export function frame(now) {
       applyEnv(cycEnv(S.cycT));
     }
   }
+  auroraTick(dt);
+  overlayTick(dt);
+  scanTick(dt);
   portalSights();
   forestTick(pdt);
   grassTick(pdt);
@@ -561,5 +580,7 @@ export function frame(now) {
   paceTick();
   portalDraw();
   R.render(scene, cam);
+  photoTick();
+  if (side) thirdOut();
   requestAnimationFrame(frame);
 }

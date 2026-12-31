@@ -21,8 +21,9 @@ export const nearChunks = () => (viewChunks() > 10 ? 6 : viewChunks());
 
 // Туман закінчується там, де чанки точно вже завантажені, тому їхньої появи не видно.
 export const fogFar = () => {
-  const far = viewChunks() * CHUNK - 2;
-  return SET.weather ? Math.min(110, far) : far;
+  const far = viewChunks() * CHUNK - 2,
+    k = SET.fogK > 0 ? 1 - Math.min(90, SET.fogK) / 100 : 1; // густіший туман із меню
+  return Math.max(12, (SET.weather ? Math.min(110, far) : far) * k);
 };
 
 export const fogNear = () => (SET.weather ? Math.min(70, fogFar() * 0.63) : fogFar() * 0.37);

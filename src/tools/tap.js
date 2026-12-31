@@ -8,7 +8,7 @@ import { toast } from '../core/dom.js';
 import { hitAt } from '../core/raycast.js';
 import { makeBlock } from '../entities/blocks.js';
 import { place, sit } from '../entities/catalog.js';
-import { V, ents, removeEnt } from '../entities/core.js';
+import { V, ents, maxEnts, removeEnt } from '../entities/core.js';
 import { grenade, rocket } from '../entities/explosives.js';
 import { addThr, applyPaint, setFire, setFrozen } from '../entities/modifiers.js';
 import { walk } from '../game/walk.js';
@@ -29,9 +29,12 @@ import { snowRay } from '../world/snow.js';
 import { ground } from '../world/terrain.js';
 import { bindTap, makeClamp } from './remote.js';
 import { makeAxle, tryRig } from '../vehicles/rig.js';
+import { cloneEnt } from '../entities/clone.js';
+import { met } from '../game/progress.js';
+import { isMore, runMore } from './more-tools.js';
 
 function spawn(d, x, y) {
-  if (ents.length >= 160) {
+  if (ents.length >= maxEnts()) {
     toast('Забагато предметів. Прибери щось.');
     return;
   }
@@ -57,6 +60,7 @@ function spawn(d, x, y) {
       e.sid = d.id;
       sit(e, p);
     }
+    met(d.name);
   } catch (err) {
     toast('Помилка спавну: ' + err.message);
   }
@@ -64,7 +68,7 @@ function spawn(d, x, y) {
 
 // Ці інструменти перетворюють рослину лісу на звичайний предмет.
 const WAKE = new Set(
-  'rope spring weld clamp axle balloon push gravgun antigrav fire thr copy paint freeze remove'.split(' '),
+  'rope spring weld clamp axle balloon push gravgun antigrav fire thr copy paint freeze remove wand upright multi scan'.split(' '),
 );
 
 // Дія з предметом: сісти за кермо, увімкнути, підпалити гніт.
@@ -109,7 +113,7 @@ export function tap(x, y) {
       h.part = 0;
     }
   }
-  if (h.ent && o.id !== 'copy' && o.id !== 'teleport' && o.id !== 'remote')
+  if (h.ent && !['copy', 'multi', 'scan', 'ruler', 'hook'].includes(o.id) && o.id !== 'teleport' && o.id !== 'remote')
     mpClaim(h.ent, ['rope', 'spring', 'weld', 'clamp', 'axle', 'balloon'].includes(o.id));
   if (o.onTap) {
     try {
@@ -120,6 +124,10 @@ export function tap(x, y) {
     return;
   }
   const tool = o.id;
+  if (isMore(tool)) {
+    runMore(tool, h);
+    return;
+  }
   if (tool === 'launcher') {
     const d = h.dir;
     snd('rocket', { vol: 0.8 });
@@ -182,7 +190,7 @@ export function tap(x, y) {
       toast('Торкнись предмета');
       return;
     }
-    if (ents.length >= 160) {
+    if (ents.length >= maxEnts()) {
       toast('Забагато предметів');
       return;
     }
@@ -224,7 +232,7 @@ export function tap(x, y) {
       toast('Торкнись поверхні');
       return;
     }
-    if (ents.length >= 160) {
+    if (ents.length >= maxEnts()) {
       toast('Забагато предметів');
       return;
     }
@@ -349,25 +357,13 @@ export function tap(x, y) {
       toast('Цей предмет не копіюється');
       return;
     }
-    if (ents.length >= 160) {
+    if (ents.length >= maxEnts()) {
       toast('Забагато предметів');
       return;
     }
-    const n = place(e.sid, new CANNON.Vec3(0, 0, 0));
-    if (!n || !n.parts) return;
     const up = e.plant ? 0 : e.parts.length > 1 ? 2.6 : 1.6,
       aside = e.plant ? (e.plant.k === 'bush' ? 1.6 : 4) : 0;
-    if (e.plant && !e.parts[0].frozen) setFrozen(n.parts[0], false);
-    n.parts.forEach((p, i) => {
-      const o = e.parts[i] || e.parts[0];
-      p.body.position.set(o.body.position.x + aside, o.body.position.y + up, o.body.position.z);
-      p.body.quaternion.copy(o.body.quaternion);
-      p.body.wakeUp();
-    });
-    if (e.paint) {
-      n.paint = e.paint;
-      applyPaint(n);
-    }
+    if (!cloneEnt(e, aside, up, 0)) return;
     snd('copy', { vol: 0.5 });
     toast('Скопійовано: ' + e.kind);
     return;

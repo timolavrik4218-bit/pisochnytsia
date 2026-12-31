@@ -217,6 +217,12 @@ export function init() {
       renderInv();
       $('#invSheet .pane').scrollTop = 0;
     };
+  $('#bLuck').onclick = () => {
+    const l = SP.filter((o) => !hot.some((s) => s && s.t === 'item' && s.id === o.id)),
+      o = l[(Math.random() * l.length) | 0];
+    choose('item', o);
+    toast('Випало: ' + o.name);
+  };
   $('#invFind').oninput = renderInv;
   $('#invFind').onkeydown = (ev) => {
     if (ev.key !== 'Enter') return;

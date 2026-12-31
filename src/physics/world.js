@@ -1,5 +1,6 @@
 // Фізичний світ і контактні матеріали.
 import { CANNON } from './cannon.js';
+import { SET } from '../core/settings.js';
 
 export const world = new CANNON.World();
 
@@ -31,5 +32,18 @@ world.addContactMaterial(new CANNON.ContactMaterial(MC, MB, { friction: 0, resti
 export const MI = new CANNON.Material('i');
 
 for (const m of [M0, MB, MC]) world.addContactMaterial(new CANNON.ContactMaterial(MI, m, { friction: m === MC ? 0 : 0.015, restitution: 0.1 }));
+
+// Пружність і тертя з меню. Гравця (MC) тертя не стосується, інакше він чіплявся б за стіни.
+const usual = world.contactmaterials.map((c) => [c, c.friction, c.restitution]);
+
+export function setPhys() {
+  const f = Number.isFinite(SET.fric) ? SET.fric / 100 : 1,
+    b = Number.isFinite(SET.bounce) ? SET.bounce / 100 : 0.15;
+  for (const [c, fr, re] of usual) {
+    if (c.materials.includes(MC)) continue;
+    c.friction = fr * f;
+    c.restitution = Math.max(0, Math.min(1, b <= 0.15 ? (re * b) / 0.15 : re + ((1 - re) * (b - 0.15)) / 0.85));
+  }
+}
 
 export const UP = new CANNON.Vec3(0, 1, 0);

@@ -7,6 +7,8 @@ import { ents, removeEnt } from '../entities/core.js';
 import { grenade } from '../entities/explosives.js';
 import { setFire, setFrozen } from '../entities/modifiers.js';
 import { glassHit } from '../entities/glass.js';
+import { SET } from '../core/settings.js';
+import { bump } from './progress.js';
 import { walk } from './walk.js';
 import { MP, mpEmit, r2 } from '../multiplayer/room.js';
 import { Glow } from '../render/lights.js';
@@ -20,6 +22,9 @@ import { drape, ground } from '../world/terrain.js';
 
 export function explode(p, power) {
   power = power || 1;
+  // Сила з меню. Цар-бомбу (понад 4) не міняємо, а чужий вибух уже помножив його власник.
+  if (!MP.applying && power <= 4 && SET.boom > 0) power = Math.min(4, power * SET.boom);
+  bump('boom');
   if (MP.on && !MP.applying) mpEmit('boom', { p: [r2(p.x), r2(p.y), r2(p.z)], w: power });
   const r = 6 * power;
   grassBlast(p, power);
@@ -47,6 +52,7 @@ export function explode(p, power) {
     if (e.balloon && near < r) e.pop = true;
     if (e.explosive && !e.boomT && near < r * 0.8) e.boomT = 0.1 + Math.random() * 0.2;
     if (e.glass && near < r) glassHit(e, power * (1 - near / r) * 60);
+    if (e.hurt && near < r * 0.9) e.hurt(power * (1 - near / r) * 10);
     if (e.slime && near < r * 0.7) e.split = true;
     if (!e.fire && !e.burnt && near < r * 0.45 && e.parts[0].mass > 0 && Math.random() < 0.3) setFire(e);
     if (e.fuse == null && (e.kind === 'Бомба' || e.dyn || e.nuke || e.grenade || e.cluster) && near < r * 0.6)

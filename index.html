@@ -31,6 +31,9 @@
 <div id="free">Клацни, щоб керувати мишею · Esc звільняє курсор</div>
 <div id="clog" aria-live="polite"></div>
 <input type="text" id="chat" maxlength="140" placeholder="Повідомлення. Enter — надіслати" autocomplete="off">
+<div id="hud"></div>
+<div id="scan" hidden></div>
+<div id="qk"><button id="qView">Вигляд</button><button id="qPara">Парашут</button><button id="qDash">Ривок</button></div>
 <div id="legend">
   <div><kbd>WASD</kbd> рух</div>
   <div><kbd>Пробіл</kbd> <kbd>Shift</kbd> вгору, вниз</div>
@@ -42,6 +45,8 @@
   <div><kbd>Z</kbd> скасувати <kbd>G</kbd> ліхтарик</div>
   <div><kbd>T</kbd> чат <kbd>B</kbd> шейдер <kbd>H</kbd> сховати це</div>
   <div><kbd>Пробіл</kbd> джетпак <kbd>C</kbd> зависнути</div>
+  <div><kbd>Q</kbd> ривок <kbd>X</kbd> парашут <kbd>V</kbd> вигляд</div>
+  <div><kbd>P</kbd> пауза <kbd>I</kbd> мапа <kbd>O</kbd> знімок <kbd>N</kbd> місце</div>
   <div><kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd> кнопки пульта</div>
 </div>
 <div id="hint"></div>
@@ -64,6 +69,7 @@
   <div class="head">
     <div class="tabs"><button class="pill on" id="tItems">Предмети</button><button class="pill" id="tTools">Інструменти</button></div>
     <input type="search" id="invFind" placeholder="Пошук" aria-label="Пошук в інвентарі" autocomplete="off" enterkeyhint="done">
+    <button class="pill" id="bLuck">Навмання</button>
     <button class="pill" id="bClear">Прибрати все</button>
     <button class="pill sq" id="bCloseI" aria-label="Закрити інвентар"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   </div>
@@ -90,8 +96,15 @@
   <div id="saves"></div>
   <p>Гра сама запам'ятовує сцену й твоє місце в ній, тож наступного разу відкриється так само. Сцену друга, до якого ти заходиш, вона не зберігає. Збереження лежать лише в цьому браузері.</p>
   <div class="row"><button class="pill" id="autoReset">Почати спочатку</button></div>
+  <h3>Готові сцени</h3>
+  <div class="row" id="scRow"></div>
+  <p>З’являються просто перед тобою. «Скасувати» прибирає сцену цілком.</p>
+  <h3>Місця</h3>
+  <div id="marks"></div>
   <h3>Мапа</h3>
   <div class="row" id="mapRow"></div>
+  <h3>Межа предметів</h3>
+  <div class="row" id="limRow"></div>
   <h3>Усі предмети</h3>
   <div class="row"><button class="pill" id="mClear">Прибрати все</button><button class="pill" id="aFreeze">Заморозити все</button><button class="pill" id="aThaw">Розморозити все</button><button class="pill" id="aFire">Загасити вогонь</button></div>
   </section>
@@ -108,8 +121,11 @@
   <label class="set">Глибина снігу<input type="range" id="sSnow"><output id="oSnow"></output></label>
   <div class="row"><button class="pill" id="snFill">Засипати снігом</button><button class="pill" id="snClear">Прибрати сніг</button></div>
   <p>Поки йде сніг, він накопичується. У ясну погоду лежить, від дощу й вогню тане. Де ходите й катаєтеся, він утрамбовується й замерзає: стає слизько.</p>
+  <label class="set">Густота туману<input type="range" id="sFogk"><output id="oFogk"></output></label>
   <h3>Час доби</h3>
   <div class="row" id="todRow"></div>
+  <h3>Полярне сяйво</h3>
+  <div class="row" id="auRow"></div>
   </section>
   <section data-tab="Фізика">
   <h3>Сила тяжіння</h3>
@@ -121,6 +137,23 @@
   <p>Бак наповнює «Заправка» або «Каністра» (інструмент «Дія»). Стрибни й тримай ▲ чи пробіл, щоб летіти; ▼ або C — зависнути, Shift — турбо.</p>
   <h3>Швидкість часу</h3>
   <div class="row" id="tsRow"></div>
+  <h3>Предмети й вибухи</h3>
+  <label class="set">Пружність<input type="range" id="sBounce"><output id="oBounce"></output></label>
+  <label class="set">Тертя<input type="range" id="sFric"><output id="oFric"></output></label>
+  <label class="set">Сила вибухів<input type="range" id="sBoom"><output id="oBoom"></output></label>
+  <div class="row"><button class="pill" id="phDef">Звичайна фізика</button></div>
+  </section>
+  <section data-tab="Рух">
+  <h3>Пішки</h3>
+  <label class="set">Висота стрибка<input type="range" id="sJump"><output id="oJump"></output></label>
+  <label class="set">Швидкість ходьби<input type="range" id="sWalk"><output id="oWalk"></output></label>
+  <h3>Вигляд</h3>
+  <div class="row" id="thRow"></div>
+  <h3>Лазіння по стінах</h3>
+  <div class="row" id="clRow"></div>
+  <h3>Парашут відкривається сам</h3>
+  <div class="row" id="paRow"></div>
+  <p>Ривок — Q або двічі торкнись джойстика. Парашут — X або кнопка «Парашут» у повітрі.</p>
   </section>
   <section data-tab="Природа">
   <h3>Трава</h3>
@@ -156,11 +189,18 @@
   <h3>Обмеження FPS</h3>
   <div class="row" id="capRow"></div>
   <p>Менше кадрів — менше гріється пристрій і довше тримає батарея. Вище за частоту екрана FPS не підніметься.</p>
+  <h3>Мінімапа</h3>
+  <div class="row" id="miRow"></div>
+  <h3>Швидкість, висота, напрям</h3>
+  <div class="row" id="huRow"></div>
+  <h3>Приціл</h3>
+  <div class="row" id="crRow"></div>
+  <div class="row" id="ccRow"></div>
   <h3>Екран</h3>
   <label class="set">Поле зору<input type="range" id="sFov" min="50" max="95" step="1"><output id="oFov"></output></label>
   <label class="set chk"><input type="checkbox" id="sFps"> Показувати FPS</label>
   <h3>Режим фото</h3>
-  <div class="row"><button class="pill" id="bPhoto">Сховати інтерфейс</button></div>
+  <div class="row"><button class="pill" id="bPhoto">Сховати інтерфейс</button><button class="pill" id="bShot">Зберегти знімок</button></div>
   </section>
   <section data-tab="Звук">
   <h3>Звук</h3>
@@ -185,6 +225,13 @@
   <label class="set">Свій колір<input type="color" id="sCol"></label>
   <p>Цим кольором фарбує інструмент «Фарба». Льодянку, сани й снігохід можна перефарбувати кнопкою «Колір» під час їзди.</p>
   </section>
+  <section data-tab="Досягнення">
+  <h3 id="achN"></h3>
+  <div id="achList"></div>
+  <h3>Статистика</h3>
+  <p id="stats"></p>
+  <div class="row"><button class="pill" id="achReset">Стерти досягнення</button></div>
+  </section>
   <section data-tab="Плагіни">
   <p>Плагіни пишуться на JavaScript і додають нові предмети (вони з'являються в інвентарі), інструменти та логіку. Аддони зі Steam Workshop написані на Lua під рушій Source, тож тут вони не запустяться, але їхню ідею можна переписати як плагін.</p>
   <p>Вантажний дрон, Цар-бомба і Мегагармата вже вбудовані в гру: шукай їх в інвентарі.</p>
@@ -204,6 +251,7 @@
 </div>
 <div id="load">Завантажую рушій фізики й текстури…</div>
 <canvas id="c"></canvas>
+<canvas id="mini" width="300" height="300" role="img" aria-label="Мінімапа"></canvas>
 
 <script type="module" src="/src/main.js"></script>
 </body>

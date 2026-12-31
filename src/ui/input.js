@@ -21,6 +21,9 @@ import { exitCtl } from '../vehicles/control.js';
 import { awaken } from '../world/forest.js';
 import { curTool, selectSlot, stepSlot } from './hotbar.js';
 import { closeSheets, sheetOpen } from './panels.js';
+import { chuteKey, dash, toggleThird } from '../game/moves.js';
+import { pauseKey } from '../game/tempo.js';
+import { markKey, photo, toggleMini } from './overlay.js';
 import { canLock, initPointer, lock, locked } from './pointer.js';
 
 // x, y, up, dn — підсумок із клавіатурою (рахує головний цикл); t* — лише дотики.
@@ -33,6 +36,8 @@ export const kb = {};
 const jb = $('#joy');
 
 const jk = $('#knob');
+
+let joyT = 0;
 
 function jmove(ev) {
   const r = jb.getBoundingClientRect();
@@ -135,12 +140,23 @@ const HOTKEYS = {
   KeyL: () => pressRemote(2),
   KeyR: () => curTool() === 'teleport' && !S.ctl && closePortals(true),
   KeyT: mpChat,
+  KeyQ: dash,
+  KeyX: chuteKey,
+  KeyV: toggleThird,
+  KeyP: pauseKey,
+  KeyI: toggleMini,
+  KeyO: photo,
+  KeyN: markKey,
   Escape: closeSheets,
 };
 
 export function init() {
   jb.addEventListener('pointerdown', (ev) => {
     audioInit();
+    // Двічі торкнулися джойстика — ривок.
+    const now = performance.now();
+    if (now - joyT < 280) dash();
+    joyT = now;
     joy.id = ev.pointerId;
     jb.setPointerCapture(ev.pointerId);
     jmove(ev);

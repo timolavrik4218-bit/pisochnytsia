@@ -18,6 +18,8 @@ import { MT } from '../render/materials.js';
 import { puff } from '../render/particles.js';
 import { mpEmit } from '../multiplayer/room.js';
 import { closeSheets } from '../ui/panels.js';
+import { bump } from '../game/progress.js';
+import { MORE, startMore } from './more-events.js';
 
 export const evts = [];
 
@@ -44,8 +46,8 @@ let blowing = false;
 
 // Хуртовина: густий сніг, сильний вітер, майже нічого не видно. host — той, хто її почав, міняє погоду для всіх.
 export function blizzard(host) {
-  if (blowing) return;
-  blowing = true;
+  if (blowing || S.stormy) return;
+  blowing = S.stormy = true;
   toast('Хуртовина!');
   const wind = SET.wind || 0,
     was = SET.weather || 0;
@@ -65,7 +67,7 @@ export function blizzard(host) {
       if (SET.weather === 2) WX.material.size = 0.14 + 0.1 * k;
       S.shake = Math.max(S.shake, 0.012 * k);
       if (this.t > 0) return;
-      blowing = false;
+      blowing = S.stormy = false;
       setStorm(1);
       uHaze.value = 0;
       // Погоду вертаємо, якщо її за цей час не змінили в меню.
@@ -82,6 +84,11 @@ export function blizzard(host) {
 
 function startEvent(i) {
   closeSheets();
+  bump('event');
+  if (i > 4) {
+    startMore(i - 5);
+    return;
+  }
   const { o } = msFwd();
   if (i === 0) {
     toast('Метеоритний дощ!');
@@ -155,7 +162,7 @@ function startEvent(i) {
 export function init() {
   {
     const el = $('#evRow');
-    ['Метеоритний дощ', 'Землетрус', 'Нашестя курчат', 'Слайм-рейд', 'Хуртовина'].forEach((n, i) => {
+    ['Метеоритний дощ', 'Землетрус', 'Нашестя курчат', 'Слайм-рейд', 'Хуртовина', ...MORE].forEach((n, i) => {
       const b = document.createElement('button');
       b.className = 'pill';
       b.textContent = n;

@@ -1,4 +1,5 @@
 // Реєстр предметів: створення, видалення, базові форми.
+import { SET } from '../core/settings.js';
 import * as THREE from 'three';
 import { CANNON } from '../physics/cannon.js';
 import { S } from '../core/state.js';
@@ -19,6 +20,11 @@ export const pick = [];
 export const hist = [];
 
 export const hooks = [];
+
+// Скільки предметів може стояти одночасно.
+export const LIMITS = [160, 300, 500];
+
+export const maxEnts = () => (LIMITS.includes(SET.maxe) ? SET.maxe : 160);
 
 export const mesh = (geo, m) => new THREE.Mesh(geo, m);
 

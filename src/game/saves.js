@@ -110,6 +110,8 @@ export function restore(sv) {
     const e = place(id, new CANNON.Vec3(0, 0, 0));
     if (!e || !e.parts) return null;
     if (aux && e.setAux) e.setAux(aux);
+    // Прилад лишається вимкненим чи ввімкненим, як його зберегли.
+    if (typeof e.on === 'boolean' && e.saveOn) e.on = on !== 0;
     e.parts.forEach((p, i) => {
       const q = parts[i];
       if (!q) return;

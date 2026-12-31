@@ -391,6 +391,7 @@ body.photo #cross,
 body.photo #look,
 body.photo #score,
 body.photo #mission,
+body.photo :is(#mini, #hud, #scan, #qk),
 body.photo #mats {
   display: none !important;
 }
@@ -1046,7 +1047,7 @@ body.pc .sheet .pill:hover:not(.on, .red, :disabled) {
 }
 
 /* З відкритою панеллю зайве ховається, а повідомлення видно поверх неї. */
-body:has(.sheet.on) :is(#joy, #lift, #reach, #remote, #hint, #mats, #cross, #look, #legend) {
+body:has(.sheet.on) :is(#joy, #lift, #reach, #remote, #hint, #mats, #cross, #look, #legend, #mini, #hud, #scan, #qk) {
   display: none !important;
 }
 #toast {
@@ -1197,4 +1198,145 @@ body.portaling #cross::after {
   top: 13px;
   left: 10px;
   width: 8px;
+}
+
+/* Мінімапа, прилади, сканер, швидкі кнопки ходьби */
+#mini {
+  z-index: 2;
+  position: fixed;
+  right: calc(var(--sr) + 12px);
+  top: calc(var(--st) + 58px);
+  width: 150px;
+  height: 150px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #fff5;
+  pointer-events: none;
+  display: none;
+}
+body.mini #mini {
+  display: block;
+}
+body.mini #jet {
+  right: calc(var(--sr) + 176px);
+}
+#hud {
+  position: fixed;
+  left: calc(var(--sl) + 12px);
+  top: calc(var(--st) + 74px);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  background: #0008;
+  border-radius: 8px;
+  padding: 2px 8px;
+  pointer-events: none;
+  display: none;
+}
+body.hud #hud {
+  display: block;
+}
+#scan {
+  position: fixed;
+  left: calc(var(--sl) + 12px);
+  top: calc(var(--st) + 100px);
+  min-width: 180px;
+  font-size: 13px;
+  background: var(--pan);
+  border-radius: 12px;
+  padding: 8px 12px;
+  pointer-events: none;
+}
+#scan div:first-child {
+  font-weight: 700;
+  color: var(--acc);
+}
+#scan i {
+  font-style: normal;
+  opacity: 0.65;
+  margin-right: 6px;
+}
+#qk {
+  position: fixed;
+  right: calc(var(--sr) + 86px);
+  bottom: calc(var(--sb) + 14px);
+  display: none;
+  gap: 6px;
+}
+body.walking:not(.pc) #qk {
+  display: grid;
+}
+body.drive #qk {
+  display: none !important;
+}
+#qk button {
+  min-height: 34px;
+  padding: 0 10px;
+  border-radius: 11px;
+  background: var(--pan);
+  font-size: 12px;
+  font-weight: 600;
+  touch-action: manipulation;
+}
+#cross::before,
+#cross::after {
+  background: var(--cr, #fff);
+}
+body:not(.portaling) #cross[data-look='1']::before {
+  left: 7px;
+  top: 7px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+}
+body:not(.portaling) #cross:is([data-look='1'], [data-look='2'])::after {
+  display: none;
+}
+body:not(.portaling) #cross[data-look='4']::before,
+body:not(.portaling) #cross[data-look='4']::after {
+  display: none;
+}
+body:not(.portaling) #cross[data-look='2']::before {
+  inset: 0;
+  width: auto;
+  height: auto;
+  background: none;
+  border: 2px solid var(--cr, #fff);
+  border-radius: 50%;
+}
+body:not(.portaling) #cross[data-look='3']::before {
+  background: linear-gradient(var(--cr, #fff) 35%, #0000 35% 65%, var(--cr, #fff) 65%);
+  box-shadow: none;
+}
+body:not(.portaling) #cross[data-look='3']::after {
+  background: linear-gradient(90deg, var(--cr, #fff) 35%, #0000 35% 65%, var(--cr, #fff) 65%);
+  box-shadow: none;
+}
+#achList {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 8px;
+}
+.ach {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  gap: 2px;
+  padding: 8px 12px 11px;
+  border-radius: 12px;
+  background: #0004;
+  font-size: 13px;
+}
+.ach span {
+  opacity: 0.75;
+  font-size: 12px;
+}
+.ach i {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  background: var(--acc);
+}
+.ach.on {
+  background: #ff7a1a2e;
 }

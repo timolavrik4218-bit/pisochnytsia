@@ -1,4 +1,5 @@
 // «Гра разом»: власний сервер кімнат (net.js) або кімната Claude (claude.use("room")).
+import { floatAll, strike } from '../world/more-events.js';
 import * as THREE from 'three';
 import { CANNON } from '../physics/cannon.js';
 import { S } from '../core/state.js';
@@ -256,6 +257,8 @@ function mpShare() {
   return fresh;
 }
 
+const nums3 = (p) => Array.isArray(p) && p.length === 3 && p.every(fin);
+
 function mpOn(t, d, msg) {
   if (!d || typeof d !== 'object') return;
   if (t === 'ents') {
@@ -331,6 +334,8 @@ function mpOn(t, d, msg) {
     if (d.i === 3 && fin(d.a)) setSnow(d.a);
     if (d.i === 4) blizzard();
     if (d.i === 5) portalsOn(d, msg.peer);
+    if (d.i === 6 && nums3(d.p)) strike(new CANNON.Vec3(...d.p), false);
+    if (d.i === 7) floatAll();
   } else if (t === 'chat') {
     if (typeof d.t === 'string' && d.t.trim()) {
       const p = MP.room.peers().find((q) => q.peer === msg.peer);
@@ -366,7 +371,7 @@ function mpPos() {
   return [r2(cam.position.x), r2(cam.position.y - 1.65), r2(cam.position.z), r2(S.yaw)];
 }
 
-function mkAvatar(col, nick) {
+export function mkAvatar(col, nick) {
   const g = new THREE.Group();
   const m = std({ color: col });
   const bd = mesh(new THREE.BoxGeometry(0.55, 0.75, 0.32), m);

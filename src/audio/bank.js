@@ -9,7 +9,7 @@ export const BANK = {
   hitMetal: 4, hitHeavy: 3, hitGlass: 3, hitStone: 4, hitSoft: 4, hitBody: 4, hitTin: 4, hitBall: 2, hitPlank: 4, glassBreak: 4, glassCrack: 3,
   boom: 3, boomSmall: 3, boomBig: 2, boomSub: 2, nuke: 1, cannon: 3, gun: 2, firework: 3, dog: 2, chick: 3, penguin: 2, robot: 4, slime: 4, laugh: 1,
   gift: 2, cheer: 1, leaf: 3, treeFall: 2, splash: 4, engineStart: 1, horn: 1, nitro: 1, doorOpen: 1, doorClose: 1, skid: 1, bird: 4,
-  dig: 4, mine: 4, hiss: 2, portalShot: 4, portalOff: 2,
+  dig: 4, mine: 4, hiss: 2, portalShot: 4, portalOff: 2, cat: 3, cow: 2, zombie: 3, quack: 2, note: 1, drum: 1, zap: 2, thunder: 1,
 };
 
 // Безперервні звуки: loop-назва.mp3. На початку й у кінці файлу по 0,1 с запасу, щоб петля не клацала.

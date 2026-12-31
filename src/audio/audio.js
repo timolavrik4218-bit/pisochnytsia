@@ -174,8 +174,9 @@ function place(at, far) {
 }
 
 // Грає звук name. at — точка у світі (без неї звук біля вуха), far — звідки вже не чути, gap — найменша пауза між повторами в мс,
-// rate — висота, late — затримка в секундах, dull — далекий звук глухіший.
-export function snd(name, { at = null, vol = 1, rate = 1, gap = 50, far = 45, late = 0, dull = false } = {}) {
+// rate — висота, late — затримка в секундах, dull — далекий звук глухіший,
+// pure — точна висота, для нот.
+export function snd(name, { at = null, vol = 1, rate = 1, gap = 50, far = 45, late = 0, dull = false, pure = false } = {}) {
   if (!AC || !BANK[name] || voices >= VOICES || document.hidden) return false;
   const now = performance.now();
   if (now - (last.get(name) || -1e9) < gap) return false;
@@ -189,7 +190,7 @@ export function snd(name, { at = null, vol = 1, rate = 1, gap = 50, far = 45, la
     const s = AC.createBufferSource(),
       g = AC.createGain();
     s.buffer = buf;
-    s.playbackRate.value = rate * (0.95 + Math.random() * 0.1);
+    s.playbackRate.value = pure ? rate : rate * (0.95 + Math.random() * 0.1);
     g.gain.value = Math.min(1.6, v);
     let end = g;
     if (dull && d > 15) {
@@ -320,14 +321,14 @@ const HEAVY = { hitMetal: 0.8, hitHeavy: 0.9, hitStone: 0.8, hitGlass: 0.6, hitB
 
 const KINDS = [
   [/скло|скла|вітраж|вітрина/i, 'hitGlass'],
-  [/дерево|дошка|ящик|кегля|сани/i, 'hitWood'],
+  [/дерево|дошка|ящик|кегля|сани|рампа|доміно|піаніно|багаття|катапульта/i, 'hitWood'],
   [/цегл|бетон|метеорит|мішень/i, 'hitStone'],
   [/бочка|каністра/i, 'hitTin'],
-  [/плита|машина|танк|літак|гелікоптер|снігохід|гармата|установка|мегагармата|цар-бомба/i, 'hitHeavy'],
-  [/метал|ядро|бомба|ракета|міна|турель|робот|магніт|заправка|дрон|вентилятор|конвеєр|ліфт/i, 'hitMetal'],
+  [/плита|машина|танк|літак|гелікоптер|снігохід|гармата|установка|мегагармата|цар-бомба|руйнівниця|прес|двері|вулкан|знищувач/i, 'hitHeavy'],
+  [/метал|ядро|бомба|ракета|міна|турель|робот|магніт|заправка|дрон|вентилятор|конвеєр|ліфт|вітряк|карусель|вогнемет|вежа|кнопка|натискна|ліхтар|роздавач|брухт|тарілка|ховерборд|диско|кільце|генератор/i, 'hitMetal'],
   [/м'яч|м’яч|колесо/i, 'hitBall'],
   [/батут/i, 'spring'],
-  [/лялька|собака|курча|пінгвін/i, 'hitBody'],
+  [/лялька|собака|курча|пінгвін|кіт|корова|зомбі/i, 'hitBody'],
   [/слайм/i, 'slime'],
   [/сніг|сніж/i, 'stepSnow'],
 ];
@@ -374,7 +375,7 @@ export function portalSnd(k, at) {
 /* Двигун техніки, якою керує гравець */
 
 // Предмет → [звук, висота на холостому ходу]
-const ENGINES = { Машина: ['car', 0.62], Танк: ['tank', 0.62], Літак: ['plane', 0.85], Гелікоптер: ['heli', 0.75], Снігохід: ['car', 0.9], Дрон: ['drone', 1.5] };
+const ENGINES = { Машина: ['car', 0.62], Танк: ['tank', 0.62], Літак: ['plane', 0.85], Гелікоптер: ['heli', 0.75], Снігохід: ['car', 0.9], Дрон: ['drone', 1.5], Ховерборд: ['drone', 1.1], 'Літаюча тарілка': ['drone', 0.6] };
 
 export const engineOf = (kind) => ENGINES[kind] || (/дрон|нло/i.test(kind) ? ['drone', 1.1] : ['car', 0.7]);
 

@@ -31,6 +31,8 @@ import { SNOW, setSnow, setSnowMax, snowMax } from '../world/snow.js';
 import { mpEmit } from '../multiplayer/room.js';
 import { ownColor, setOwn } from './color.js';
 import { choosePaint } from './build-bar.js';
+import { renderExtras } from './extras.js';
+import { TEMPO, TEMPO_N, setTempo, tempo } from '../game/tempo.js';
 
 function renderInput() {
   pillRow('#inRow', ['Автоматично', 'ПК', 'Сенсорне'], SET.input || 0, (i) => {
@@ -136,11 +138,9 @@ function renderPv() {
 }
 
 export function renderTS() {
-  pillRow('#tsRow', ['Звичайна', 'Сповільнена'], SET.slow ? 1 : 0, (i) => {
-    SET.slow = i === 1;
-    saveSet();
+  pillRow('#tsRow', TEMPO_N, TEMPO.indexOf(tempo()), (i) => {
+    setTempo(i);
     renderTS();
-    toast(SET.slow ? 'Сповільнення часу' : 'Звичайний час');
   });
 }
 
@@ -441,6 +441,7 @@ export function init() {
     renderView();
     renderTOD();
     renderTS();
+    renderExtras();
     renderJet();
     renderPv();
     syncSet();

@@ -57,6 +57,10 @@ import {
 import { ragdoll, ragdollVis } from './ragdoll.js';
 import { bball, bowlVis, bowling, goal, goalVis, pin, target, targetVis } from './sport.js';
 import { bullet, cannon, cannonVis, salvo, salvoVis, turret, turretVis } from './weapons.js';
+import * as FUN from './fun.js';
+import * as MACH from './machines.js';
+import * as CREA from './creatures.js';
+import * as HOV from '../vehicles/hover.js';
 import { api } from '../plugins/api.js';
 import { MT } from '../render/materials.js';
 import { car, carVis } from '../vehicles/car.js';
@@ -161,6 +165,36 @@ export const SP = [
   { id: 'gift', name: 'Подарунок', vis: giftVis, make: (p) => gift(p) },
   { id: 'penguin', name: 'Пінгвін', vis: penguinVis, make: (p) => penguin(p) },
   { id: 'xmas', name: 'Новорічна ялинка', vis: xmasVis, make: (p) => xmas(p) },
+  { id: 'domino', name: 'Доміно', vis: FUN.dominoVis, make: (p) => FUN.domino(p) },
+  { id: 'cone', name: 'Дорожній конус', vis: FUN.coneVis, make: (p) => FUN.cone(p) },
+  { id: 'ramp', name: 'Рампа', vis: FUN.rampVis, make: (p) => FUN.ramp(p) },
+  { id: 'jelly', name: 'Желе', vis: FUN.jellyVis, make: (p) => FUN.jelly(p) },
+  { id: 'duck', name: 'Гумова качка', vis: FUN.duckVis, make: (p) => FUN.duck(p) },
+  { id: 'hoop', name: 'Баскетбольне кільце', vis: FUN.hoopVis, make: (p) => FUN.hoop(p) },
+  { id: 'piano', name: 'Піаніно', vis: FUN.pianoVis, make: (p) => FUN.piano(p) },
+  { id: 'camp', name: 'Багаття', vis: FUN.campVis, make: (p) => FUN.camp(p) },
+  { id: 'lamp', name: 'Ліхтар', vis: FUN.lampVis, make: (p) => FUN.lamp(p) },
+  { id: 'disco', name: 'Диско-куля', vis: FUN.discoVis, make: (p) => FUN.disco(p) },
+  { id: 'wreck', name: 'Куля-руйнівниця', vis: MACH.wreckVis, make: (p) => MACH.wreck(p) },
+  { id: 'mill', name: 'Вітряк', vis: MACH.millVis, make: (p) => MACH.mill(p) },
+  { id: 'carousel', name: 'Карусель', vis: MACH.carouselVis, make: (p) => MACH.carousel(p) },
+  { id: 'press', name: 'Прес', vis: MACH.pressVis, make: (p) => MACH.press(p) },
+  { id: 'catapult', name: 'Катапульта', vis: MACH.catapultVis, make: (p) => MACH.catapult(p) },
+  { id: 'booster', name: 'Прискорювач', vis: MACH.boosterVis, make: (p) => MACH.booster(p) },
+  { id: 'flamer', name: 'Вогнемет', vis: MACH.flamerVis, make: (p) => MACH.flamer(p) },
+  { id: 'tesla', name: 'Тесла-вежа', vis: MACH.teslaVis, make: (p) => MACH.tesla(p) },
+  { id: 'button', name: 'Кнопка', vis: MACH.buttonVis, make: (p) => MACH.button(p) },
+  { id: 'plateb', name: 'Натискна плита', vis: MACH.plateVis, make: (p) => MACH.pressPlate(p) },
+  { id: 'door', name: 'Двері', vis: MACH.doorVis, make: (p) => MACH.door(p) },
+  { id: 'giver', name: 'Роздавач', vis: MACH.giverVis, make: (p) => MACH.giver(p) },
+  { id: 'shred', name: 'Знищувач', vis: MACH.shredVis, make: (p) => MACH.shredder(p) },
+  { id: 'shield', name: 'Генератор щита', vis: MACH.shieldVis, make: (p) => MACH.shield(p) },
+  { id: 'volcano', name: 'Вулкан', vis: MACH.volcanoVis, make: (p) => MACH.volcano(p) },
+  { id: 'cat', name: 'Кіт', vis: CREA.catVis, make: (p) => CREA.cat(p) },
+  { id: 'cow', name: 'Корова', vis: CREA.cowVis, make: (p) => CREA.cow(p) },
+  { id: 'zombie', name: 'Зомбі', vis: CREA.zombieVis, make: (p) => CREA.zombie(p) },
+  { id: 'board', name: 'Ховерборд', vis: HOV.boardVis, make: (p) => HOV.board(p) },
+  { id: 'saucer', name: 'Літаюча тарілка', vis: HOV.ufoVis, make: (p) => HOV.ufo(p) },
   ...Object.keys(KIND).map((k) => ({ id: k, name: KIND[k].name, vis: () => plantVis(k), make: (p) => plant(p, k) })),
 ];
 
@@ -168,6 +202,9 @@ export const SP = [
 const small = (lvl) => ({ make: (p) => slime(p, lvl) });
 
 const XTRA = {
+  hball: { make: (p) => FUN.hball(p) },
+  scrap: { make: (p) => MACH.scrap(p) },
+  lavarock: { make: (p) => MACH.lavaRock(p) },
   slime1: small(1),
   slime2: small(2),
   grenade: { make: (p) => grenade(p, { x: 0, y: 0, z: 0 }) },
@@ -182,13 +219,16 @@ const XTRA = {
   snowball: { make: (p) => snowball(p) },
 };
 
+for (let i = 0; i < 6; i++) XTRA['dom' + i] = { make: (p) => FUN.domPiece(p, i) };
+
 // Менші й більші рослини з лісу.
 BM.forEach((_, i) => (XTRA['blk' + i] = { make: (p) => makeBlock(i, p) }));
 
 for (const k in KIND) for (const z in SIZES) if (z) XTRA[k + z] = { make: (p) => plant(p, k, SIZES[z]) };
 
 // Ці стоять рівно й на схилі.
-const LEVEL = new Set(['Торнадо', 'Чорна діра', 'Басейн', 'Антигравітаційна зона', 'Ліфт', 'Дрон', 'Курча', 'Собака', 'Робот', 'Слайм', 'Пінгвін', 'Новорічна ялинка', 'Снігова куля']);
+const LEVEL = new Set(['Торнадо', 'Чорна діра', 'Басейн', 'Антигравітаційна зона', 'Ліфт', 'Дрон', 'Курча', 'Собака', 'Робот', 'Слайм', 'Пінгвін', 'Новорічна ялинка', 'Снігова куля',
+  'Баскетбольне кільце', 'Ліхтар', 'Диско-куля', 'Карусель', 'Тесла-вежа', 'Кнопка', 'Роздавач', 'Знищувач', 'Генератор щита', 'Вулкан', 'Кіт', 'Корова', 'Зомбі', 'Ховерборд', 'Літаюча тарілка']);
 
 // Кладе щойно поставлений предмет на схил. p — точка на землі.
 export function sit(e, p) {
