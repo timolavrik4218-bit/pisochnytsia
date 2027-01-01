@@ -2,6 +2,7 @@
 // Гра лежить усередині програми, але відкривається під адресою сайту:
 // тоді сервер кімнат пускає гравця, а посилання-запрошення ведуть на справжній сайт.
 const { app, BrowserWindow, Menu, ipcMain, protocol, net, screen, shell } = require('electron');
+const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
@@ -93,8 +94,14 @@ ipcMain.handle('set', (e, o) => {
 
 ipcMain.on('restart', (e) => {
   if (!ours(e)) return;
-  // Переносний exe розпаковує себе в тимчасову теку й прибирає її, тож запускаємо саме його.
-  app.relaunch({ execPath: process.env.PORTABLE_EXECUTABLE_FILE || process.execPath, args: process.argv.slice(1) });
+  // Переносний exe розпаковує гру в тимчасову теку, а після гри прибирає її. Тож запускаємо саме його
+  // й не з тієї теки: app.relaunch лишає там свій процес, і Windows не дає її видалити.
+  const exe = process.env.PORTABLE_EXECUTABLE_FILE;
+  if (exe) {
+    app.once('quit', () => {
+      spawn(exe, process.argv.slice(1), { cwd: path.dirname(exe), detached: true, stdio: 'ignore' }).unref();
+    });
+  } else app.relaunch();
   app.quit();
 });
 
