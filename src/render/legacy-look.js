@@ -31,3 +31,11 @@ THREE.ShaderLib.basic.fragmentShader = THREE.ShaderLib.basic.fragmentShader.repl
 
 // На краях стебел колір часом виходить «темнішим за чорний». На екрані цього не видно, а в кадрі для шейдерів була б чорна цятка.
 patch('opaque_fragment', /vec4\( outgoingLight, diffuseColor\.a \)/, 'vec4( max( outgoingLight, vec3( 0.0 ) ), diffuseColor.a )');
+
+// Меншому кадру, з якого складаємо більший (past.js), треба чіткіші текстури: mip[0] — на скільки рівнів.
+// Масив спільний для всіх матеріалів, бо three.js копіює у кожен матеріал лише посилання на нього.
+export const mip = new Float32Array(1);
+
+for (const k of ['basic', 'lambert', 'phong', 'standard', 'physical']) THREE.ShaderLib[k].uniforms.uMip = { value: mip };
+patch('map_pars_fragment', 'uniform sampler2D map;', 'uniform sampler2D map;\n\tuniform float uMip[ 1 ];');
+patch('map_fragment', 'texture2D( map, vMapUv )', 'texture2D( map, vMapUv, uMip[ 0 ] )');

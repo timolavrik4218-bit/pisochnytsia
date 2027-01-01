@@ -1,4 +1,5 @@
 // Рендерер, сцена, камера, сонце й розсіяне світло.
+import './legacy-look.js'; // спершу кольори, тоді все, що їх має
 import * as THREE from 'three';
 import { pc } from '../core/device.js';
 import { $ } from '../core/dom.js';

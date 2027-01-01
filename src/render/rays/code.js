@@ -6,19 +6,32 @@ import { CLOUD } from '../living.js';
 
 const BASE = `
 precision highp float; precision highp int; precision highp sampler2D; precision highp sampler2DArray;
-uniform mat4 uCam, uWas; uniform vec3 uNF; uniform vec2 uTan, uR, uAt;
+uniform mat4 uCam, uWas; uniform vec3 uNF; uniform vec2 uTan, uR, uAt, uJit;
 in vec2 v;
 const float PI = 3.14159265;
 float lum(vec3 c){ return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 vec3 lin(vec3 c){ c = max(c, 0.0); return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
 vec3 enc(vec3 c){ c = max(c, 0.0); return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
-vec3 ray(vec2 p){ return vec3((p * 2.0 - 1.0) * uTan, -1.0); }
+vec3 ray(vec2 p){ return vec3((p * 2.0 - 1.0 - uJit) * uTan, -1.0); }
 // Глибина відома лише в одному місці кожної точки кадру (uAt).
 vec2 spot(vec2 p){ return (floor(p * uR - 0.25) + uAt) / uR; }
 float far(float d){ return uNF.x / (uNF.y - d * uNF.z); }
 // Рід поверхні: 0 — небо, 0,75 — трава, 1 — звичайна, до 2 — світиться сама. Разом із ним записано номер предмета.
 float kindOf(float w){ return mod(w, 4.0); }
 int whose(float w){ return int(w * 0.25) - 1; }
+float h2(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float n2s(vec2 p){ vec2 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + 1.0), f.x), f.y); }
+// Нахил хвиль на воді: великі повільні й дрібні брижі. Здалеку дрібне зливається.
+vec2 waves(vec2 p, float t, float d){
+  vec2 s = vec2(0.0), q; float e = 0.12;
+  q = p * 0.9 + vec2(0.31, 0.17) * t; s += vec2(n2s(q + vec2(e, 0.0)) - n2s(q - vec2(e, 0.0)), n2s(q + vec2(0.0, e)) - n2s(q - vec2(0.0, e))) * 0.16;
+  q = vec2(p.x * 0.8 - p.y * 0.6, p.x * 0.6 + p.y * 0.8) * 2.3 - vec2(0.45, 0.28) * t; vec2 r = vec2(n2s(q + vec2(e, 0.0)) - n2s(q - vec2(e, 0.0)), n2s(q + vec2(0.0, e)) - n2s(q - vec2(0.0, e))) * 0.1;
+  s += vec2(r.x * 0.8 + r.y * 0.6, r.y * 0.8 - r.x * 0.6) / (1.0 + d * 0.03);
+  q = p * 6.1 + vec2(-0.7, 0.9) * t; s += vec2(n2s(q + vec2(e, 0.0)) - n2s(q - vec2(e, 0.0)), n2s(q + vec2(0.0, e)) - n2s(q - vec2(0.0, e))) * 0.045 / (1.0 + d * 0.12);
+  return s;
+}
+// Яскраве не обрізаємо, а м'яко притискаємо, як на плівці; темне й середнє лишається, як було.
+vec3 film(vec3 c){ float m = max(c.r, max(c.g, c.b)); if (m <= 0.55) return c; float k = 0.55 + 0.45 * (1.0 - exp((0.55 - m) / 0.45)); return mix(c * k / m, vec3(k), smoothstep(1.0, 6.0, m) * 0.6); }
 `;
 
 // Світло сцени й небо.
@@ -237,7 +250,7 @@ void look(vec3 D, float cone){
 /* Що видно в кожній точці кадру: нахил, рух, блиск */
 
 export const FACE = BASE + LIGHT + WORLD + `
-uniform sampler2D uD; uniform float uFar;
+uniform sampler2D uD; uniform float uFar; uniform int uPools;
 layout(location = 0) out vec4 g0; layout(location = 1) out vec4 g1; layout(location = 2) out vec4 g2; layout(location = 3) out vec4 g3;
 
 // Предмет, на поверхні якого лежить точка. Малюнок і форма для променів трохи різняться, тож беремо найближчу.
@@ -301,9 +314,6 @@ vec3 was(vec3 P){
   return vec3(dot(cell(uObj, f + 3), q), dot(cell(uObj, f + 4), q), dot(cell(uObj, f + 5), q));
 }
 
-float h2(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
-float n2s(vec2 p){ vec2 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + 1.0), f.x), f.y); }
-
 void main(){
   vec2 c = spot(v);
   float d = textureLod(uD, c, 0.0).r, z = far(d);
@@ -316,13 +326,15 @@ void main(){
       float t = hT; look(D, 0.01);
       vec3 W = C + D / len * t;
       if (dot(sN, D) > 0.0) sN = -sN;
-      if ((sFlags & 16) != 0 && sN.y > 0.8) {
+      bool pool = uPools > 0 && (sFlags & 16) != 0 && sN.y > 0.95 && sRough > 0.08;
+      if (pool) { vec2 q = waves(W.xz, uTime, t); sN = normalize(vec3(-q.x, 1.0, -q.y)); }
+      else if ((sFlags & 16) != 0 && sN.y > 0.8) {
         // Брижі на воді.
         vec2 q = W.xz * 5.0; float a = uTime * 0.8, b = uTime * 0.7;
         sN = normalize(sN + vec3(n2s(q + a) - n2s(q + vec2(0.4, 0.0) + a), 0.0, n2s(q - b) - n2s(q + vec2(0.0, 0.4) - b)) * (sRough > 0.08 ? 0.05 : 0.008));
       }
       g2 = vec4(sN, t / len);
-      g3 = vec4(mix(vec3(0.045), sA, sMetal * 0.3), -max(sRough, 0.02));
+      g3 = pool ? vec4(-1.0, 0.0, 0.0, -0.02) : vec4(mix(vec3(0.045), sA, sMetal * 0.3), -max(sRough, 0.02)); // воду малює SHOW
     }
   }
   if (z > uFar) { g0 = vec4(0.0, 1.0, 0.0, 1e5); g1 = vec4(before(C + D * 1e4), 0.0); return; }
@@ -351,7 +363,7 @@ void main(){
 /* Самі промені: сонце, лампи, світло від усього довкола, відбиття */
 
 export const CAST = BASE + LIGHT + WORLD + `
-uniform highp sampler2D uG0, uG1, uG2, uG3, uOld, uOldZ; uniform int uTurn, uUse, uKinds; uniform float uReach, uFar, uDisk; uniform bool uHad;
+uniform highp sampler2D uG0, uG1, uG2, uG3, uOld, uOldZ; uniform int uTurn, uUse, uKinds; uniform bool uHalf; uniform float uReach, uFar, uDisk; uniform bool uHad;
 layout(location = 0) out vec4 oD; layout(location = 1) out vec4 oV; layout(location = 2) out vec4 oS;
 
 uvec3 pcg(uvec3 s){ s = s * 1664525u + 1013904223u; s.x += s.y * s.z; s.y += s.z * s.x; s.z += s.x * s.y; s ^= s >> 16u; s.x += s.y * s.z; s.y += s.z * s.x; s.z += s.x * s.y; return s; }
@@ -409,6 +421,8 @@ void main(){
       if (most < 0.02) continue;
     } else if (k == 2) {
       if (!lit || (uUse & 2) == 0) continue;
+      // Світло з усіх боків змінюється плавно: щокадру рахуємо половину кадру, клітинками 8 × 8. Дрібніші відеокарта не прискорить.
+      if (uHalf && (((px.x >> 3) + (px.y >> 3) + uTurn) & 1) == 0) { oD.a = 1.0; continue; }
       float q = sqrt(x.x), w = x.y * 2.0 * PI;
       d = normalize(frame(N) * vec3(cos(w) * q, sin(w) * q, sqrt(max(1.0 - x.x, 0.0)))); most = uReach; mode = 0;
     } else if (k == 5) {
@@ -482,16 +496,29 @@ void main(){
   b.w = kindOf(b.w);
   vec4 d = texelFetch(uD_, px, 0), l = texelFetch(uV_, px, 0), s = texelFetch(uS_, px, 0);
   // Розкид сусідів: за ним видно, що стара тінь уже не тут.
-  vec4 m1 = vec4(0.0), m2 = vec4(0.0), d1 = vec4(0.0), d2 = vec4(0.0), s1 = vec4(0.0), s2 = vec4(0.0); float k = 0.0, ks = 0.0;
+  vec4 m1 = vec4(0.0), m2 = vec4(0.0), d1 = vec4(0.0), d2 = vec4(0.0), s1 = vec4(0.0), s2 = vec4(0.0); float k = 0.0, ks = 0.0, kd = 0.0;
   for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++) {
     ivec2 q = clamp(px + ivec2(x, y), ivec2(0), ivec2(uH) - 1);
     vec4 e = texelFetch(uG0, q, 0);
-    if (abs(e.w - g.w) < (b.w < 0.9 ? 0.6 : 0.05) + g.w * 0.05 && dot(e.xyz, g.xyz) > 0.7) { vec4 t = texelFetch(uV_, q, 0); m1 += t; m2 += t * t; t = texelFetch(uD_, q, 0); d1 += t; d2 += t * t; k += 1.0; }
+    if (abs(e.w - g.w) < (b.w < 0.9 ? 0.6 : 0.05) + g.w * 0.05 && dot(e.xyz, g.xyz) > 0.7) { vec4 t = texelFetch(uV_, q, 0); m1 += t; m2 += t * t; k += 1.0; t = texelFetch(uD_, q, 0); if (t.a < 0.5) { d1 += t; d2 += t * t; kd += 1.0; } }
     if (abs(x) < 2 && abs(y) < 2 && texelFetch(uG2, q, 0).w > 0.0) { vec4 t = texelFetch(uS_, q, 0); s1 += t; s2 += t * t; ks += 1.0; }
   }
-  k = max(k, 1.0); ks = max(ks, 1.0);
-  m1 /= k; d1 /= k; s1 /= ks;
-  vec4 mv = sqrt(max(m2 / k - m1 * m1, 0.0)), dv = sqrt(max(d2 / k - d1 * d1, 0.0)), sv = sqrt(max(s2 / ks - s1 * s1, 0.0));
+  k = max(k, 1.0); ks = max(ks, 1.0); kd = max(kd, 1.0);
+  bool idle = d.a > 0.5; // цього кадру точка відпочиває
+  if (idle && kd == 1.0 && dot(d1, d1) == 0.0) {
+    // Сама посеред клітинки: світло позичаємо в сусідніх.
+    float w = 0.0;
+    for (int i = 0; i < 12; i++) {
+      ivec2 q = px + ivec2(round(vec2(cos(float(i) * 1.0472), sin(float(i) * 1.0472)) * (i < 6 ? 5.0 : 8.0)));
+      if (min(q.x, q.y) < 0 || q.x >= int(uH.x) || q.y >= int(uH.y)) continue;
+      vec4 e = texelFetch(uG0, q, 0), t = texelFetch(uD_, q, 0);
+      if (t.a < 0.5 && abs(e.w - g.w) < (b.w < 0.9 ? 0.6 : 0.08) + g.w * 0.06 && dot(e.xyz, g.xyz) > 0.7) { d1 += t; w += 1.0; }
+    }
+    d1 /= max(w, 1.0);
+  }
+  m1 /= k; d1 /= kd; s1 /= ks;
+  if (idle) d = vec4(d1.rgb, 0.0);
+  vec4 mv = sqrt(max(m2 / k - m1 * m1, 0.0)), dv = sqrt(max(d2 / kd - d1 * d1, 0.0)), sv = sqrt(max(s2 / ks - s1 * s1, 0.0));
   fD = fV = fS = fM = vec4(0.0); fW = 0.0; loose = b.w < 0.9 ? 0.5 + b.z * 0.05 : 0.03;
   float n = 1.0, ns = 1.0;
   if (uHad && b.w > 0.5 && b.x > 0.0 && b.y > 0.0 && b.x < 1.0 && b.y < 1.0) {
@@ -507,8 +534,8 @@ void main(){
       // Тінь перейшла на інше місце: починаємо рахувати наново.
       float moved = clamp(length(w - fV) * 2.0, 0.0, 1.0);
       l = mix(w, l, max(1.0 / n, 1.0 / mix(20.0, 5.0, moved)));
-      fD = clamp(fD, d1 - dv * 2.5 - 0.05, d1 + dv * 2.5 + 0.05);
-      d = mix(fD, d, 1.0 / n);
+      if (idle) d = fD;
+      else d = mix(clamp(fD, d1 - dv * 2.5 - 0.05, d1 + dv * 2.5 + 0.05), d, 1.0 / n);
     }
   }
   if (m.w > 0.0) {
@@ -527,7 +554,7 @@ void main(){
       }
     }
   }
-  oD = d; oV = l; oS = s; oM = vec4(n, m.w > 0.0 ? ns : 0.0, m.w, 1.0);
+  oD = vec4(d.rgb, 0.0); oV = l; oS = s; oM = vec4(n, m.w > 0.0 ? ns : 0.0, m.w, 1.0);
 }`;
 
 /* Згладжування шуму: сусідні точки тієї самої поверхні допомагають одна одній */
@@ -579,7 +606,7 @@ void main(){
 /* Готовий кадр: те саме зображення, але освітлене променями */
 
 export const LIT = BASE + LIGHT + LAND + `
-uniform highp sampler2D uC, uD, uG0, uG1, uG2, uG3, uD_, uV_, uS_; uniform vec2 uH; uniform float uFar, uGain; uniform int uUse;
+uniform highp sampler2D uC, uD, uG0, uG1, uG2, uG3, uD_, uV_, uS_; uniform vec2 uH; uniform vec3 uSunW; uniform float uFar, uGain; uniform int uUse;
 out vec4 o;
 // Скільки блиску дає поверхня під цим кутом.
 vec3 gloss(vec3 f0, float r, float c){
@@ -603,7 +630,7 @@ void main(){
     float what = kindOf(texelFetch(uG1, q, 0).w);
     vec3 p = C + mat3(uCam) * ray(spot((vec2(q) + 0.5) / uH)) * a.w;
     float k = ((i & 1) == 1 ? f.x : 1.0 - f.x) * ((i >> 1) == 1 ? f.y : 1.0 - f.y) + 0.002;
-    k *= 1.0 / (0.002 + abs(dot(P - p, a.xyz)) / ((what < 0.9 ? 0.25 : 0.02) + z * 0.01) + abs(a.w - z) / z * 0.5);
+    k *= 1.0 / (0.002 + abs(dot(P - p, a.xyz)) / ((what < 0.9 ? 0.7 : 0.02) + z * 0.01) + abs(a.w - z) / z * 0.5);
     if (what > 1.95) k *= 0.02; // те, що світиться саме, про сусідів не каже нічого
     vec4 m = texelFetch(uG2, q, 0), mf = texelFetch(uG3, q, 0);
     float c = max(dot(a.xyz, uSunD), 0.0) * k;
@@ -617,9 +644,10 @@ void main(){
   float fade = smoothstep(uFar, uFar * 0.75, z), mist = fogged(z);
   // Знімаємо туман, міняємо світло й повертаємо туман на місце.
   vec3 c = lin(mist < 0.97 ? (src.rgb - uFog * mist) / (1.0 - mist) : src.rgb);
-  vec3 amb = ambient(N), sun = (uUse & 1) != 0 ? uSunE : vec3(0.0), lm = lamps(P, N);
+  bool up = (uUse & 1) != 0;
+  vec3 amb = ambient(N), sun = up ? uSunE : vec3(0.0), lm = lamps(P, N);
   // Дрібка звичайного світла лишається всюди, щоб і в закритій кімнаті було щось видно.
-  vec3 now = ((uUse & 2) != 0 ? mix(d.rgb * uGain, amb, 0.18) : amb) + sun * l.rgb + lm * l.a, was = amb + sun * faced / w + lm;
+  vec3 now = ((uUse & 2) != 0 ? mix(d.rgb * uGain, amb, 0.1) : amb) + sun * l.rgb + lm * l.a, was = amb + (up ? uSunW : vec3(0.0)) * faced / w + lm;
   // Яку частину точки займає предмет, що світиться сам, каже прозорість (legacy-look.js).
   vec3 k = mix(vec3(1.0), now / max(was, 1e-4), clamp(2.0 - kind, 0.0, 1.0) * fade * (1.0 - clamp((src.a - 1.0) * 64.0, 0.0, 1.0)));
   c = c * k * (1.0 - s.a * 0.6 * fade) + s.rgb * fade;
@@ -651,14 +679,123 @@ void main(){
   if (top(max(x - were, was - x)) < 0.02) o.rgb = clamp(o.rgb, lo, hi);
 }`;
 
-// Готовий кадр під прозорими предметами.
-export const UNDER = `
-precision highp float; uniform highp sampler2D uC; in vec2 v; out vec4 o;
-void main(){ o = textureLod(uC, v, 0.0); }`;
+/* Світло в повітрі: серпанок, крізь який видно сонячне проміння */
+
+export const AIR = BASE + LIGHT + WORLD + `
+uniform highp sampler2D uG0, uG2, uG3, uAO; uniform int uTurn, uUse, uAirN; uniform float uMurk, uBeam; uniform bool uHad;
+out vec4 o;
+uvec3 pcg(uvec3 s){ s = s * 1664525u + 1013904223u; s.x += s.y * s.z; s.y += s.z * s.x; s.z += s.x * s.y; s ^= s >> 16u; s.x += s.y * s.z; s.y += s.z * s.x; s.z += s.x * s.y; return s; }
+void main(){
+  ivec2 size = textureSize(uG0, 0), px = clamp(ivec2(v * vec2(size)), ivec2(0), size - 1);
+  vec4 g = texelFetch(uG0, px, 0), m = texelFetch(uG2, px, 0);
+  float z = g.w;
+  if (m.w > 0.0 && texelFetch(uG3, px, 0).r < 0.0) z = min(z, m.w);
+  vec3 C = uCam[3].xyz, D = mat3(uCam) * ray(v); float len = length(D), end = min(z * len, 60.0); D /= len;
+  vec3 h = vec3(pcg(uvec3(ivec2(gl_FragCoord.xy), 21))) / 4294967296.0, sum = vec3(0.0);
+  float c = dot(D, uSunD), phase = 0.55 + 0.45 * min(0.64 / pow(1.36 - 1.2 * c, 1.5), 5.0);
+  bool sun = (uUse & 1) != 0;
+  for (int i = 0; i < uAirN; i++) {
+    float u = (float(i) + fract(h.x + float(uTurn) * 0.6180339887 + float(i) * 0.37)) / float(uAirN), t = end * u;
+    vec3 p = C + D * t, L = vec3(0.0);
+    if (sun) { trace(p, uSunD, 130.0, 1); L += uSunE * phase * hPass; }
+    // Промені ліхтарів, фар і вогню.
+    if (uLamps > 0) {
+      int j = int(fract(h.y + float(uTurn) * 0.7548776662 + float(i) * 0.41) * float(uLamps)); j = min(j, uLamps - 1);
+      vec3 l = uLamp[j * 4].xyz - p; float d = length(l);
+      vec3 e = lamp(j, p, l / max(d, 1e-4)) * float(uLamps);
+      if (lum(e) > 0.002) { if (d > 0.7) { trace(p, l / d, d - 0.6, 1); e *= hPass; } L += min(e, 6.0) * 0.8; }
+    }
+    sum += L * exp(-max(p.y, 0.0) * 0.05 - t * uMurk);
+  }
+  sum *= uMurk * uBeam * end / float(uAirN);
+  // Додаємо до попередніх кадрів.
+  vec4 q = uWas * vec4(C + D * min(end, 14.0), 1.0); vec2 w = q.xy / max(q.w, 1e-3) * 0.5 + 0.5;
+  float k = 1.0;
+  if (uHad && q.w > 0.05 && min(w.x, w.y) > 0.0 && max(w.x, w.y) < 1.0) { vec4 was = textureLod(uAO, w, 0.0); k = abs(was.a - end) > 0.25 * end + 0.5 ? 0.3 : 0.07; sum = mix(was.rgb, sum, k); }
+  o = vec4(sum, end);
+}`;
+
+export const AIRY = `
+precision highp float; uniform highp sampler2D uA; out vec4 o;
+void main(){
+  ivec2 p = ivec2(gl_FragCoord.xy), m = textureSize(uA, 0) - 1; vec4 c = texelFetch(uA, p, 0); vec3 s = vec3(0.0); float w = 0.0;
+  for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++) {
+    vec4 t = texelFetch(uA, clamp(p + ivec2(x, y), ivec2(0), m), 0);
+    float k = exp(-float(x * x + y * y) * 0.22 - abs(t.a - c.a) / (0.4 + c.a * 0.08)); s += t.rgb * k; w += k;
+  }
+  o = vec4(s / w, c.a);
+}`;
+
+// Око звикає до темряви й світла: міряємо середню яскравість кадру й плавно підлаштовуємо.
+export const METER = BASE + `
+uniform highp sampler2D uC, uEyeO; uniform float uKey; uniform bool uHad; out vec4 o;
+void main(){
+  float s = 0.0, w = 0.0;
+  for (int y = 0; y < 8; y++) for (int x = 0; x < 12; x++) {
+    vec2 p = (vec2(x, y) + 0.5) / vec2(12.0, 8.0), q = p - 0.5; float k = exp(-dot(q, q) * 3.0);
+    s += log(max(lum(lin(min(textureLod(uC, p, 0.0).rgb, 4.0))), 0.002)) * k; w += k;
+  }
+  float e = clamp(pow(uKey / exp(s / w), 0.65), 0.75, 2.6), was = texelFetch(uEyeO, ivec2(0), 0).r;
+  o = vec4(uHad && was > 0.0 ? mix(was, e, 0.04) : e);
+}`;
+
+// Готовий кадр під прозорими предметами: вода, серпанок і яскравість.
+export const SHOW = BASE + LIGHT + `
+uniform highp sampler2D uC, uD, uG2, uG3, uD_, uV_, uS_, uA, uEye; uniform vec2 uH; uniform float uFar, uMurk; uniform int uPools, uUse; uniform vec4 uPool[12]; uniform vec3 uPoolC[4];
+out vec4 o;
+float web(vec2 p){ return pow(1.0 - abs(n2s(p + uTime * 0.5) - n2s(p * 1.1 - uTime * 0.45 + 9.0)), 9.0); }
+vec3 under(vec2 p){ return lin(textureLod(uC, p, 0.0).rgb); }
+void main(){
+  vec3 c = under(v), C = uCam[3].xyz, W = mat3(uCam) * ray(v); float z = far(textureLod(uD, v, 0.0).r), len = length(W), end = z;
+  if (z > uFar) c *= 1.0 + 7.0 * smoothstep(0.9989, 0.9995, dot(W / len, uSun)) * (1.0 - uHaze); // саме сонце сліпить
+  int n = -1;
+  for (int i = 0; i < uPools; i++) {
+    vec4 a = uPool[i * 3], x = uPool[i * 3 + 1]; float t = (a.y - C.y) / W.y;
+    if (t <= 0.0 || t >= end) continue;
+    vec2 p = C.xz + W.xz * t - a.xz;
+    if (abs(dot(p, x.xy)) < x.z && abs(dot(p, vec2(-x.y, x.x))) < x.w) { n = i; end = t; }
+  }
+  if (n >= 0) {
+    vec3 P = C + W * end, V = W / len; vec2 s = waves(P.xz, uTime, end);
+    vec3 N = normalize(vec3(-s.x, 1.0, -s.y));
+    // Дно крізь хвилі видно трохи зсунутим.
+    float deep = min((z - end) * len, 3.0);
+    vec2 q = v + (vec3(N.x, 0.0, N.z) * mat3(uCam)).xy * deep * 0.3 / (end * uTan * 2.0); float zz = far(textureLod(uD, clamp(q, 0.001, 0.999), 0.0).r);
+    if (zz < end || min(q.x, q.y) < 0.0 || max(q.x, q.y) > 1.0) { q = v; zz = z; }
+    float L = min((zz - end) * len, 60.0);
+    vec3 b = under(q), F = C + mat3(uCam) * ray(q) * zz; vec4 vis = textureLod(uV_, q, 0.0);
+    bool sun = (uUse & 1) != 0;
+    vec3 lit = textureLod(uD_, q, 0.0).rgb * 0.7 + (sun ? uSunE * max(uSunD.y, 0.12) * vis.rgb : vec3(0.0)) + lamps(P, vec3(0.0, 1.0, 0.0)) * vis.a * 0.7;
+    if (zz > uFar) lit = ambient(vec3(0.0, 1.0, 0.0)) + (sun ? uSunE * max(uSunD.y, 0.12) : vec3(0.0));
+    if (sun) b *= 1.0 + web(F.xz * 1.5 + F.y) * 1.5 * lum(vis.rgb) * min(uSunD.y * 2.0 + 0.2, 1.0) * exp(-L * 0.25);
+    b = b * exp(-L * vec3(0.5, 0.14, 0.1)) + uPoolC[n] * lit * (1.0 - exp(-L * 0.3)) * 0.55;
+    // Відбиття пораховане в меншому кадрі: беремо сусідів, що теж лежать на воді.
+    vec2 f = v * uH - 0.5, a = floor(f); f -= a; vec4 r = vec4(0.0);
+    for (int i = 0; i < 4; i++) {
+      ivec2 t = clamp(ivec2(a) + ivec2(i & 1, i >> 1), ivec2(0), ivec2(uH) - 1);
+      if (texelFetch(uG3, t, 0).r >= 0.0) continue;
+      r += vec4(texelFetch(uS_, t, 0).rgb, 1.0) * (((i & 1) == 1 ? f.x : 1.0 - f.x) * ((i >> 1) == 1 ? f.y : 1.0 - f.y) + 1e-3);
+    }
+    vec3 R = reflect(V, N); R.y = abs(R.y);
+    r.rgb = r.a > 0.0 ? r.rgb / r.a : min(heavens(R, true), 12.0);
+    float k = 0.03 + 0.97 * pow(1.0 - max(dot(-V, N), 0.0), 5.0);
+    c = mix(b, r.rgb, k);
+    c = mix(c, lin(uFog), fogged(end));
+  }
+  // Серпанок.
+  float far_ = min(end * len, 60.0);
+  vec2 sz = vec2(textureSize(uA, 0)), f = v * sz - 0.5, a = floor(f); f -= a; vec4 air = vec4(0.0);
+  for (int i = 0; i < 4; i++) {
+    vec4 t = texelFetch(uA, clamp(ivec2(a) + ivec2(i & 1, i >> 1), ivec2(0), ivec2(sz) - 1), 0);
+    air += vec4(t.rgb, 1.0) * (((i & 1) == 1 ? f.x : 1.0 - f.x) * ((i >> 1) == 1 ? f.y : 1.0 - f.y) + 1e-3) / (0.03 + abs(t.a - far_) / far_);
+  }
+  c = c * exp(-far_ * uMurk * 0.35) + air.rgb / air.a;
+  o = vec4(enc(film(c * texelFetch(uEye, ivec2(0), 0).r)), 1.0);
+}`;
 
 // Відбиття на склі й воді лягає зверху.
 export const PANE = BASE + `
-uniform highp sampler2D uD, uG2, uG3, uS_; uniform vec2 uH; out vec4 o;
+uniform highp sampler2D uD, uG2, uG3, uS_, uEye; uniform vec2 uH; out vec4 o;
 void main(){
   vec2 f = v * uH - 0.5, b = floor(f); f -= b;
   vec4 s = vec4(0.0); float w = 0.0; vec3 W = mat3(uCam) * normalize(ray(v));
@@ -668,11 +805,11 @@ void main(){
     vec4 m = texelFetch(uG2, q, 0), mf = texelFetch(uG3, q, 0);
     float k = ((i & 1) == 1 ? f.x : 1.0 - f.x) * ((i >> 1) == 1 ? f.y : 1.0 - f.y) + 1e-4;
     w += k;
-    if (m.w <= 0.0 || mf.w >= 0.0 || m.w > z * 1.02 + 0.05) continue;
+    if (m.w <= 0.0 || mf.w >= 0.0 || mf.r < 0.0 || m.w > z * 1.02 + 0.05) continue;
     float c = 1.0 - max(dot(m.xyz, -W), 0.0), h = mf.r + (1.0 - mf.r) * pow(c, 5.0);
     s += vec4(texelFetch(uS_, q, 0).rgb, 1.0) * h * k;
   }
   if (s.a <= 0.0005) discard;
   float h = s.a / w;
-  o = vec4(enc(s.rgb / s.a) * h, h);
+  o = vec4(enc(film(s.rgb / s.a * texelFetch(uEye, ivec2(0), 0).r)) * h, h);
 }`;

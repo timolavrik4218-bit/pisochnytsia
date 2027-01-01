@@ -1,4 +1,5 @@
 // Спільні матеріали.
+import './legacy-look.js'; // спершу кольори, тоді все, що їх має
 import * as THREE from 'three';
 import { NM, RM, TX } from './textures.js';
 

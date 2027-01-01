@@ -8,6 +8,7 @@ import { renderFx } from '../ui/menu.js';
 import { fsrDraw, fsrFree } from './fsr.js';
 import { LOOKS, lightDraw, lightFree, lightReady } from './light-fx.js';
 import { buffer, draw, drop, pass } from './post.js';
+import { pastDraw, pastOn, shake, still } from './past.js';
 import { R, cam, innerSize, scene, shrink } from './renderer.js';
 
 // Номер лежить у налаштуваннях гравців, тож номери прибраних шейдерів (2–5, 7–14) новим не віддаємо.
@@ -251,10 +252,11 @@ export function drawFrame() {
     traced = raysOn(),
     small = shrink.k < 1;
   innerSize(size);
+  const past = pastOn();
   if (!light) lightFree();
-  if (!small) {
+  if (!small || past) {
     fsrFree();
-    free('out');
+    if (!small) free('out');
   }
   if (id !== 6 || (!small && !traced)) free('mips');
   if (!light && !small && !traced) {
@@ -268,7 +270,8 @@ export function drawFrame() {
   }
   const gl = R.getContext();
   if (light && !tried) for (let i = 0; i < 20 && gl.getError(); i++);
-  const main = sceneIn(light || traced, traced, light || portals.size > 0),
+  if (past) shake(size);
+  const main = sceneIn(light || traced || past, traced, light || portals.size > 0),
     out = small ? room('out') : null;
   let ready = out;
   if (light) lightDraw(LOOKS[look], main, main.depthTexture, out, traced);
@@ -279,7 +282,9 @@ export function drawFrame() {
   } else if (id) lay(CINEMA, main.texture, out);
   else if (traced) lay(CALM, main.texture, out);
   else ready = main;
-  if (small) fsrDraw(ready.texture, size);
+  if (past) still();
+  if (past) pastDraw(ready.texture, main.depthTexture, traced ? rays.raysMoves() : null, size);
+  else if (small) fsrDraw(ready.texture, size);
   R.setRenderTarget(null);
   if (light && !tried) {
     tried = true;

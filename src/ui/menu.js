@@ -17,6 +17,7 @@ import { setFlash } from '../render/flashlight.js';
 import { livingOn, setLiving } from '../render/living.js';
 import { FSR, fsrMode } from '../render/fsr.js';
 import { setFsr } from '../render/pace.js';
+import { PAST, pastMode, setPast } from '../render/past.js';
 import { hiQ, setQ } from '../render/quality.js';
 import { cam } from '../render/renderer.js';
 import { ENGINES, setEngine } from '../physics/engine.js';
@@ -151,6 +152,11 @@ function renderEngine() {
 function renderFsr() {
   pillRow('#fsrRow', FSR, fsrMode(), (i) => {
     setFsr(i);
+    renderFsr();
+  });
+  $('#pastBox').style.display = fsrMode() ? '' : 'none';
+  pillRow('#pastRow', PAST, pastMode(), (i) => {
+    setPast(i);
     renderFsr();
   });
 }

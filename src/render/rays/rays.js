@@ -7,18 +7,19 @@ import { snowTop } from '../../world/snow.js';
 import { curEnv } from '../environment.js';
 import { points, spots } from '../lights.js';
 import { cloudU, livingOn } from '../living.js';
+import { jit } from '../past.js';
 import { buffer, draw, drop, pass, prepare } from '../post.js';
 import { R, cam, hemi, scene, sun, uHaze } from '../renderer.js';
-import { BLEND, CAST, EASE, FACE, LIT, PANE, TIDY, UNDER } from './code.js';
+import { AIR, AIRY, BLEND, CAST, EASE, FACE, LIT, METER, PANE, SHOW, TIDY } from './code.js';
 import { nodes, tris } from './shapes.js';
-import { atlas, clear, count, gather, mats, objs, release } from './world.js';
+import { atlas, clear, count, gather, mats, objs, release, wets } from './world.js';
 
 // size — частка кадру, у якій рахуються промені; reach — як далеко шукаємо світло від предметів; most — кроків променя.
 const MODES = [
   null,
-  { size: 0.4, reach: 25, most: 160, hill: 14, long: 28, ease: 4 },
-  { size: 0.5, reach: 90, most: 260, hill: 24, long: 32, ease: 4 },
-  { size: 1, reach: 140, most: 340, hill: 30, long: 32, ease: 3 },
+  { size: 0.4, reach: 25, most: 160, hill: 14, long: 28, ease: 4, air: 0.5, airN: 1, half: true },
+  { size: 0.5, reach: 90, most: 260, hill: 24, long: 32, ease: 4, air: 0.5, airN: 2, half: true },
+  { size: 1, reach: 140, most: 340, hill: 30, long: 32, ease: 3, air: 0.33, airN: 2 },
 ];
 
 const FAR = 150, // далі світло звичайне
@@ -34,14 +35,15 @@ const num = (v = 0) => ({ value: v }),
 
 const U = {
   ...cloudU,
-  uCam: m4(), uWas: m4(), uNF: v3(), uTan: v2(), uR: v2(), uAt: v2(), uH: v2(),
+  uCam: m4(), uWas: m4(), uNF: v3(), uTan: v2(), uR: v2(), uAt: v2(), uH: v2(), uJit: { value: jit },
   uSunD: v3(), uSunE: v3(), uSky: v3(), uSoilL: v3(), uTop_: v3(), uHor_: v3(), uBot_: v3(), uDisc: v3(), uMist: v3(), uGrass: v3(),
   uHaze, uClouds: num(true), uLamp: { value: Array.from({ length: 28 }, () => new THREE.Vector4()) }, uLamps: num(),
   uTree: tex(), uTri: tex(), uObj: tex(), uMat: tex(), uTex: { value: atlas },
   uRoot: num(), uPane: num(-1), uMost: num(), uHill: num(), uFar: num(FAR), uReach: num(), uDisk: num(0.011),
   uD: tex(), uC: tex(), uL: tex(), uOld: tex(), uOldZ: tex(), uG0: tex(), uG1: tex(), uG2: tex(), uG3: tex(),
   uD_: tex(), uV_: tex(), uS_: tex(), uM_: tex(), uOD: tex(), uOV: tex(), uOS: tex(), uOM: tex(), uOG: tex(),
-  uTurn: num(), uUse: num(7), uKinds: num(8), uHad: num(false), uLong: num(), uStep: num(), uGain: num(1),
+  uTurn: num(), uUse: num(7), uKinds: num(8), uHad: num(false), uLong: num(), uStep: num(), uGain: num(1), uSunW: v3(), uA: tex(), uAO: tex(), uEye: tex(), uEyeO: tex(), uAirN: num(1), uHalf: num(false), uMurk: num(0.01), uBeam: num(1), uKey: num(0.2),
+  uPools: num(), uPool: { value: Array.from({ length: 12 }, () => new THREE.Vector4()) }, uPoolC: { value: Array.from({ length: 4 }, () => new THREE.Vector3()) },
 };
 
 /* Шейдери */
@@ -54,8 +56,8 @@ export const raysMode = () => (MODES[SET.rays] ? SET.rays : 0);
 export function raysReady() {
   if (M) return ready;
   const mix = { transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };
-  M = { face: pass(FACE, U), cast: pass(CAST, U), blend: pass(BLEND, U), ease: pass(EASE, U), lit: pass(LIT, U), tidy: pass(TIDY, U) };
-  under.material = pass(UNDER, U, { transparent: true, blending: THREE.NoBlending });
+  M = { face: pass(FACE, U), cast: pass(CAST, U), blend: pass(BLEND, U), ease: pass(EASE, U), lit: pass(LIT, U), tidy: pass(TIDY, U), air: pass(AIR, U), airy: pass(AIRY, U), meter: pass(METER, U) };
+  under.material = pass(SHOW, U, { transparent: true, blending: THREE.NoBlending });
   over.material = pass(PANE, U, mix);
   prepare([...Object.values(M), under.material, over.material]).then(() => (ready = true));
   return false;
@@ -115,7 +117,7 @@ let T = null,
   turn = 0,
   had = false; // чи є попередній кадр
 
-function fit(w, h, k, samples) {
+function fit(w, h, k, samples, air) {
   const a = Math.max(1, Math.ceil(w * k)),
     b = Math.max(1, Math.ceil(h * k));
   if (!T) {
@@ -127,7 +129,8 @@ function fit(w, h, k, samples) {
         t.textures[0].type = t.textures[1].type = THREE.FloatType;
         return t;
       };
-    T = { face: [face(), face()], cast: many(3), sum: [many(4), many(4)], ease: [many(3), many(3)], lit: [buffer(half), buffer(half)] };
+    T = { face: [face(), face()], cast: many(3), sum: [many(4), many(4)], ease: [many(3), many(3)], lit: [buffer(half), buffer(half)], air: [buffer(half), buffer(half)], airy: buffer(half), eye: [buffer(half), buffer(half)] };
+    for (const t of T.eye) t.setSize(1, 1);
     for (const t of T.sum) t.textures[3].minFilter = t.textures[3].magFilter = THREE.NearestFilter;
     scene.add(under, over);
     probe(samples);
@@ -136,6 +139,7 @@ function fit(w, h, k, samples) {
   Object.assign(T, { w, h, k });
   for (const t of [...T.face, T.cast, ...T.sum, ...T.ease]) t.setSize(a, b);
   for (const t of T.lit) t.setSize(w, h);
+  for (const t of [...T.air, T.airy]) t.setSize(Math.ceil(a * air), Math.ceil(b * air));
   U.uH.value.set(a, b);
   had = false;
 }
@@ -157,7 +161,14 @@ const col = new THREE.Color(),
 
 function lights() {
   U.uSunD.value.copy(sun.position).sub(sun.target.position).normalize();
-  U.uSunE.value.setFromColor(sun.color).multiplyScalar(sun.intensity);
+  U.uSunW.value.setFromColor(sun.color).multiplyScalar(sun.intensity);
+  // Сонце справді набагато яскравіше за небо, а низьке ще й тепліше.
+  const low = 1 - THREE.MathUtils.smoothstep(U.uSunD.value.y, 0.2, 0.65);
+  U.uSunE.value.copy(U.uSunW.value).multiplyScalar(1.45 + low * 0.9);
+  const thick = scene.fog && scene.fog.far < 150 ? 1.6 : 1;
+  U.uMurk.value = (0.003 + low * 0.009) * thick;
+  U.uBeam.value = 0.3;
+  U.uKey.value = 0.022 + 0.14 * Math.min(1, (hemi.intensity * (hemi.color.r + hemi.color.g + hemi.color.b)) / 2);
   U.uSky.value.setFromColor(hemi.color).multiplyScalar(hemi.intensity);
   U.uSoilL.value.setFromColor(hemi.groundColor).multiplyScalar(hemi.intensity);
   hex(U.uTop_, curEnv.top);
@@ -187,6 +198,42 @@ function lights() {
   U.uLamps.value = n;
 }
 
+// Вода, яку домальовує SHOW: прямокутники на рівній поверхні. Якщо камера пірнула, лишається звичайна вода.
+const box = new THREE.Vector3(),
+  mid = new THREE.Vector3();
+
+function pools() {
+  const used = [];
+  for (const o of wets) {
+    const E = o.matrixWorld.elements,
+      b = o.geometry.boundingBox || (o.geometry.computeBoundingBox(), o.geometry.boundingBox);
+    b.getSize(box).multiplyScalar(0.5);
+    b.getCenter(mid).applyMatrix4(o.matrixWorld);
+    // Котра вісь предмета дивиться вгору.
+    const up = [0, 1, 2].find((i) => Math.abs(E[i * 4 + 1]) > 0.999 * Math.hypot(E[i * 4], E[i * 4 + 1], E[i * 4 + 2]));
+    if (up === undefined || used.length === 4) continue;
+    const [i, j] = [0, 1, 2].filter((k) => k !== up),
+      len = (k) => Math.hypot(E[k * 4], E[k * 4 + 1], E[k * 4 + 2]),
+      h = box.getComponent(up) * len(up),
+      L = len(i),
+      x = [E[i * 4] / L, E[i * 4 + 2] / L, box.getComponent(i) * L, box.getComponent(j) * len(j)],
+      dx = cam.position.x - mid.x,
+      dz = cam.position.z - mid.z;
+    if (cam.position.y < mid.y + h + 0.02 && Math.abs(dx * x[0] + dz * x[1]) < x[2] && Math.abs(dz * x[0] - dx * x[1]) < x[3]) {
+      used.length = 0;
+      break;
+    }
+    const k = used.length;
+    U.uPool.value[k * 3].set(mid.x, mid.y + h, mid.z, 0);
+    U.uPool.value[k * 3 + 1].set(...x);
+    const c = o.material.color;
+    U.uPoolC.value[k].set(c.r * 0.35, c.g * 0.75, c.b * 0.7);
+    used.push(o);
+  }
+  U.uPools.value = used.length;
+  return used;
+}
+
 /* Кадр */
 
 const size = new THREE.Vector2();
@@ -204,7 +251,7 @@ export function raysDraw(main, keep) {
     sm = R.shadowMap,
     auto = [sm.autoUpdate, sm.needsUpdate, R.autoClear, scene.matrixWorldAutoUpdate, cam.layers.mask];
   size.set(main.width, main.height);
-  fit(size.x, size.y, mode.size, main.samples);
+  fit(size.x, size.y, mode.size, main.samples, mode.air);
   scene.updateMatrixWorld();
   cam.updateMatrixWorld();
   scene.matrixWorldAutoUpdate = false;
@@ -222,6 +269,7 @@ export function raysDraw(main, keep) {
   sm.autoUpdate = sm.needsUpdate = false;
 
   lights();
+  const wet = pools();
   turn++;
   const [near, far] = [cam.near, cam.far],
     t = Math.tan((cam.fov * Math.PI) / 360) / cam.zoom,
@@ -241,6 +289,7 @@ export function raysDraw(main, keep) {
   U.uHill.value = mode.hill;
   U.uReach.value = mode.reach;
   U.uLong.value = mode.long;
+  U.uHalf.value = !!mode.half;
   U.uTurn.value = turn % 4096;
   U.uUse.value = (sun.intensity > 0.01 ? 1 : 0) + 2 + 4;
   U.uHad.value = had;
@@ -264,6 +313,12 @@ export function raysDraw(main, keep) {
     draw(M.ease, T.ease[i & 1]);
     show(T.ease[i & 1]);
   }
+  U.uAirN.value = mode.airN;
+  U.uAO.value = T.air[b].texture;
+  draw(M.air, T.air[a]);
+  U.uA.value = T.air[a].texture;
+  draw(M.airy, T.airy);
+  U.uA.value = T.airy.texture;
   // Попередній кадр уже не потрібен, тож чернетку малюємо поверх нього.
   U.uC.value = main.texture;
   draw(M.lit, T.lit[b]);
@@ -272,6 +327,10 @@ export function raysDraw(main, keep) {
 
   // Освітлений кадр повертаємо в буфер сцени й домальовуємо прозоре: скло, воду, дим, вогонь.
   U.uC.value = T.lit[a].texture;
+  U.uEyeO.value = T.eye[b].texture;
+  draw(M.meter, T.eye[a]);
+  U.uEye.value = T.eye[a].texture;
+  for (const o of wet) o.layers.mask = 0;
   under.visible = true;
   over.visible = count.pane >= 0;
   cam.layers.set(PASS);
@@ -291,3 +350,6 @@ export function raysDraw(main, keep) {
 }
 
 export const raysInfo = count;
+
+// Де кожна точка була на попередньому кадрі (g1 у FACE).
+export const raysMoves = () => T.face[turn & 1].textures[1];

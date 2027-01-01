@@ -134,7 +134,12 @@ export function fsrDraw(texture, size) {
   U.uT.value = texture;
   U.uIn.value.copy(size);
   draw(M.easu, T.up);
-  U.uT.value = T.up.texture;
-  U.uIn.value.copy(U.uOut.value);
+  fsrSharp(T.up.texture);
+}
+
+// Лише чіткість: картинка вже повного розміру.
+export function fsrSharp(texture) {
+  U.uT.value = texture;
+  R.getDrawingBufferSize(U.uIn.value);
   draw(M.rcas, null);
 }

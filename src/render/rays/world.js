@@ -278,6 +278,9 @@ function add(key, part, geo, mat, flags, E, at, tint) {
 // Предмети, які кадр малює окремо, поверх готового світла: скло, вода, дим, іскри.
 export const clear = [];
 
+// Вода, без льоду.
+export const wets = [];
+
 function visit(o) {
   if (!o.visible) return;
   if ((o.isMesh || o.isSprite || o.isPoints || o.isLine) && o.layers.mask & 1) {
@@ -286,6 +289,7 @@ function visit(o) {
     if (m && m.transparent) clear.push(o);
     if (o.isMesh && !o.isInstancedMesh) {
       const f = flagsOf(o, m);
+      if (f > 0 && f & WATER && !(m.roughness < 0.08)) wets.push(o);
       if (f >= 0) add(o, -1, o.geometry, o.material, f, o.matrixWorld.elements, 0);
     }
   }
@@ -325,7 +329,7 @@ export function gather() {
   changed = false;
   n = glass = matN = 0;
   places.clear();
-  clear.length = 0;
+  clear.length = wets.length = 0;
   visit(scene);
   forest();
   paint();
@@ -362,7 +366,7 @@ export function gather() {
 // Відпускає предмети й картинки, коли промені вимкнено.
 export function release() {
   list.fill(undefined);
-  clear.length = waiting.length = 0;
+  clear.length = wets.length = waiting.length = 0;
   pages.clear();
   atlas.dispose();
   for (const s of [nodes, tris, objs, mats]) s.free();
