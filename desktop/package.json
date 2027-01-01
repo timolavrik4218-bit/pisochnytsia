@@ -1,7 +1,7 @@
 {
   "name": "pisochnytsia-desktop",
   "productName": "Pisochnytsia",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "description": "Пісочниця: ракети й дрони",
   "author": "Pisochnytsia",
   "main": "main.js",
@@ -12,6 +12,7 @@
   "build": {
     "appId": "com.pisochnytsia.game",
     "files": ["main.js", "preload.js", "icon.png", { "from": "../dist", "to": "game" }],
+    "extraResources": [{ "from": "dlss/bin", "to": "dlss" }],
     "electronLanguages": ["uk", "en-US"],
     "compression": "maximum",
     "win": {

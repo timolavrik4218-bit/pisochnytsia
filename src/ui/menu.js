@@ -18,7 +18,8 @@ import { setFlash } from '../render/flashlight.js';
 import { livingOn, setLiving } from '../render/living.js';
 import { FSR, fsrMode } from '../render/fsr.js';
 import { refit, setFsr } from '../render/pace.js';
-import { PAST, pastMode, setPast } from '../render/past.js';
+import { PAST, dlssWanted, pastMode, setDlss, setPast } from '../render/past.js';
+import { dlssLive, dlssRun, dlssWhy } from '../render/dlss.js';
 import { hiQ, setQ } from '../render/quality.js';
 import { R, cam } from '../render/renderer.js';
 import { ENGINES, engineShown, setEngine } from '../physics/engine.js';
@@ -152,12 +153,46 @@ function renderEngine() {
   });
 }
 
+// DLSS працює лише в exe: модулю NVIDIA потрібен доступ до відеокарти, якого браузер не дає.
+function renderDlss() {
+  const on = dlssWanted(),
+    run = dlssRun(),
+    about = 'Сцена малюється меншою, а нейромережа NVIDIA добудовує повний кадр, тож FPS вищий. Потрібна відеокарта GeForce RTX. ';
+  let now = about;
+  if (EXE) {
+    pillRow('#dlssRow', ['Вимкнено', 'Увімкнено'], on ? 1 : 0, (i) => {
+      setDlss(!!i);
+      EXE.set({ dlss: !!i });
+      // З повним розміром кадру добудовувати нічого.
+      if (i && !fsrMode()) setFsr(2);
+      refit();
+      renderFsr();
+    });
+    if (on && !run) {
+      const b = document.createElement('button');
+      b.className = 'pill';
+      b.textContent = 'Перезапустити гру';
+      b.onclick = () => EXE.set({ dlss: true }).then(() => EXE.restart());
+      $('#dlssRow').append(b);
+    }
+    if (on && EXE.fell) now += 'Минулого разу гра з DLSS закрилася зненацька, тому зараз він не працює. Щоб спробувати ще раз, перезапусти гру цією кнопкою.';
+    else if (on && !run) now += 'Щоб DLSS запрацював, перезапусти гру.';
+    else if (on && !fsrMode()) now += 'Зараз він чекає: вибери розмір кадру нижче.';
+    else if (on && dlssLive()) now += 'Зараз працює. Розмір кадру вибирай нижче.';
+    else if (on && dlssWhy()) now += 'Зараз не працює: ' + dlssWhy() + '. Кадр збільшує сама гра.';
+    else if (on) now += 'Запускається…';
+    now += ' © NVIDIA Corporation. NVIDIA, DLSS і GeForce RTX — торгові марки NVIDIA Corporation.';
+  } else now += 'Працює лише у версії для Windows (exe), вмикається там у цьому самому меню.';
+  $('#dlssHint').textContent = now.replace(/  +/g, ' ');
+}
+
 function renderFsr() {
   pillRow('#fsrRow', FSR, fsrMode(), (i) => {
     setFsr(i);
     renderFsr();
   });
-  $('#pastBox').style.display = fsrMode() ? '' : 'none';
+  renderDlss();
+  $('#pastBox').style.display = fsrMode() && !dlssWanted() ? '' : 'none';
   pillRow('#pastRow', PAST, pastMode(), (i) => {
     setPast(i);
     renderFsr();

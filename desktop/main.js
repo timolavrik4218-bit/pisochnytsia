@@ -21,7 +21,15 @@ try {
   // перший запуск
 }
 
-const was = { vrr: !!conf.vrr };
+const save = () => {
+  try {
+    fs.writeFileSync(FILE, JSON.stringify(conf));
+  } catch (e) {
+    console.warn(e);
+  }
+};
+
+const was = { vrr: !!conf.vrr, dlss: !!conf.dlss };
 
 // На ноутбуках із двома відеокартами гра має брати потужнішу.
 app.commandLine.appendSwitch('force_high_performance_gpu');
@@ -30,6 +38,41 @@ app.commandLine.appendSwitch('force_high_performance_gpu');
 if (was.vrr) {
   app.commandLine.appendSwitch('disable-gpu-vsync');
   app.commandLine.appendSwitch('disable-frame-rate-limit');
+}
+
+/* DLSS: модуль dlss/dlss.cc бачить виклики Direct3D лише тоді, коли відеокартою керує цей самий процес */
+
+const DLSS = app.isPackaged ? path.join(process.resourcesPath, 'dlss') : path.join(__dirname, 'dlss/bin');
+
+let dlss = null,
+  broke = ''; // чому модуль не запустився
+
+// Другий екземпляр гри одразу закриється, тож міток не чіпає.
+const first = app.requestSingleInstanceLock();
+
+if (first && was.dlss) {
+  // Мітка зникає, щойно DLSS показав кадри. Якщо минулого разу вона лишилася, гра тоді впала: цього разу без DLSS.
+  if (conf.trying) {
+    was.dlss = conf.dlss = false;
+    was.fell = true;
+    conf.trying = false;
+    save();
+  } else {
+    try {
+      const m = require(path.join(DLSS, 'dlss.node')),
+        logs = path.join(app.getPath('userData'), 'dlss');
+      fs.mkdirSync(logs, { recursive: true });
+      if (m.start(DLSS, logs)) {
+        dlss = m;
+        conf.trying = true;
+        save();
+        app.commandLine.appendSwitch('in-process-gpu');
+      } else broke = 'hook';
+    } catch (e) {
+      console.warn(e);
+      broke = 'module';
+    }
+  }
 }
 
 /* Вікно */
@@ -89,8 +132,27 @@ ipcMain.handle('hz', (e) => (ours(e) ? screen.getDisplayMatching(win.getBounds()
 ipcMain.handle('set', (e, o) => {
   if (!ours(e) || !o) return;
   if ('vrr' in o) conf.vrr = !!o.vrr;
-  fs.writeFileSync(FILE, JSON.stringify(conf));
+  if ('dlss' in o) conf.dlss = !!o.dlss;
+  save();
 });
+
+const calm = () => {
+  if (!conf.trying) return;
+  conf.trying = false;
+  save();
+};
+
+ipcMain.handle('dlss', (e) => {
+  if (!ours(e)) return null;
+  if (!dlss) return { failed: true, step: broke || 'off', code: 0, hooks: 0 };
+  const hooks = dlss.arm(),
+    s = JSON.parse(dlss.state());
+  if (s.frames > 60 || s.bad > 20) calm();
+  return { ...s, hooks };
+});
+
+// Закрили самі, ще до перших кадрів: це не падіння.
+app.on('before-quit', calm);
 
 ipcMain.on('restart', (e) => {
   if (!ours(e)) return;
@@ -105,7 +167,7 @@ ipcMain.on('restart', (e) => {
   app.quit();
 });
 
-if (!app.requestSingleInstanceLock()) app.quit();
+if (!first) app.quit();
 else {
   app.on('second-instance', () => {
     if (!win) return;

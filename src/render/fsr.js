@@ -12,8 +12,8 @@ export const FSR = ['Вимкнено', 'Найкраща якість', 'Які
 // У скільки разів сцена менша за екран по ширині й висоті. Ці числа радить AMD.
 const RATIO = [1, 1.3, 1.5, 1.7, 2];
 
-// Хто ще не вибирав розмір, у того з ray tracing сцена малюється в півтора раза меншою: промені дорогі.
-export const fsrMode = () => (RATIO[SET.fsr] ? SET.fsr : EXE && SET.rays ? 2 : 0);
+// Хто ще не вибирав розмір, у того з ray tracing або DLSS сцена малюється в півтора раза меншою.
+export const fsrMode = () => (RATIO[SET.fsr] ? SET.fsr : EXE && (SET.rays || SET.past === 2) ? 2 : 0);
 
 export const fsrRatio = () => RATIO[fsrMode()];
 

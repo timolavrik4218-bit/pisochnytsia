@@ -3,6 +3,8 @@
 import * as THREE from 'three';
 import { SET, saveSet } from '../core/settings.js';
 import { pc } from '../core/device.js';
+import { EXE } from '../core/exe.js';
+import { dlssDraw, dlssFree, dlssOn } from './dlss.js';
 import { fsrSharp } from './fsr.js';
 import { mip } from './legacy-look.js';
 import { buffer, draw, drop, pass, prepare } from './post.js';
@@ -10,7 +12,13 @@ import { R, cam, shrink } from './renderer.js';
 
 export const PAST = ['FSR 1 від AMD', 'З попередніх кадрів'];
 
-export const pastMode = () => (SET.past === 0 || SET.past === 1 ? SET.past : pc() ? 1 : 0);
+const NVIDIA = 2; // DLSS: у меню він має власний рядок
+
+export const pastMode = () => (PAST[SET.past] || dlssWanted() ? SET.past : pc() ? 1 : 0);
+
+export const dlssWanted = () => !!EXE && SET.past === NVIDIA;
+
+export const setDlss = (on) => setPast(on ? NVIDIA : 1);
 
 export function setPast(i) {
   SET.past = i;
@@ -82,11 +90,12 @@ let M = null,
   T = null,
   ready = false,
   turn = 0,
+  byNvidia = false, // попередній кадр збільшував DLSS
   had = false;
 
-// Чи складаємо кадр із попередніх просто зараз.
+// Чи складаємо кадр із попередніх просто зараз. DLSS робить те саме, а доки він не готовий, складаємо самі.
 export function pastOn() {
-  if (!(shrink.k < 1) || pastMode() !== 1) {
+  if (!(shrink.k < 1) || !pastMode()) {
     pastFree();
     return false;
   }
@@ -99,6 +108,7 @@ export function pastOn() {
 
 export function pastFree() {
   if (T) drop(T);
+  dlssFree();
   T = null;
   had = false;
   jit.set(0, 0);
@@ -133,7 +143,8 @@ export function still() {
 // texture — менший кадр, depth — його глибина, moves — рух точок із променів або null. Показує готовий кадр на екрані.
 export function pastDraw(texture, depth, moves, size) {
   R.getDrawingBufferSize(U.uOut.value);
-  const { x, y } = U.uOut.value;
+  const { x, y } = U.uOut.value,
+    nvidia = dlssWanted() && dlssOn();
   if (!T) T = { a: [0, 1].map(() => buffer({ type: THREE.HalfFloatType })) };
   if (T.a[0].width !== x || T.a[0].height !== y) {
     for (const t of T.a) t.setSize(x, y);
@@ -150,9 +161,13 @@ export function pastDraw(texture, depth, moves, size) {
   U.uTan.value.set(t * cam.aspect, t);
   U.uNF.value.set(cam.near * cam.far, cam.far, cam.far - cam.near);
   U.uCam.value.copy(cam.matrixWorld);
-  U.uHad.value = had;
-  draw(M, T.a[i]);
+  const done = nvidia && dlssDraw(U, size, had && byNvidia);
+  if (!done) {
+    U.uHad.value = had && !byNvidia;
+    draw(M, T.a[i]);
+  }
   U.uWas.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
   had = true;
-  fsrSharp(T.a[i].texture);
+  byNvidia = done;
+  if (!done) fsrSharp(T.a[i].texture);
 }
