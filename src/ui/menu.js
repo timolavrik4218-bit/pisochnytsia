@@ -4,6 +4,7 @@ import { JET_MODES, jetMode, setJetMode } from '../game/jetpack.js';
 import { PVIEWS, portalView } from '../render/portal-view.js';
 import { pc, setInput } from '../core/device.js';
 import { EXE } from '../core/exe.js';
+import { gpuText } from '../core/gpu.js';
 import { S } from '../core/state.js';
 import { $, toast } from '../core/dom.js';
 import { CAPS, SET, saveSet } from '../core/settings.js';
@@ -19,7 +20,7 @@ import { FSR, fsrMode } from '../render/fsr.js';
 import { refit, setFsr } from '../render/pace.js';
 import { PAST, pastMode, setPast } from '../render/past.js';
 import { hiQ, setQ } from '../render/quality.js';
-import { cam } from '../render/renderer.js';
+import { R, cam } from '../render/renderer.js';
 import { ENGINES, engineShown, setEngine } from '../physics/engine.js';
 import { BITS, bitsMode, setBits } from '../render/debris.js';
 import { FX, RAYS, fxMode, nextFx, raysFit, setFx, setRays } from '../render/screen-fx.js';
@@ -337,6 +338,7 @@ function renderCap() {
 }
 
 export function renderQ() {
+  $('#gpuHint').textContent = gpuText(R.getContext()) || 'Браузер не каже, яка відеокарта малює гру.';
   const r = $('#qRow');
   r.innerHTML = '';
   for (const [n, v] of [
