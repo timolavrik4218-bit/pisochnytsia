@@ -1,6 +1,6 @@
 // Налаштування гравця, що зберігаються в localStorage (pis_set).
 
-export const SET = { sens: 1, fov: 65, fps: false, slow: false, tod: 0, weather: 0, wind: 0, input: 0, cap: 0, vol: 80, mus: 40 };
+export const SET = { sens: 1, fov: 65, fps: false, slow: false, tod: 0, weather: 0, wind: 0, input: 0, cap: 0, vol: 80, mus: 40, px: 1 };
 
 try {
   Object.assign(SET, JSON.parse(localStorage.getItem('pis_set') || '{}'));

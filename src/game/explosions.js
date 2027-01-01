@@ -11,6 +11,7 @@ import { SET } from '../core/settings.js';
 import { bump } from './progress.js';
 import { walk } from './walk.js';
 import { MP, mpEmit, r2 } from '../multiplayer/room.js';
+import { blastBits } from '../render/debris.js';
 import { Glow } from '../render/lights.js';
 import { MT } from '../render/materials.js';
 import { fx, puff, scG, scorches } from '../render/particles.js';
@@ -63,6 +64,7 @@ export function explode(p, power) {
     }
   }
   forestBlast(p, power);
+  blastBits(p, power);
   const m = new THREE.Mesh(
     new THREE.SphereGeometry(1, 20, 14),
     new THREE.MeshBasicMaterial({ color: 0xffb347, transparent: true, opacity: 1, depthWrite: false }),

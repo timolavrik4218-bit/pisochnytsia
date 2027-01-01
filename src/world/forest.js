@@ -14,6 +14,7 @@ import { MP, mpClaim, mpEmit } from '../multiplayer/room.js';
 import { links } from '../physics/links.js';
 import { world } from '../physics/world.js';
 import { MT } from '../render/materials.js';
+import { woodBits } from '../render/debris.js';
 import { puff } from '../render/particles.js';
 import { cam, scene } from '../render/renderer.js';
 import { chunks, gap, newPlant, plantsOf, streamChunks, wildId } from './chunks.js';
@@ -454,6 +455,7 @@ function fell(w, e, dx, dz, power) {
   const x = e ? e.parts[0].body.position.x : w.x,
     z = e ? e.parts[0].body.position.z : w.z;
   shed(w, x, z, KIND[w.k].soft ? 6 : 12);
+  if (!KIND[w.k].soft) woodBits({ x, y: ground(x, z) + 0.5, z }, 14 + Math.min(20, power * 9));
   rustle(0.14);
   if (!e) e = awaken(w.i, true);
   else if (e.remote) mpClaim(e);

@@ -8,6 +8,7 @@ import { toast } from '../core/dom.js';
 import { addPart, ents, hist, mesh, mkEnt, removeEnt } from './core.js';
 import { mpClaim } from '../multiplayer/room.js';
 import { UP, world } from '../physics/world.js';
+import { glassBits } from '../render/debris.js';
 import { Glow } from '../render/lights.js';
 import { MT } from '../render/materials.js';
 import { puff } from '../render/particles.js';
@@ -397,6 +398,7 @@ export function shatterEnt(e) {
   e.quiet = true;
   removeEnt(e);
   snd('glassBreak', { at: pos, vol: e.max ? 1.1 : 0.85, rate: o.crumbs ? 1.25 : W > 3 ? 0.8 : 1 });
+  glassBits(pos, q, W, H, v);
   const n = o.crumbs ? 22 : W > 3 ? 20 : 12;
   for (let i = 0; i < n; i++) {
     const s0 = o.crumbs ? 0.08 : 0.2,

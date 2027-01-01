@@ -19,6 +19,8 @@ import { FSR, fsrMode } from '../render/fsr.js';
 import { setFsr } from '../render/pace.js';
 import { hiQ, setQ } from '../render/quality.js';
 import { cam } from '../render/renderer.js';
+import { ENGINES, setEngine } from '../physics/engine.js';
+import { BITS, bitsMode, setBits } from '../render/debris.js';
 import { FX, RAYS, fxMode, nextFx, raysFit, setFx, setRays } from '../render/screen-fx.js';
 import { WXN, setFog, setWeather } from '../render/weather.js';
 import { renderPl } from '../plugins/plugins.js';
@@ -132,6 +134,18 @@ function renderRays() {
       : EXE
         ? 'Ця відеокарта його не підтримує.'
         : 'Працює лише у версії для Windows (exe), вмикається там у цьому самому меню.');
+}
+
+function renderEngine() {
+  pillRow('#pxRow', ENGINES, SET.px ? 1 : 0, (i) => {
+    setEngine(i).then(renderEngine);
+    renderEngine();
+  });
+  $('#pxBits').style.display = SET.px ? '' : 'none';
+  pillRow('#pxBitRow', BITS, bitsMode(), (i) => {
+    setBits(i);
+    renderEngine();
+  });
 }
 
 function renderFsr() {
@@ -487,6 +501,7 @@ export function init() {
     renderVrr();
     renderLiving();
     renderSaves();
+    renderEngine();
     renderGrav();
     renderWX();
     renderQ();

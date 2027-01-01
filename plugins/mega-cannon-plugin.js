@@ -814,6 +814,7 @@ api.world.addEventListener('postStep', () => {
   for (const s of shots) {
     s.t += STEP;
     if (s.ent.dead || s.ent.remote) continue;
+    if (!(s.h > 0)) struck(s); // PhysX розповідає про удари аж після кроку
     for (const b of s.bodies) s.v.set(b, b.velocity.clone());
     const y = s.root.position.y + s.h,
       h = Math.max(0, y - CEIL);

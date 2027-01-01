@@ -93,8 +93,12 @@ export const setRide = (f) => (ride = f);
 
 export const rideY = (b) => (b.ride ? ride(b) : 0);
 
+// Земля: її формулу PhysX рахує сам, тож йому досить знати, котре це тіло й які числа у формулі.
+export const soil = { body: null, form: [FLAT.x, FLAT.z, FLAT.r, FLAT.R, RUN.x, RUN.z, RUN.r, RUN.R, BASE, ...W] };
+
 // Земля лишається площиною cannon, але для кожної форми ця площина дотична до схилу під нею.
 export function hillPhysics(world, body) {
+  soil.body = body;
   const np = world.narrowphase,
     { spherePlane, planeConvex, planeParticle } = np,
     n = new CANNON.Vec3(),

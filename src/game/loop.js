@@ -33,6 +33,7 @@ import { linkVis } from '../physics/links.js';
 import { remoteTick } from '../tools/remote.js';
 import { world } from '../physics/world.js';
 import { applyEnv, cycEnv, skyDome, stars, sunOff } from '../render/environment.js';
+import { debrisTick } from '../render/debris.js';
 import { lightsTick } from '../render/lights.js';
 import { livingTick } from '../render/living.js';
 import { frameDue, nextFrame, paceTick } from '../render/pace.js';
@@ -474,6 +475,7 @@ export function frame(now) {
   joinGlass();
   soundTick(dt);
   puffTick(dt, attractors);
+  debrisTick();
   for (let i = fx.length - 1; i >= 0; i--) {
     const f = fx[i];
     f.t += dt;

@@ -10,6 +10,7 @@ import { boxEnt, ents, hist } from './entities/core.js';
 import { initSound } from './audio/scene.js';
 import { startAuto } from './game/autosave.js';
 import { frame } from './game/loop.js';
+import { startEngine } from './physics/engine.js';
 import { addLink } from './physics/links.js';
 import { BUILTIN, plugins, runPlugin } from './plugins/plugins.js';
 import { setTOD } from './render/environment.js';
@@ -132,4 +133,5 @@ toast(
     : 'Вибери «Дію» (клітинка 2) і торкнись дрона чи машини',
 );
 warm();
+startEngine();
 requestAnimationFrame(frame);

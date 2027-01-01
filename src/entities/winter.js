@@ -59,6 +59,7 @@ export function snowball(p, d) {
   b.addShape(new CANNON.Sphere(0.11));
   b.position.set(p.x, p.y, p.z);
   if (d) b.velocity.set(d.x * 24, d.y * 24 + 2, d.z * 24);
+  const v = b.velocity.clone(); // після удару власна швидкість уже інша
   addPart(e, ball(0.11, MT.snow, 0, 0, 0, 8), b);
   e.nsid = 'snowball';
   b.addEventListener('collide', (ev) => {
@@ -67,8 +68,8 @@ export function snowball(p, d) {
     const o = ev.body;
     if (o && o.type === CANNON.Body.DYNAMIC) {
       const k = Math.min(3, 12 / o.mass);
-      o.velocity.x += b.velocity.x * 0.12 * k;
-      o.velocity.z += b.velocity.z * 0.12 * k;
+      o.velocity.x += v.x * 0.12 * k;
+      o.velocity.z += v.z * 0.12 * k;
       o.wakeUp();
     }
   });

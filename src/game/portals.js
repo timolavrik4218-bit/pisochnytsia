@@ -226,6 +226,8 @@ export function portalsLeft(peer) {
 
 const inside = new Map(); // тіло → портал, у якому воно зараз: стіна його не тримає
 
+world.through = inside; // те саме для PhysX
+
 const isPlane = (b) => b.shapes[0] && b.shapes[0].type === CANNON.Shape.types.PLANE;
 
 // Нерухомі тіла, в яких прорізано отвір.
