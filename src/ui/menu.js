@@ -20,7 +20,7 @@ import { refit, setFsr } from '../render/pace.js';
 import { PAST, pastMode, setPast } from '../render/past.js';
 import { hiQ, setQ } from '../render/quality.js';
 import { cam } from '../render/renderer.js';
-import { ENGINES, setEngine } from '../physics/engine.js';
+import { ENGINES, engineShown, setEngine } from '../physics/engine.js';
 import { BITS, bitsMode, setBits } from '../render/debris.js';
 import { FX, RAYS, fxMode, nextFx, raysFit, setFx, setRays } from '../render/screen-fx.js';
 import { WXN, setFog, setWeather } from '../render/weather.js';
@@ -140,11 +140,11 @@ function renderRays() {
 }
 
 function renderEngine() {
-  pillRow('#pxRow', ENGINES, SET.px ? 1 : 0, (i) => {
+  pillRow('#pxRow', ENGINES, engineShown(), (i) => {
     setEngine(i).then(renderEngine);
     renderEngine();
   });
-  $('#pxBits').style.display = SET.px ? '' : 'none';
+  $('#pxBits').style.display = engineShown() ? '' : 'none';
   pillRow('#pxBitRow', BITS, bitsMode(), (i) => {
     setBits(i);
     renderEngine();

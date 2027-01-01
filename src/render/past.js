@@ -60,7 +60,7 @@ void main(){
     float wide = mix(1.9, 1.0, smoothstep(0.2, 6.0, fast));
     vec3 a = max(m1 - m2 * wide, lo) - 0.004, b = min(m1 + m2 * wide, hi) + 0.004, mid = (a + b) * 0.5, half_ = (b - a) * 0.5, off = (t - mid) / half_; float k = max(abs(off.x), max(abs(off.y), abs(off.z)));
     vec3 held = k > 1.0 ? mid + (t - mid) / k : t;
-    float moved = max(smoothstep(0.0, 3.0, fast), smoothstep(0.7, 1.3, k)); // трава на вітрі й усе, що рухається
+    float moved = max(smoothstep(0.0, 3.0, fast), smoothstep(0.5, 1.0, k)); // трава на вітрі й усе, що рухається
     bool gone = zw < min(h.w, 5000.0) * 0.85 - 0.3 && near < 5000.0; // тут щойно було щось ближче
     float add = gone ? 0.6 : mix(0.2, 0.25, smoothstep(0.5, 8.0, fast)) * mix(0.1 + 0.9 * most, 0.8, moved) + 0.006 + 0.6 * smoothstep(1.0, 2.5, k) + 0.4 * smoothstep(3.0, 6.0, k);
     c0 = mix(held, gone ? now : mix(fine, now, moved), min(add, 1.0));

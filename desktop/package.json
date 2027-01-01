@@ -1,7 +1,7 @@
 {
   "name": "pisochnytsia-desktop",
   "productName": "Pisochnytsia",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "description": "Пісочниця: ракети й дрони",
   "author": "Pisochnytsia",
   "main": "main.js",
