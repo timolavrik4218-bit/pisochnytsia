@@ -117,14 +117,21 @@ export function renderFx() {
   pillRow('#fxRow', FX, fxMode(), setFx);
 }
 
-// Ray tracing є лише в exe, тож на сайті цього рядка не видно.
+// Ray tracing є лише в exe: на сайті й телефоні замість кнопок пишемо, де його шукати.
 function renderRays() {
-  $('#rtBox').hidden = !raysFit();
-  if (raysFit())
+  const fit = raysFit();
+  if (fit)
     pillRow('#rtRow', RAYS, SET.rays || 0, (i) => {
       setRays(i);
       renderRays();
     });
+  $('#rtHint').textContent =
+    'Відеокарта простежує шлях променів світла: звідси м’які тіні, відбиття всього довкола, світло від стін і предметів. ' +
+    (fit
+      ? 'Потрібна потужна відеокарта; якщо FPS падає, увімкни ще й FSR. Уперше готується до пів хвилини.'
+      : EXE
+        ? 'Ця відеокарта його не підтримує.'
+        : 'Працює лише у версії для Windows (exe), вмикається там у цьому самому меню.');
 }
 
 function renderFsr() {
