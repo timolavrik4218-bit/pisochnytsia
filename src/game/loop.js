@@ -35,7 +35,7 @@ import { world } from '../physics/world.js';
 import { applyEnv, cycEnv, skyDome, stars, sunOff } from '../render/environment.js';
 import { lightsTick } from '../render/lights.js';
 import { livingTick } from '../render/living.js';
-import { frameDue, paceTick } from '../render/pace.js';
+import { frameDue, nextFrame, paceTick } from '../render/pace.js';
 import { fx, puff, puffTick, scorches } from '../render/particles.js';
 import { portalDraw, portalSights } from '../render/portal-view.js';
 import { cam, scene, sun } from '../render/renderer.js';
@@ -107,7 +107,7 @@ export const rgtV = new THREE.Vector3();
 
 export function frame(now) {
   if (!frameDue(now)) {
-    requestAnimationFrame(frame);
+    nextFrame(frame);
     return;
   }
   const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)) || 0.016,
@@ -126,7 +126,7 @@ export function frame(now) {
     fpsN = 0;
   }
   if (portrait.matches) {
-    requestAnimationFrame(frame);
+    nextFrame(frame);
     return;
   }
   let jx = joy.tx,
@@ -614,5 +614,5 @@ export function frame(now) {
   drawFrame();
   photoTick();
   if (side) thirdOut();
-  requestAnimationFrame(frame);
+  nextFrame(frame);
 }

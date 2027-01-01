@@ -1,0 +1,27 @@
+{
+  "name": "pisochnytsia-desktop",
+  "productName": "Pisochnytsia",
+  "version": "1.7.0",
+  "description": "Пісочниця: ракети й дрони",
+  "author": "Pisochnytsia",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --win portable --x64 --publish never"
+  },
+  "build": {
+    "appId": "com.pisochnytsia.game",
+    "files": ["main.js", "preload.js", "icon.png", { "from": "../dist", "to": "game" }],
+    "electronLanguages": ["uk", "en-US"],
+    "compression": "maximum",
+    "win": {
+      "target": [{ "target": "portable", "arch": ["x64"] }],
+      "icon": "icon.png"
+    },
+    "portable": { "artifactName": "Pisochnytsia.exe", "unpackDirName": true }
+  },
+  "devDependencies": {
+    "electron": "^45.8.3",
+    "electron-builder": "^26.18.0"
+  }
+}

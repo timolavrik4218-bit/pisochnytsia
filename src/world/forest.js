@@ -77,6 +77,8 @@ export const wildMeshes = [];
 
 let stumps = null;
 
+export const stumpMesh = () => stumps;
+
 function flutter(m) {
   const c = m.clone();
   c.onBeforeCompile = (s) => {

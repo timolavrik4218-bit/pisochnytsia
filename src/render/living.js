@@ -51,7 +51,7 @@ float n2(vec2 p){
 
 /* Хмари */
 
-const U = {
+export const cloudU = {
   uTime: time,
   uNoise: noise,
   uSun: { value: new THREE.Vector3(0, 1, 0) },
@@ -61,18 +61,8 @@ const U = {
   uLit: { value: 1 },
 };
 
-const clouds = new THREE.Mesh(
-  new THREE.SphereGeometry(280, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2),
-  new THREE.ShaderMaterial({
-    uniforms: U,
-    side: THREE.BackSide,
-    transparent: true,
-    depthWrite: false,
-    vertexShader:
-      'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * viewMatrix * vec4(position + cameraPosition, 1.0); gl_Position.z = gl_Position.w * 0.999999; }', // позаду всього,
-    fragmentShader: `
-uniform float uTime, uLit, uHaze; uniform vec3 uSun, uCol, uFog; varying vec3 d;
-${N2}
+// Хмари в напрямі r: колір і густина. Цим самим кодом їх бачать відбиття (rays/code.js).
+export const CLOUD = `${N2}
 // Кожен шар повернутий, тож клітинки шуму не складаються в ґратку.
 const mat2 M = mat2(1.62, 1.22, -1.22, 1.62);
 float puffs(vec2 p){
@@ -85,9 +75,7 @@ float full(vec2 p){
   for (int i = 0; i < 6; i++) { s += a * n2(p); p = M * p + 5.3; a *= 0.52; }
   return s / 1.02;
 }
-void main(){
-  vec3 r = normalize(d);
-  if (r.y < 0.02) discard;
+vec4 cloud(vec3 r){
   vec2 p = r.xz / (r.y + 0.16) * 1.25 + uTime * vec2(0.010, 0.004);
   // Легке закручування робить краї клубчастими.
   vec2 w = vec2(n2(p * 1.7 + uTime * 0.01), n2(p * 1.7 + 31.0 - uTime * 0.01)) - 0.5;
@@ -105,7 +93,25 @@ void main(){
   // Тонкі високі пасма.
   float thin = smoothstep(0.5, 0.9, puffs(mat2(0.9, 0.44, -0.44, 0.9) * p * vec2(0.5, 2.2) + 60.0 + uTime * 0.006)) * 0.28;
   float al = max(k * 0.94, thin);
-  gl_FragColor = vec4(mix(lit * uLit, c, k), al * smoothstep(0.02, 0.24, r.y) * (1.0 - uHaze));
+  return vec4(mix(lit * uLit, c, k), al * smoothstep(0.02, 0.24, r.y) * (1.0 - uHaze));
+}`;
+
+const clouds = new THREE.Mesh(
+  new THREE.SphereGeometry(280, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2),
+  new THREE.ShaderMaterial({
+    uniforms: cloudU,
+    side: THREE.BackSide,
+    transparent: true,
+    depthWrite: false,
+    vertexShader:
+      'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * viewMatrix * vec4(position + cameraPosition, 1.0); gl_Position.z = gl_Position.w * 0.999999; }', // позаду всього,
+    fragmentShader: `
+uniform float uTime, uLit, uHaze; uniform vec3 uSun, uCol, uFog; varying vec3 d;
+${CLOUD}
+void main(){
+  vec3 r = normalize(d);
+  if (r.y < 0.02) discard;
+  gl_FragColor = cloud(r);
 }`,
   }),
 );
@@ -177,10 +183,10 @@ export function livingTick() {
   clouds.visible = on;
   live.value = on ? 1 : 0;
   time.value = performance.now() / 1000;
-  U.uSun.value.copy(sun.position).sub(sun.target.position).normalize();
-  U.uCol.value.copy(sun.color);
-  U.uFog.value.copy(scene.fog.color);
-  U.uLit.value = Math.min(1, 0.45 + sun.intensity * 0.55);
+  cloudU.uSun.value.copy(sun.position).sub(sun.target.position).normalize();
+  cloudU.uCol.value.copy(sun.color);
+  cloudU.uFog.value.copy(scene.fog.color);
+  cloudU.uLit.value = Math.min(1, 0.45 + sun.intensity * 0.55);
 }
 
 // Плагіни з тими самими шейдерами більше не потрібні: не накладаємо ефект двічі.

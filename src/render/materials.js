@@ -4,9 +4,12 @@ import { NM, RM, TX } from './textures.js';
 
 export const std = (o) => new THREE.MeshStandardMaterial(Object.assign({ roughness: 0.85, metalness: 0 }, o));
 
+export const FROST = 0x1c4a80; // відтінок замороженого предмета
+
 // Прозорість самого кадру нікому не потрібна, тож нею позначаємо воду й лід: так світлові шейдери бачать, де малювати відбиття.
+// Позначка — число понад 1: буфер світлових шейдерів його тримає, а на самому екрані лишається 1.
 export const mirror = (m) =>
-  Object.assign(m, { blending: THREE.CustomBlending, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor });
+  Object.assign(m, { blending: THREE.CustomBlending, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor });
 
 // Кольорове скло.
 const tint = (color, opacity = 0.5) => std({ color, transparent: true, opacity, roughness: 0.05, metalness: 0.2 });

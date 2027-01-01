@@ -31,6 +31,21 @@ export function resize() {
 
 addEventListener('resize', resize);
 
+// З FSR сцену малюємо меншою за екран: k — у скільки разів.
+export const shrink = { k: 1 };
+
+// Розмір сцени в точках.
+export const innerSize = (v) => R.getDrawingBufferSize(v).multiplyScalar(shrink.k).round();
+
+// Розмір точок (дощ, сніг, зорі) three.js рахує від екрана, а не від зменшеної сцени.
+THREE.Points.prototype.onBeforeRender = function (r, s, c, g, m) {
+  if (m.size) m.size *= shrink.k;
+};
+
+THREE.Points.prototype.onAfterRender = function (r, s, c, g, m) {
+  if (m.size) m.size /= shrink.k;
+};
+
 resize();
 
 export const hemi = new THREE.HemisphereLight(0xdcecff, 0x6b5a48, 0.95);

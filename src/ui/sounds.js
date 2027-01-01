@@ -4,6 +4,7 @@ import { musicSleep, playTrack, setTracks } from '../audio/music.js';
 import { GROUPS, isTrack, namesText } from '../audio/names.js';
 import { asFiles, openFiles, readPack, wipePack, writePack } from '../audio/pack.js';
 import { $, toast } from '../core/dom.js';
+import { saveFile } from '../core/files.js';
 
 let list = [], // [[назва, Blob], …]
   target = null, // якому звуку вибирають файл; null — цілий набір
@@ -133,17 +134,6 @@ function build() {
   }
 }
 
-function download(name, text) {
-  const a = document.createElement('a'),
-    url = URL.createObjectURL(new Blob(['\ufeff' + text], { type: 'text/plain;charset=utf-8' }));
-  a.href = url;
-  a.download = name;
-  document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 5000);
-}
-
 export function initSounds() {
   build();
   show();
@@ -167,8 +157,8 @@ export function initSounds() {
     }
   };
   $('#bNames').onclick = () => {
-    download('nazvy-zvukiv.txt', namesText());
-    toast('Список назв збережено у файл nazvy-zvukiv.txt');
+    const name = 'nazvy-zvukiv.txt';
+    if (saveFile(new Blob(['\ufeff' + namesText()], { type: 'text/plain;charset=utf-8' }), name)) toast('Список назв збережено у файл ' + name);
   };
   let sure = 0;
   $('#bPackOff').onclick = async () => {

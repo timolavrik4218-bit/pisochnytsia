@@ -34,7 +34,7 @@ const pool = (n, f) =>
     return l;
   });
 
-const points = pool(4, () => new THREE.PointLight(0xffffff, 0)),
+export const points = pool(4, () => new THREE.PointLight(0xffffff, 0)),
   spots = pool(3, () => new THREE.SpotLight(0xffffff, 0));
 
 const ready = [true, false, false];

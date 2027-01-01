@@ -2,6 +2,7 @@
 import { photoIn } from './view.js';
 import { snd } from '../audio/audio.js';
 import { $, toast } from '../core/dom.js';
+import { saveFile } from '../core/files.js';
 import { SET, saveSet } from '../core/settings.js';
 import { S } from '../core/state.js';
 import { ents } from '../entities/core.js';
@@ -192,15 +193,11 @@ export function photoTick() {
       toast('Не вдалося зробити знімок');
       return;
     }
-    const a = document.createElement('a'),
-      d = new Date(),
-      z = (n) => String(n).padStart(2, '0');
-    a.href = URL.createObjectURL(b);
-    a.download = `pisochnytsia-${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}_${z(d.getHours())}-${z(d.getMinutes())}-${z(d.getSeconds())}.png`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    const d = new Date(),
+      z = (n) => String(n).padStart(2, '0'),
+      name = `pisochnytsia-${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}_${z(d.getHours())}-${z(d.getMinutes())}-${z(d.getSeconds())}.png`;
     snd('click', { vol: 0.8, rate: 0.7 });
-    toast('Знімок збережено в завантаження');
+    if (saveFile(b, name)) toast('Знімок збережено в завантаження');
     bump('photo');
   }, 'image/png');
 }

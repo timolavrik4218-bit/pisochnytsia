@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { CANNON } from '../physics/cannon.js';
 import { mesh } from './core.js';
-import { MT } from '../render/materials.js';
+import { FROST, MT } from '../render/materials.js';
 
 /* thrusters & paint */
 export function addThr(e, pi, lp, ld) {
@@ -91,6 +91,6 @@ export function setFrozen(part, f, noTint) {
       o.material = Array.isArray(o.material) ? o.material.map((m) => m.clone()) : o.material.clone();
       o.userData.own = true;
     }
-    for (const m of [].concat(o.material)) if (m.emissive) m.emissive.setHex(f ? 0x1c4a80 : 0);
+    for (const m of [].concat(o.material)) if (m.emissive) m.emissive.setHex(f ? FROST : 0);
   });
 }

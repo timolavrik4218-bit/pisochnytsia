@@ -1,10 +1,14 @@
 // Шейдери екрана: який вибрано і чим малювати кадр.
 import * as THREE from 'three';
 import { $, toast } from '../core/dom.js';
+import { EXE } from '../core/exe.js';
 import { SET, saveSet } from '../core/settings.js';
+import { portals } from '../game/portals.js';
 import { renderFx } from '../ui/menu.js';
+import { fsrDraw, fsrFree } from './fsr.js';
 import { LOOKS, lightDraw, lightFree, lightReady } from './light-fx.js';
-import { R, cam, scene } from './renderer.js';
+import { buffer, draw, drop, pass } from './post.js';
+import { R, cam, innerSize, scene, shrink } from './renderer.js';
 
 // Номер лежить у налаштуваннях гравців, тож номери прибраних шейдерів (2–5, 7–14) новим не віддаємо.
 const LIST = [
@@ -67,21 +71,36 @@ const U = {
   uT: { value: null },
   uR: { value: new THREE.Vector2(1, 1) },
   uTime: { value: 0 },
-  uNeon: { value: false },
 };
 
-const quad = new THREE.Mesh(
-  new THREE.PlaneGeometry(2, 2),
-  new THREE.ShaderMaterial({
-    uniforms: U,
-    depthTest: false,
-    depthWrite: false,
-    vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-    fragmentShader: `
-uniform sampler2D uT; uniform vec2 uR; uniform float uTime; uniform bool uNeon; varying vec2 v;
+const HEAD = `
+precision highp float;
+uniform sampler2D uT; uniform vec2 uR; uniform float uTime; in vec2 v; out vec4 o;
 float lum(vec3 c){ return dot(c, vec3(0.299, 0.587, 0.114)); }
-vec3 at(vec2 p){ return textureLod(uT, p, 0.0).rgb; }
-float edge(vec2 p, float w){
+vec3 at(vec2 p){ return min(textureLod(uT, p, 0.0).rgb, 1.0); }
+`;
+
+const PLAIN = pass(HEAD + 'void main(){ o = vec4(at(v), 1.0); }', U);
+
+// Промені дають і яскравіше за білий: притишуємо плавно, щоб на білому було видно тіні й відбиття.
+const CALM = pass(HEAD + 'void main(){ vec3 c = textureLod(uT, v, 0.0).rgb; o = vec4(mix(c, 1.0 - 0.2 * exp((0.8 - c) * 5.0), step(0.8, c)), 1.0); }', U);
+
+const CINEMA = pass(
+  HEAD +
+    `void main(){
+  vec3 c = at(v);
+  c = mix(vec3(lum(c)), c, 1.18);
+  c = mix(c, c * c * (3.0 - 2.0 * min(c, 1.0)), 0.45);
+  c *= mix(vec3(0.93, 1.0, 1.08), vec3(1.07, 1.0, 0.92), smoothstep(0.15, 0.75, lum(c)));
+  c *= mix(0.62, 1.0, smoothstep(1.0, 0.35, length(v - 0.5) * 1.25));
+  o = vec4(c, 1.0);
+}`,
+  U,
+);
+
+const NEON = pass(
+  HEAD +
+    `float edge(vec2 p, float w){
   vec2 e = w / uR;
   float a = lum(at(p + vec2(-e.x, -e.y))), b = lum(at(p + vec2(e.x, -e.y))),
         c = lum(at(p + vec2(-e.x, e.y))), d = lum(at(p + e));
@@ -90,40 +109,26 @@ float edge(vec2 p, float w){
 vec3 glow(vec2 p, float from){
   vec2 e = 6.0 / uR; vec3 s = vec3(0.0);
   for (int i = 0; i < 4; i++) {
-    vec2 o = vec2(i < 2 ? -1.0 : 1.0, i == 0 || i == 2 ? -1.0 : 1.0) * e;
-    s += max(textureLod(uT, p + o, 3.0).rgb - from, 0.0) + max(textureLod(uT, p + o * 2.5, 4.5).rgb - from, 0.0);
+    vec2 q = vec2(i < 2 ? -1.0 : 1.0, i == 0 || i == 2 ? -1.0 : 1.0) * e;
+    s += max(textureLod(uT, p + q, 3.0).rgb - from, 0.0) + max(textureLod(uT, p + q * 2.5, 4.5).rgb - from, 0.0);
   }
   return s / 8.0;
 }
 void main(){
   vec3 c = at(v);
-  if (uNeon) {
-    float e = smoothstep(0.05, 0.4, edge(v, 1.3));
-    vec3 h = 0.5 + 0.5 * cos(6.2832 * (v.x * 0.6 + v.y * 0.4 + uTime * 0.06) + vec3(0.0, 2.1, 4.2));
-    c = c * c * 0.35 + h * e * 1.5 + glow(v, 0.5) * h;
-  } else {
-    c = mix(vec3(lum(c)), c, 1.18);
-    c = mix(c, c * c * (3.0 - 2.0 * min(c, 1.0)), 0.45);
-    c *= mix(vec3(0.93, 1.0, 1.08), vec3(1.07, 1.0, 0.92), smoothstep(0.15, 0.75, lum(c)));
-    c *= mix(0.62, 1.0, smoothstep(1.0, 0.35, length(v - 0.5) * 1.25));
-  }
-  gl_FragColor = vec4(c, 1.0);
+  float e = smoothstep(0.05, 0.4, edge(v, 1.3));
+  vec3 h = 0.5 + 0.5 * cos(6.2832 * (v.x * 0.6 + v.y * 0.4 + uTime * 0.06) + vec3(0.0, 2.1, 4.2));
+  o = vec4(c * c * 0.35 + h * e * 1.5 + glow(v, 0.5) * h, 1.0);
 }`,
-  }),
+  U,
 );
 
-quad.frustumCulled = false;
-
-const post = new THREE.Scene(),
-  flat = new THREE.Camera(),
-  size = new THREE.Vector2();
-
-post.add(quad);
+const size = new THREE.Vector2();
 
 let tex = null;
 
-function overlay(neon) {
-  R.getDrawingBufferSize(size);
+// Копія того, що вже на екрані.
+function snap(neon) {
   if (!tex || tex.image.width !== size.x || tex.image.height !== size.y) {
     if (tex) tex.dispose();
     tex = new THREE.FramebufferTexture(size.x, size.y);
@@ -131,8 +136,6 @@ function overlay(neon) {
     tex.generateMipmaps = true;
     tex.minFilter = THREE.LinearMipmapLinearFilter;
     tex.magFilter = THREE.LinearFilter;
-    U.uT.value = tex;
-    U.uR.value.copy(size);
   }
   const gl = R.getContext();
   if (!checked) for (let i = 0; i < 20 && gl.getError(); i++);
@@ -145,37 +148,143 @@ function overlay(neon) {
   }
   if (!checked) {
     checked = true;
-    if (gl.getError()) {
-      broken = true;
-      return;
-    }
+    broken = !!gl.getError();
   }
-  U.uNeon.value = neon;
-  U.uTime.value = (performance.now() / 1000) % 1000;
-  const clear = R.autoClear;
-  R.autoClear = false;
-  R.render(post, flat);
-  R.autoClear = clear;
+  return tex;
 }
 
+function lay(material, picture, out) {
+  U.uT.value = picture;
+  U.uR.value.copy(size);
+  U.uTime.value = (performance.now() / 1000) % 1000;
+  draw(material, out);
+}
+
+/* Ray tracing */
+
+// Є лише в exe: у браузері й на телефоні цей код навіть не завантажується.
+let rays = null,
+  asked = false,
+  waits = false; // гравець увімкнув промені й чекає на них
+
+export const RAYS = ['Вимкнено', 'Швидкий', 'Якісний', 'Найкращий'];
+
+export const raysFit = () => !!EXE && !noLight();
+
+export function setRays(i) {
+  SET.rays = i;
+  saveSet();
+  waits = !!i && !raysLive();
+  toast(waits ? 'Готую ray tracing. Уперше це триває до пів хвилини, грати можна вже зараз' : i ? 'Ray tracing: ' + RAYS[i] : 'Ray tracing вимкнено');
+}
+
+function raysOn() {
+  if (!SET.rays || !raysFit()) {
+    if (rays) rays.raysFree();
+    waits = false;
+    return false;
+  }
+  if (!asked) {
+    asked = true;
+    import('./rays/rays.js').then((m) => (rays = m));
+  }
+  const on = raysLive();
+  if (on && waits) {
+    waits = false;
+    toast('Ray tracing увімкнено');
+  }
+  return on;
+}
+
+// Чи промені вже рахуються: перші секунди відеокарта готує шейдери.
+export const raysLive = () => !!rays && rays.raysReady();
+
 /* Кадр */
+
+const B = { main: null, out: null, mips: null }; // буфери: сцена, готова картинка для FSR, картинка зі зменшеними копіями
+
+// Сцена в буфері. Яскравість понад білий і глибина потрібні лише світловим шейдерам і променям.
+function sceneIn(hdr, traced, keep) {
+  if (B.main && B.hdr !== hdr) {
+    drop({ m: B.main });
+    B.main = null;
+  }
+  if (!B.main) {
+    B.hdr = hdr;
+    B.main = buffer({
+      samples: 4,
+      depthBuffer: true,
+      ...(hdr ? { type: THREE.HalfFloatType, depthTexture: new THREE.DepthTexture(4, 4) } : { internalFormat: 'RGBA8' }),
+    });
+    // З цією позначкою рушій бере ті самі шейдери предметів, що й для екрана, і не збирає їх наново.
+    B.main.isXRRenderTarget = true;
+    B.main.texture.colorSpace = R.outputColorSpace;
+  }
+  B.main.setSize(size.x, size.y);
+  if (traced) rays.raysDraw(B.main, keep);
+  else {
+    R.setRenderTarget(B.main);
+    R.render(scene, cam);
+  }
+  return B.main;
+}
+
+const room = (k, o) => {
+  B[k] = B[k] || buffer(o);
+  B[k].setSize(size.x, size.y);
+  return B[k];
+};
+
+function free(...keys) {
+  for (const k of keys)
+    if (B[k]) {
+      drop({ m: B[k] });
+      B[k] = null;
+    }
+}
 
 let tried = false;
 
 export function drawFrame() {
-  const [id, , look] = LIST[fxMode()];
-  if (look && lightReady()) {
-    const gl = R.getContext();
-    if (!tried) for (let i = 0; i < 20 && gl.getError(); i++);
-    lightDraw(LOOKS[look]);
-    if (tried) return;
-    tried = true;
-    if (!gl.getError()) return;
-    weak = true;
+  const [id, , look] = LIST[fxMode()],
+    light = !!look && lightReady(),
+    traced = raysOn(),
+    small = shrink.k < 1;
+  innerSize(size);
+  if (!light) lightFree();
+  if (!small) {
+    fsrFree();
+    free('out');
   }
-  if (!look) lightFree();
-  R.render(scene, cam);
-  if (id) overlay(id === 6);
+  if (id !== 6 || (!small && !traced)) free('mips');
+  if (!light && !small && !traced) {
+    free('main');
+    R.setRenderTarget(null);
+    R.render(scene, cam);
+    if (!id) return;
+    const t = snap(id === 6);
+    if (!broken) lay(id === 6 ? NEON : CINEMA, t, null);
+    return;
+  }
+  const gl = R.getContext();
+  if (light && !tried) for (let i = 0; i < 20 && gl.getError(); i++);
+  const main = sceneIn(light || traced, traced, light || portals.size > 0),
+    out = small ? room('out') : null;
+  let ready = out;
+  if (light) lightDraw(LOOKS[look], main, main.depthTexture, out, traced);
+  else if (id === 6) {
+    const m = room('mips', { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+    lay(PLAIN, main.texture, m);
+    lay(NEON, m.texture, out);
+  } else if (id) lay(CINEMA, main.texture, out);
+  else if (traced) lay(CALM, main.texture, out);
+  else ready = main;
+  if (small) fsrDraw(ready.texture, size);
+  R.setRenderTarget(null);
+  if (light && !tried) {
+    tried = true;
+    if (gl.getError()) weak = true;
+  }
 }
 
 // Плагін із тими самими шейдерами більше не потрібен: не накладаємо ефект двічі.

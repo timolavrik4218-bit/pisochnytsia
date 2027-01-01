@@ -3,6 +3,7 @@ import { setVolume, snd, volume } from '../audio/audio.js';
 import { JET_MODES, jetMode, setJetMode } from '../game/jetpack.js';
 import { PVIEWS, portalView } from '../render/portal-view.js';
 import { pc, setInput } from '../core/device.js';
+import { EXE } from '../core/exe.js';
 import { S } from '../core/state.js';
 import { $, toast } from '../core/dom.js';
 import { CAPS, SET, saveSet } from '../core/settings.js';
@@ -14,9 +15,11 @@ import { mpRenderBox } from '../multiplayer/room.js';
 import { TOD, setTOD } from '../render/environment.js';
 import { setFlash } from '../render/flashlight.js';
 import { livingOn, setLiving } from '../render/living.js';
+import { FSR, fsrMode } from '../render/fsr.js';
+import { setFsr } from '../render/pace.js';
 import { hiQ, setQ } from '../render/quality.js';
 import { cam } from '../render/renderer.js';
-import { FX, fxMode, nextFx, setFx } from '../render/screen-fx.js';
+import { FX, RAYS, fxMode, nextFx, raysFit, setFx, setRays } from '../render/screen-fx.js';
 import { WXN, setFog, setWeather } from '../render/weather.js';
 import { renderPl } from '../plugins/plugins.js';
 import { resetHot } from './hotbar.js';
@@ -112,6 +115,46 @@ function renderView() {
 
 export function renderFx() {
   pillRow('#fxRow', FX, fxMode(), setFx);
+}
+
+// Ray tracing є лише в exe, тож на сайті цього рядка не видно.
+function renderRays() {
+  $('#rtBox').hidden = !raysFit();
+  if (raysFit())
+    pillRow('#rtRow', RAYS, SET.rays || 0, (i) => {
+      setRays(i);
+      renderRays();
+    });
+}
+
+function renderFsr() {
+  pillRow('#fsrRow', FSR, fsrMode(), (i) => {
+    setFsr(i);
+    renderFsr();
+  });
+}
+
+// На сайті частотою екрана керує браузер, а exe вміє віддавати кадри екрану одразу.
+const VRR = EXE
+  ? 'Екран показує кадр одразу, щойно той готовий: без розривів і смикання. Потрібен монітор із G-Sync або FreeSync, увімкнений у налаштуваннях відеокарти. Починає діяти після перезапуску гри.'
+  : 'Кадри йдуть рівно, в такт екрану, тож рух плавніший. Справжній G-Sync або FreeSync вмикає версія для Windows (exe): у браузері частотою екрана керує він сам.';
+
+function renderVrr() {
+  const on = SET.vrr ? 1 : 0;
+  pillRow('#vrrRow', ['Вимкнено', 'Увімкнено'], on, (i) => {
+    SET.vrr = i;
+    saveSet();
+    if (EXE) EXE.set({ vrr: !!i });
+    renderVrr();
+  });
+  if (EXE && !!on !== EXE.vrr) {
+    const b = document.createElement('button');
+    b.className = 'pill';
+    b.textContent = 'Перезапустити гру';
+    b.onclick = () => EXE.restart();
+    $('#vrrRow').append(b);
+  }
+  $('#vrrHint').textContent = VRR;
 }
 
 function renderLiving() {
@@ -432,6 +475,9 @@ export function init() {
     renderGrass();
     renderForest();
     renderFx();
+    renderRays();
+    renderFsr();
+    renderVrr();
     renderLiving();
     renderSaves();
     renderGrav();

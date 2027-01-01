@@ -7,7 +7,7 @@ import { SET } from '../core/settings.js';
 import { PA, PB, halfway, other, portals, through } from '../game/portals.js';
 import { sights } from '../world/view.js';
 import { skyDome, stars } from './environment.js';
-import { R, cam, scene } from './renderer.js';
+import { R, cam, innerSize, scene } from './renderer.js';
 
 export const PVIEWS = ['Вимкнено', 'Звичайний', 'Портал у порталі'];
 
@@ -206,14 +206,15 @@ export function portalDraw() {
   if (!portals.size && !ghosts.size) return;
   ghostTick();
   if (!list.length) return;
-  R.getDrawingBufferSize(size);
+  innerSize(size);
   const sm = R.shadowMap.autoUpdate,
     up = scene.matrixWorldAutoUpdate,
-    W = innerWidth,
-    H = innerHeight;
+    W = size.x / R.getPixelRatio(),
+    H = size.y / R.getPixelRatio();
   scene.updateMatrixWorld();
   scene.matrixWorldAutoUpdate = false;
   R.shadowMap.autoUpdate = false;
+  R.setViewport(0, 0, W, H);
   R.setScissorTest(true);
   for (const { P, Q, eyes } of list) {
     if (!P.tex || P.tex.image.width !== size.x || P.tex.image.height !== size.y) {
@@ -262,6 +263,7 @@ export function portalDraw() {
   }
   for (const { P } of list) P.u_.uOn.value = 1;
   R.setScissorTest(false);
+  R.setViewport(0, 0, innerWidth, innerHeight);
   R.shadowMap.autoUpdate = sm;
   scene.matrixWorldAutoUpdate = up;
   skyDome.position.copy(cam.position);

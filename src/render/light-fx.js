@@ -5,6 +5,7 @@ import { pc } from '../core/device.js';
 import { SET } from '../core/settings.js';
 import { ground } from '../world/terrain.js';
 import { curEnv } from './environment.js';
+import { buffer, draw, drop, pass, prepare } from './post.js';
 import { R, cam, hemi, scene, sun } from './renderer.js';
 
 /* Вигляд кожного шейдера */
@@ -186,13 +187,13 @@ void main(){
 
 // Вода, лід і мокра земля відбивають усе, що видно на екрані, а далі — небо.
 const MIRROR = `
-uniform vec3 uTop, uHor; uniform float uTime, uWet;
+uniform vec3 uTop, uHor; uniform float uTime, uWet, uPool;
 float h2(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float n2(vec2 p){ vec2 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + 1.0), f.x), f.y); }
 void main(){
   vec2 s = spot(v); vec4 base = textureLod(uC, s, 0.0);
   // Прозорістю в кадрі позначено воду й лід (mirror у materials.js).
-  float water = smoothstep(0.97, 0.8, base.a), z = Z(s); o = vec4(0.0);
+  float water = smoothstep(1.03, 1.2, base.a) * uPool, z = Z(s); o = vec4(0.0);
   if (z > 120.0 || (uWet < 0.01 && water < 0.01)) return;
   vec3 p = ray(s) * z, N = normalAt(s, p), nw = mat3(uCam) * N;
   water *= smoothstep(0.5, 0.8, nw.y);
@@ -283,7 +284,7 @@ const FINAL = `
 uniform sampler2D uL, uG, uW, uB, uE, uS;
 uniform vec2 uH;
 uniform vec3 uSun, uSunC, uFogC, uLow, uHigh;
-uniform float uExp, uEye, uCon, uSat, uFilm, uAO, uTiny, uRays, uBeam, uBloom, uMist, uBlur, uHdr, uSharp, uVig, uBase, uDim;
+uniform float uExp, uEye, uCon, uSat, uFilm, uAO, uTiny, uRays, uBeam, uBloom, uMist, uBlur, uHdr, uSharp, uVig, uBase, uDim, uGrain;
 // Половинний буфер накладаємо з оглядом на глибину, щоб довкола предметів не було ореолів.
 vec4 wet = vec4(0.0);
 vec3 light(float z){
@@ -323,7 +324,7 @@ void main(){
     c *= mix(k, vec3(1.0), smoothstep(0.5, 2.0, lum(c)) * 0.6);
     c *= 1.0 - (1.0 - L.b) * uTiny * uDim;
     // Мокре темнішає, а вода — ні.
-    c = c * mix(1.0, 0.4, wet.a * smoothstep(0.8, 0.97, src.a)) + wet.rgb;
+    c = c * mix(1.0, 0.4, wet.a * smoothstep(1.2, 1.03, src.a)) + wet.rgb;
   }
   vec3 r = mat3(uCam) * normalize(ray(v)); float m = dot(r, uSun), len = sky ? 260.0 : z * length(ray(v));
   // До сонця повітря світиться сильніше, а в тіні майже не світиться.
@@ -348,7 +349,7 @@ void main(){
   // Небо фарбуємо слабше, щоб лишалося небом.
   c *= mix(vec3(1.0), mix(uLow, uHigh, smoothstep(0.05, 0.85, lum(c))), sky ? 0.45 : 1.0);
   float q = length(v - 0.5) * 1.414; c *= 1.0 - uVig * q * q * q;
-  o = vec4(c + (ign(gl_FragCoord.xy) - 0.5) / 255.0, 1.0);
+  o = vec4(c + (ign(gl_FragCoord.xy) - 0.5) / 255.0 * uGrain, 1.0);
 }`;
 
 /* Проходи */
@@ -363,39 +364,21 @@ const U = {
   uR: v2(), uH: v2(), uTan: v2(), uStep: v2(), uNF: v3(),
   uCam: { value: new THREE.Matrix4() }, uSMat: { value: new THREE.Matrix4() },
   uSun: v3(), uSunV: v3(), uSunP: v3(), uSunC: v3(), uFogC: v3(), uTop: v3(), uHor: v3(), uLow: v3(), uHigh: v3(),
-  uShadow: num(), uTime: num(), uDt: num(), uBase: num(), uDim: num(), uKnee: num(),
+  uShadow: num(), uTime: num(), uDt: num(), uBase: num(), uDim: num(), uKnee: num(), uGrain: num(), uPool: num(),
   uExp: num(), uEye: num(), uCon: num(), uSat: num(), uFilm: num(), uAO: num(), uTiny: num(), uRays: num(),
   uBeam: num(), uBloom: num(), uMist: num(), uWet: num(), uBlur: num(), uHdr: num(), uSharp: num(), uVig: num(),
 };
-
-const post = new THREE.Scene(),
-  flat = new THREE.Camera(),
-  page = new THREE.Mesh(new THREE.BufferGeometry());
-
-// Один великий трикутник накриває весь екран.
-page.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
-
-page.frustumCulled = false;
-
-post.add(page);
 
 let M = null, // матеріали
   T = null, // буфери
   ready = false,
   prev = 0;
 
-function pass(code, defines, add) {
-  return new THREE.RawShaderMaterial({
-    glslVersion: THREE.GLSL3,
-    uniforms: U,
-    defines,
-    vertexShader: 'in vec3 position; out vec2 v; void main(){ v = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-    fragmentShader: HEAD + code,
-    depthTest: false,
-    depthWrite: false,
+const make = (code, defines, add) =>
+  pass(HEAD + code, U, {
+    ...(defines && { defines }),
     ...(add && { transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor }),
   });
-}
 
 // Готує шейдери у фоні. Поки не готові, гра малює без них, а не завмирає.
 export function lightReady() {
@@ -403,21 +386,19 @@ export function lightReady() {
   const k = pc() ? 1 : 0.55,
     n = (x) => Math.round(x * k);
   M = {
-    light: pass(LIGHT, { AO: n(14), TINY: n(9), RAYS: n(20) }),
-    smooth: pass(SMOOTH),
-    sun: pass(SUN),
-    spread: pass(SPREAD),
-    bright: pass(BRIGHT),
-    down: pass(DOWN),
-    up: pass(UP, null, true),
-    mirror: pass(MIRROR, { MARCH: n(34) }),
-    lens: pass(LENS, { LENSES: n(34) }),
-    eye: pass(EYE),
-    final: pass(FINAL),
+    light: make(LIGHT, { AO: n(14), TINY: n(9), RAYS: n(20) }),
+    smooth: make(SMOOTH),
+    sun: make(SUN),
+    spread: make(SPREAD),
+    bright: make(BRIGHT),
+    down: make(DOWN),
+    up: make(UP, null, true),
+    mirror: make(MIRROR, { MARCH: n(34) }),
+    lens: make(LENS, { LENSES: n(34) }),
+    eye: make(EYE),
+    final: make(FINAL),
   };
-  const all = new THREE.Scene();
-  for (const m of Object.values(M)) all.add(new THREE.Mesh(page.geometry, m));
-  R.compileAsync(all, flat).then(() => (ready = true));
+  prepare(Object.values(M)).then(() => (ready = true));
   return false;
 }
 
@@ -425,51 +406,33 @@ export function lightReady() {
 
 const LEVELS = 6;
 
-function make(o) {
-  return new THREE.WebGLRenderTarget(4, 4, {
-    type: THREE.HalfFloatType,
-    depthBuffer: false,
-    minFilter: THREE.LinearFilter,
-    magFilter: THREE.LinearFilter,
-    ...o,
-  });
-}
-
 function fit(w, h) {
   if (!T) {
-    T = { main: make({ samples: 4, depthBuffer: true, depthTexture: new THREE.DepthTexture(4, 4) }), a: make(), b: make(), wet: make(), lens: make(), beam: [make(), make()], eye: [make(), make()], glow: [] };
-    // З цією позначкою рушій бере ті самі шейдери предметів, що й для екрана, і не збирає їх наново.
-    T.main.isXRRenderTarget = true;
-    T.main.texture.colorSpace = R.outputColorSpace;
-    for (let i = 0; i < LEVELS; i++) T.glow.push(make());
+    const half = () => buffer({ type: THREE.HalfFloatType });
+    T = { a: half(), b: half(), wet: half(), lens: half(), beam: [half(), half()], eye: [half(), half()], glow: Array.from({ length: LEVELS }, half) };
     for (const t of T.eye) t.setSize(1, 1);
   }
   if (T.w === w && T.h === h) return;
   T.w = w;
   T.h = h;
-  const half = (k) => [Math.max(1, Math.ceil(w / k)), Math.max(1, Math.ceil(h / k))];
-  T.main.setSize(w, h);
-  for (const t of [T.a, T.b, T.wet, T.lens]) t.setSize(...half(2));
-  for (const t of T.beam) t.setSize(...half(4));
-  T.glow.forEach((t, i) => t.setSize(...half(2 << i)));
+  const part = (k) => [Math.max(1, Math.ceil(w / k)), Math.max(1, Math.ceil(h / k))];
+  for (const t of [T.a, T.b, T.wet, T.lens]) t.setSize(...part(2));
+  for (const t of T.beam) t.setSize(...part(4));
+  T.glow.forEach((t, i) => t.setSize(...part(2 << i)));
   U.uR.value.set(w, h);
   U.uH.value.set(T.a.width, T.a.height);
 }
 
 // Звільняє пам'ять, коли ввімкнено інший шейдер.
 export function lightFree() {
-  if (!T) return;
-  for (const t of [T.main, T.a, T.b, T.wet, T.lens, ...T.beam, ...T.eye, ...T.glow]) t.dispose();
-  T.main.depthTexture.dispose();
+  if (T) drop(T);
   T = null;
 }
 
-function draw(m, target, input, sx, sy) {
-  page.material = m;
+function step(m, target, input, sx, sy) {
   if (input) U.uI.value = input.texture;
   if (sx !== undefined) U.uStep.value.set(sx, sy);
-  R.setRenderTarget(target);
-  R.render(post, flat);
+  draw(m, target);
 }
 
 const hex = new THREE.Color(),
@@ -482,8 +445,6 @@ function set(L) {
     t = Math.tan((cam.fov * Math.PI) / 360) / cam.zoom,
     now = performance.now() / 1000,
     map = R.shadowMap.enabled && sun.castShadow && sun.shadow.map ? sun.shadow.map.depthTexture : null;
-  u.uC.value = T.main.texture;
-  u.uD.value = T.main.depthTexture;
   u.uTan.value.set(t * cam.aspect, t);
   u.uNF.value.set(cam.near * cam.far, cam.far, cam.far - cam.near);
   u.uCam.value.copy(cam.matrixWorld);
@@ -515,45 +476,47 @@ function set(L) {
   u.uHigh.value.fromArray(L.high);
 }
 
-// Малює кадр із вибраним виглядом.
-export function lightDraw(L) {
-  const s = R.getDrawingBufferSize(new THREE.Vector2());
-  fit(s.x, s.y);
-  R.setRenderTarget(T.main);
-  R.render(scene, cam);
+// Накладає вибраний вигляд: pic — намальована сцена, depth — її глибина, out — куди малювати (null — на екран).
+// traced — затінення, тіні й відбиття вже порахували промені.
+export function lightDraw(L, pic, depth, out, traced) {
+  fit(pic.width, pic.height);
   set(L);
-  const auto = R.autoClear,
-    px = 1 / T.a.width,
+  U.uC.value = pic.texture;
+  U.uD.value = depth;
+  // Далі картинку ще збільшить FSR: чіткість і зернистість додасть він.
+  U.uGrain.value = out ? 0 : 1;
+  if (out) U.uSharp.value = 0;
+  U.uPool.value = traced ? 0 : 1;
+  if (traced) U.uAO.value = U.uTiny.value = 0;
+  const px = 1 / T.a.width,
     py = 1 / T.a.height;
-  R.autoClear = false;
-  draw(M.light, T.a);
-  draw(M.smooth, T.b, T.a, px, 0);
-  draw(M.smooth, T.a, T.b, 0, py);
+  step(M.light, T.a);
+  step(M.smooth, T.b, T.a, px, 0);
+  step(M.smooth, T.a, T.b, 0, py);
   T.eye.reverse();
   U.uE.value = T.eye[1].texture;
-  draw(M.eye, T.eye[0]);
+  step(M.eye, T.eye[0]);
   U.uE.value = T.eye[0].texture;
-  draw(M.mirror, T.wet);
-  if (L.blur) draw(M.lens, T.lens);
+  step(M.mirror, T.wet);
+  if (L.blur) step(M.lens, T.lens);
   // Смуги світла видно, лише коли сонце перед очима або трохи збоку.
   const [b0, b1] = T.beam,
     at = U.uSunP.value,
-    out = Math.max(0, Math.abs(at.x - 0.5) - 0.5, Math.abs(at.y - 0.5) - 0.5),
-    seen = at.z > 0 ? Math.max(0, 1 - out * 1.6) : 0;
+    past = Math.max(0, Math.abs(at.x - 0.5) - 0.5, Math.abs(at.y - 0.5) - 0.5),
+    seen = at.z > 0 ? Math.max(0, 1 - past * 1.6) : 0;
   U.uBeam.value *= seen;
   if (U.uBeam.value) {
-    draw(M.sun, b0);
-    for (const [to, from, k] of [[b1, b0, 0.11], [b0, b1, 0.11 / 8], [b1, b0, 0.11 / 64]]) draw(M.spread, to, from, k, 0);
+    step(M.sun, b0);
+    for (const [to, from, k] of [[b1, b0, 0.11], [b0, b1, 0.11 / 8], [b1, b0, 0.11 / 64]]) step(M.spread, to, from, k, 0);
   }
   const g = T.glow;
-  draw(M.bright, g[0]);
-  for (let i = 1; i < LEVELS; i++) draw(M.down, g[i], g[i - 1], 1 / g[i - 1].width, 1 / g[i - 1].height);
-  for (let i = LEVELS - 1; i > 0; i--) draw(M.up, g[i - 1], g[i], 0.5 / g[i].width, 0.5 / g[i].height);
+  step(M.bright, g[0]);
+  for (let i = 1; i < LEVELS; i++) step(M.down, g[i], g[i - 1], 1 / g[i - 1].width, 1 / g[i - 1].height);
+  for (let i = LEVELS - 1; i > 0; i--) step(M.up, g[i - 1], g[i], 0.5 / g[i].width, 0.5 / g[i].height);
   U.uL.value = T.a.texture;
   U.uS.value = b1.texture;
   U.uG.value = g[0].texture;
   U.uW.value = T.wet.texture;
   U.uB.value = T.lens.texture;
-  draw(M.final, null);
-  R.autoClear = auto;
+  step(M.final, out);
 }

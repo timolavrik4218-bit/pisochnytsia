@@ -25,3 +25,9 @@ patch(
 	if ( cutoffDistance >= 0.0 ) return 1.0;
 `,
 );
+
+// Те, що світиться саме (вогники, екрани, очі), позначаємо прозорістю 1 + 1/64: промені його не затіняють. На екрані це та сама одиниця.
+THREE.ShaderLib.basic.fragmentShader = THREE.ShaderLib.basic.fragmentShader.replace('#include <opaque_fragment>', '#include <opaque_fragment>\n#ifdef OPAQUE\n\tgl_FragColor.a = 1.015625;\n#endif');
+
+// На краях стебел колір часом виходить «темнішим за чорний». На екрані цього не видно, а в кадрі для шейдерів була б чорна цятка.
+patch('opaque_fragment', /vec4\( outgoingLight, diffuseColor\.a \)/, 'vec4( max( outgoingLight, vec3( 0.0 ) ), diffuseColor.a )');
