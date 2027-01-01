@@ -114,7 +114,9 @@ npm start
 npm run build
 ```
 
-- `npm start` запускає гру у вікні, `npm run build` складає `desktop/dist/Pisochnytsia.exe`.
+- `npm start` запускає гру у вікні, а `npm run build` складає у `desktop/dist/` два файли: встановлювач `Pisochnytsia-Setup-<версія>.exe` і переносний `Pisochnytsia.exe`, який грає без встановлення. Збереження в них спільні. На Linux і macOS для встановлювача потрібен Wine.
+- Exe не підписано, тому Windows попереджає про невідомого видавця. Так вона перевіряє лише завантажені файли, тож встановлена гра запускається без попередження. Саморобний підпис нічого не змінює, а з платним вікно теж лишається, доки файл не набере багато завантажень ([пояснення Microsoft](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation)). Зовсім без вікна програма ставиться лише з Microsoft Store.
+- `installer.nsh` додає встановлювачу українські написи й прибирає за ним зайву копію.
 - Гра відкривається під адресою сайту, хоча файли бере зі своєї теки: так працюють кімнати й запрошення.
 - `preload.js` дає сторінці об'єкт `pisExe`, і за ним `src/core/exe.js` впізнає exe. Усе, що має бути лише в exe, перевіряє `EXE`: у браузері й на телефоні там `null`.
 - З увімкненим G-Sync програма стартує з прапорцями Chromium `disable-gpu-vsync` і `disable-frame-rate-limit`, а рівні проміжки між кадрами тримає `src/render/pace.js`.
