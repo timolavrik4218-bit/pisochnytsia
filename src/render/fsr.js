@@ -2,6 +2,7 @@
 // Обидва фільтри перекладено з ffx_fsr1.h (FidelityFX Super Resolution 1.0).
 // Copyright (c) 2021 Advanced Micro Devices, Inc. Ліцензія MIT, повний текст у public/licenses.txt.
 import * as THREE from 'three';
+import { EXE } from '../core/exe.js';
 import { SET } from '../core/settings.js';
 import { buffer, draw, drop, pass, prepare } from './post.js';
 import { R } from './renderer.js';
@@ -11,7 +12,8 @@ export const FSR = ['Вимкнено', 'Найкраща якість', 'Які
 // У скільки разів сцена менша за екран по ширині й висоті. Ці числа радить AMD.
 const RATIO = [1, 1.3, 1.5, 1.7, 2];
 
-export const fsrMode = () => (RATIO[SET.fsr] ? SET.fsr : 0);
+// Хто ще не вибирав розмір, у того з ray tracing сцена малюється в півтора раза меншою: промені дорогі.
+export const fsrMode = () => (RATIO[SET.fsr] ? SET.fsr : EXE && SET.rays ? 2 : 0);
 
 export const fsrRatio = () => RATIO[fsrMode()];
 

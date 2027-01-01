@@ -39,8 +39,8 @@ void main(){
   float big = dot(uOut, uOut) / dot(uIn, uIn), wn = 0.0; vec3 fine = vec3(0.0), sum = vec3(0.0), m1 = vec3(0.0), m2 = vec3(0.0), lo = vec3(9.0), hi = vec3(-9.0); float w = 0.0, most = 0.0, near = 1e9; ivec2 at = c;
   for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
     ivec2 i = clamp(c + ivec2(x, y), ivec2(0), top);
-    vec2 d = vec2(c + ivec2(x, y)) + 0.5 - q; vec3 t = ycc(clamp(texelFetch(uT, i, 0).rgb, 0.0, 1.0)); float r2 = dot(d, d), k = exp(-r2 * 1.1), n = exp(-r2 * 1.5 * big) + 1e-6, z = far(texelFetch(uD, i, 0).r);
-    sum += t * k; w += k; fine += t * n; wn += n; most = max(most, exp(-r2 * 4.0 * big)); m1 += t; m2 += t * t; lo = min(lo, t); hi = max(hi, t);
+    vec2 d = vec2(c + ivec2(x, y)) + 0.5 - q; vec3 t = ycc(clamp(texelFetch(uT, i, 0).rgb, 0.0, 1.0)); float r2 = dot(d, d), k = exp(-r2 * 1.1), n = exp(-r2 * big) + 1e-6, z = far(texelFetch(uD, i, 0).r);
+    sum += t * k; w += k; fine += t * n; wn += n; most = max(most, exp(-r2 * 2.5 * big)); m1 += t; m2 += t * t; lo = min(lo, t); hi = max(hi, t);
     if (z < near) { near = z; at = i; }
   }
   // now — м’яко, для щойно відкритих місць; fine — гостро, коли є з чого складати.
@@ -62,7 +62,7 @@ void main(){
     vec3 held = k > 1.0 ? mid + (t - mid) / k : t;
     float moved = max(smoothstep(0.0, 3.0, fast), smoothstep(0.7, 1.3, k)); // трава на вітрі й усе, що рухається
     bool gone = zw < min(h.w, 5000.0) * 0.85 - 0.3 && near < 5000.0; // тут щойно було щось ближче
-    float add = gone ? 0.6 : mix(0.2, 0.25, smoothstep(0.5, 8.0, fast)) * mix(most, 0.8, moved) + 0.006 + 0.1 * clamp(k - 1.5, 0.0, 1.0);
+    float add = gone ? 0.6 : mix(0.2, 0.25, smoothstep(0.5, 8.0, fast)) * mix(0.1 + 0.9 * most, 0.8, moved) + 0.006 + 0.6 * smoothstep(1.0, 2.5, k) + 0.4 * smoothstep(3.0, 6.0, k);
     c0 = mix(held, gone ? now : mix(fine, now, moved), min(add, 1.0));
   }
   o = vec4(clamp(rgb(c0), 0.0, 1.0), min(z0, 5000.0));

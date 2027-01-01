@@ -32,6 +32,8 @@ function apply() {
   resize();
 }
 
+export const refit = () => apply();
+
 // Розмитішою за це картинку не робимо.
 const least = () => Math.max(0.65, Math.min(1, 0.45 * fsrRatio()));
 

@@ -16,7 +16,7 @@ import { TOD, setTOD } from '../render/environment.js';
 import { setFlash } from '../render/flashlight.js';
 import { livingOn, setLiving } from '../render/living.js';
 import { FSR, fsrMode } from '../render/fsr.js';
-import { setFsr } from '../render/pace.js';
+import { refit, setFsr } from '../render/pace.js';
 import { PAST, pastMode, setPast } from '../render/past.js';
 import { hiQ, setQ } from '../render/quality.js';
 import { cam } from '../render/renderer.js';
@@ -126,12 +126,14 @@ function renderRays() {
   if (fit)
     pillRow('#rtRow', RAYS, SET.rays || 0, (i) => {
       setRays(i);
+      refit();
       renderRays();
+      renderFsr();
     });
   $('#rtHint').textContent =
     'Відеокарта простежує шлях променів світла: звідси м’які тіні, відбиття всього довкола, світло від стін і предметів. ' +
     (fit
-      ? 'Потрібна потужна відеокарта; якщо FPS падає, увімкни ще й FSR. Уперше готується до пів хвилини.'
+      ? 'Потрібна потужна відеокарта; щоб FPS не падав, гра сама вмикає збільшення кадру (нижче). Уперше готується до пів хвилини.'
       : EXE
         ? 'Ця відеокарта його не підтримує.'
         : 'Працює лише у версії для Windows (exe), вмикається там у цьому самому меню.');
