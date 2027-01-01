@@ -7,26 +7,16 @@
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "build": "electron-builder --win --x64 --publish never"
+    "build": "electron-builder --win portable --x64 --publish never"
   },
   "build": {
     "appId": "com.pisochnytsia.game",
     "files": ["main.js", "preload.js", "icon.png", { "from": "../dist", "to": "game" }],
     "electronLanguages": ["uk", "en-US"],
     "compression": "maximum",
-    "publish": null,
     "win": {
-      "target": [{ "target": "nsis", "arch": ["x64"] }, { "target": "portable", "arch": ["x64"] }],
+      "target": [{ "target": "portable", "arch": ["x64"] }],
       "icon": "icon.png"
-    },
-    "nsis": {
-      "artifactName": "Pisochnytsia-Setup-${version}.exe",
-      "shortcutName": "Пісочниця",
-      "uninstallDisplayName": "Пісочниця",
-      "installerLanguages": ["uk_UA", "en_US"],
-      "include": "installer.nsh",
-      "packElevateHelper": false,
-      "differentialPackage": false
     },
     "portable": { "artifactName": "Pisochnytsia.exe", "unpackDirName": true }
   },
