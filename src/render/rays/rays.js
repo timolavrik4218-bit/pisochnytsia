@@ -9,7 +9,7 @@ import { points, spots } from '../lights.js';
 import { cloudU, livingOn } from '../living.js';
 import { buffer, draw, drop, pass, prepare } from '../post.js';
 import { R, cam, hemi, scene, sun, uHaze } from '../renderer.js';
-import { BLEND, CAST, EASE, FACE, LIT, PANE, UNDER } from './code.js';
+import { BLEND, CAST, EASE, FACE, LIT, PANE, TIDY, UNDER } from './code.js';
 import { nodes, tris } from './shapes.js';
 import { atlas, clear, count, gather, mats, objs, release } from './world.js';
 
@@ -39,7 +39,7 @@ const U = {
   uHaze, uClouds: num(true), uLamp: { value: Array.from({ length: 28 }, () => new THREE.Vector4()) }, uLamps: num(),
   uTree: tex(), uTri: tex(), uObj: tex(), uMat: tex(), uTex: { value: atlas },
   uRoot: num(), uPane: num(-1), uMost: num(), uHill: num(), uFar: num(FAR), uReach: num(), uDisk: num(0.011),
-  uD: tex(), uC: tex(), uOld: tex(), uOldZ: tex(), uG0: tex(), uG1: tex(), uG2: tex(), uG3: tex(),
+  uD: tex(), uC: tex(), uL: tex(), uOld: tex(), uOldZ: tex(), uG0: tex(), uG1: tex(), uG2: tex(), uG3: tex(),
   uD_: tex(), uV_: tex(), uS_: tex(), uM_: tex(), uOD: tex(), uOV: tex(), uOS: tex(), uOM: tex(), uOG: tex(),
   uTurn: num(), uUse: num(7), uKinds: num(8), uHad: num(false), uLong: num(), uStep: num(), uGain: num(1),
 };
@@ -54,7 +54,7 @@ export const raysMode = () => (MODES[SET.rays] ? SET.rays : 0);
 export function raysReady() {
   if (M) return ready;
   const mix = { transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };
-  M = { face: pass(FACE, U), cast: pass(CAST, U), blend: pass(BLEND, U), ease: pass(EASE, U), lit: pass(LIT, U) };
+  M = { face: pass(FACE, U), cast: pass(CAST, U), blend: pass(BLEND, U), ease: pass(EASE, U), lit: pass(LIT, U), tidy: pass(TIDY, U) };
   under.material = pass(UNDER, U, { transparent: true, blending: THREE.NoBlending });
   over.material = pass(PANE, U, mix);
   prepare([...Object.values(M), under.material, over.material]).then(() => (ready = true));
@@ -264,8 +264,11 @@ export function raysDraw(main, keep) {
     draw(M.ease, T.ease[i & 1]);
     show(T.ease[i & 1]);
   }
+  // Попередній кадр уже не потрібен, тож чернетку малюємо поверх нього.
   U.uC.value = main.texture;
-  draw(M.lit, T.lit[a]);
+  draw(M.lit, T.lit[b]);
+  U.uL.value = T.lit[b].texture;
+  draw(M.tidy, T.lit[a]);
 
   // Освітлений кадр повертаємо в буфер сцени й домальовуємо прозоре: скло, воду, дим, вогонь.
   U.uC.value = T.lit[a].texture;

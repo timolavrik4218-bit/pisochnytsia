@@ -627,6 +627,26 @@ void main(){
   if (mist >= 0.97) o.rgb = src.rgb;
 }`;
 
+// На самому краї точка належить двом поверхням, а промені знають лише про одну, тож вона виходить надто світлою чи темною.
+// Якщо до променів її колір лежав між сусідами з обох боків краю, то й тепер має лежати між ними.
+export const TIDY = `
+precision highp float; uniform highp sampler2D uC, uL; out vec4 o;
+float top(vec3 c){ return max(c.r, max(c.g, c.b)); }
+void main(){
+  ivec2 p = ivec2(gl_FragCoord.xy), m = textureSize(uC, 0) - 1;
+  vec3 x = texelFetch(uC, p, 0).rgb, to = vec3(0.0); float most = 0.0;
+  o = texelFetch(uL, p, 0);
+  for (int i = 0; i < 4; i++) {
+    ivec2 d = i == 0 ? ivec2(1, 0) : i == 1 ? ivec2(0, 1) : i == 2 ? ivec2(1) : ivec2(1, -1), a = clamp(p - d, ivec2(0), m), b = clamp(p + d, ivec2(0), m);
+    vec3 A = texelFetch(uC, a, 0).rgb, B = texelFetch(uC, b, 0).rgb, E = A - B, nA = texelFetch(uL, a, 0).rgb, nB = texelFetch(uL, b, 0).rgb;
+    float k = clamp((dot(x - B, E) + 5e-5) / (dot(E, E) + 1e-4), 0.0, 1.0),
+          off = top(abs(x - B - E * k)), out_ = top(max(o.rgb - max(nA, nB), min(nA, nB) - o.rgb)),
+          w = smoothstep(0.015, 0.06, out_) * smoothstep(0.1, 0.04, off - top(abs(E)) * 0.12);
+    if (w * out_ > most) { most = w * out_; to = mix(o.rgb, mix(nB, nA, k), w); }
+  }
+  if (most > 0.0) o.rgb = to;
+}`;
+
 // Готовий кадр під прозорими предметами.
 export const UNDER = `
 precision highp float; uniform highp sampler2D uC; in vec2 v; out vec4 o;
