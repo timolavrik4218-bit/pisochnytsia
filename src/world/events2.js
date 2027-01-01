@@ -18,7 +18,7 @@ import { mpEmit } from '../multiplayer/room.js';
 import { world } from '../physics/world.js';
 import { bolt } from '../render/bolt.js';
 import { TOD, applyEnv, curEnv, cycEnv } from '../render/environment.js';
-import { MT } from '../render/materials.js';
+import { MT, mirror } from '../render/materials.js';
 import { puff } from '../render/particles.js';
 import { scene } from '../render/renderer.js';
 import { evts, startEvent } from './events.js';
@@ -186,7 +186,7 @@ function flood() {
     base = ground(o.x, o.z),
     m = new THREE.Mesh(
       new THREE.PlaneGeometry(900, 900, 1, 1),
-      new THREE.MeshPhongMaterial({ color: 0x2f86b8, transparent: true, opacity: 0.62, shininess: 120, side: THREE.DoubleSide, depthWrite: false }),
+      mirror(new THREE.MeshPhongMaterial({ color: 0x2f86b8, transparent: true, opacity: 0.62, shininess: 120, side: THREE.DoubleSide })),
     );
   m.rotation.x = -Math.PI / 2;
   m.raycast = () => {};

@@ -7,7 +7,7 @@ import { toast } from '../core/dom.js';
 import { walk } from '../game/walk.js';
 import { MC, MI, UP, world } from '../physics/world.js';
 import { Glow } from '../render/lights.js';
-import { MT, std } from '../render/materials.js';
+import { MT, mirror, std } from '../render/materials.js';
 import { puff } from '../render/particles.js';
 import { cam } from '../render/renderer.js';
 import { pile, snowAhead, snowAt } from '../world/snow.js';
@@ -21,7 +21,7 @@ Object.assign(MT, {
   coal: std({ color: 0x1c1c1e, roughness: 0.8 }),
   carrot: std({ color: 0xf07a1c, roughness: 0.7 }),
   scarf: std({ color: 0xd3322c, roughness: 0.9 }),
-  ice: std({ color: 0x4f8fb5, roughness: 0.06, metalness: 0.15, transparent: true, opacity: 0.86 }),
+  ice: mirror(std({ color: 0x4f8fb5, roughness: 0.06, metalness: 0.15, transparent: true, opacity: 0.86 })),
   wrap: std({ color: 0xd8262f, roughness: 0.35 }),
   ribbon: std({ color: 0xffd23c, roughness: 0.3, metalness: 0.2 }),
   beak: std({ color: 0xffa41c, roughness: 0.6 }),

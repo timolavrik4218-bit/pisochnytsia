@@ -4,6 +4,10 @@ import { NM, RM, TX } from './textures.js';
 
 export const std = (o) => new THREE.MeshStandardMaterial(Object.assign({ roughness: 0.85, metalness: 0 }, o));
 
+// Прозорість самого кадру нікому не потрібна, тож нею позначаємо воду й лід: так світлові шейдери бачать, де малювати відбиття.
+export const mirror = (m) =>
+  Object.assign(m, { blending: THREE.CustomBlending, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor });
+
 // Кольорове скло.
 const tint = (color, opacity = 0.5) => std({ color, transparent: true, opacity, roughness: 0.05, metalness: 0.2 });
 
@@ -57,7 +61,7 @@ export const MT = {
   glass2: std({ color: 0xaee3ff, transparent: true, opacity: 0.35, roughness: 0.05, metalness: 0.2 }),
   nuke: std({ map: TX.nuke, roughness: 0.6, metalness: 0.3 }),
   olive: std({ color: 0x4b5320, roughness: 0.6 }),
-  water: std({ color: 0x2f8fd8, transparent: true, opacity: 0.5, roughness: 0.1, metalness: 0.1 }),
+  water: mirror(std({ color: 0x2f8fd8, transparent: true, opacity: 0.5, roughness: 0.1, metalness: 0.1 })),
   lava: new THREE.MeshBasicMaterial({ map: TX.lava }),
   target: std({ map: TX.target, roughness: 0.6 }),
   white: std({ color: 0xf4f4f0, roughness: 0.7 }),

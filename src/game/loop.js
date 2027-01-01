@@ -38,7 +38,8 @@ import { livingTick } from '../render/living.js';
 import { frameDue, paceTick } from '../render/pace.js';
 import { fx, puff, puffTick, scorches } from '../render/particles.js';
 import { portalDraw, portalSights } from '../render/portal-view.js';
-import { R, cam, scene, sun } from '../render/renderer.js';
+import { cam, scene, sun } from '../render/renderer.js';
+import { drawFrame } from '../render/screen-fx.js';
 import { WX } from '../render/weather.js';
 import { holdTick, lz } from '../tools/beams.js';
 import { beamG, carry, dropGrab } from '../tools/grab.js';
@@ -610,7 +611,7 @@ export function frame(now) {
   lightsTick();
   paceTick();
   portalDraw();
-  R.render(scene, cam);
+  drawFrame();
   photoTick();
   if (side) thirdOut();
   requestAnimationFrame(frame);
