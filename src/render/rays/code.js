@@ -634,17 +634,21 @@ precision highp float; uniform highp sampler2D uC, uL; out vec4 o;
 float top(vec3 c){ return max(c.r, max(c.g, c.b)); }
 void main(){
   ivec2 p = ivec2(gl_FragCoord.xy), m = textureSize(uC, 0) - 1;
-  vec3 x = texelFetch(uC, p, 0).rgb, to = vec3(0.0); float most = 0.0;
+  vec3 x = texelFetch(uC, p, 0).rgb, to = vec3(0.0), lo = vec3(99.0), hi = vec3(0.0), was = lo, were = hi; float most = 0.0;
   o = texelFetch(uL, p, 0);
-  for (int i = 0; i < 4; i++) {
-    ivec2 d = i == 0 ? ivec2(1, 0) : i == 1 ? ivec2(0, 1) : i == 2 ? ivec2(1) : ivec2(1, -1), a = clamp(p - d, ivec2(0), m), b = clamp(p + d, ivec2(0), m);
+  for (int i = 0; i < 8; i++) {
+    int q = i & 3; bool near = i < 4;
+    ivec2 d = (q == 0 ? ivec2(1, 0) : q == 1 ? ivec2(0, 1) : q == 2 ? ivec2(1) : ivec2(1, -1)) * (near ? 1 : 2), a = clamp(p - d, ivec2(0), m), b = clamp(p + d, ivec2(0), m);
     vec3 A = texelFetch(uC, a, 0).rgb, B = texelFetch(uC, b, 0).rgb, E = A - B, nA = texelFetch(uL, a, 0).rgb, nB = texelFetch(uL, b, 0).rgb;
     float k = clamp((dot(x - B, E) + 5e-5) / (dot(E, E) + 1e-4), 0.0, 1.0),
-          off = top(abs(x - B - E * k)), out_ = top(max(o.rgb - max(nA, nB), min(nA, nB) - o.rgb)),
+          off = top(abs(x - B - E * k)), out_ = top(near ? max(o.rgb - max(nA, nB), min(nA, nB) - o.rgb) : o.rgb - max(nA, nB)),
           w = smoothstep(0.015, 0.06, out_) * smoothstep(0.1, 0.04, off - top(abs(E)) * 0.12);
     if (w * out_ > most) { most = w * out_; to = mix(o.rgb, mix(nB, nA, k), w); }
+    if (near) { was = min(was, min(A, B)); were = max(were, max(A, B)); lo = min(lo, min(nA, nB)); hi = max(hi, max(nA, nB)); }
   }
   if (most > 0.0) o.rgb = to;
+  // Самотня цятка, якої до променів не було.
+  if (top(max(x - were, was - x)) < 0.02) o.rgb = clamp(o.rgb, lo, hi);
 }`;
 
 // Готовий кадр під прозорими предметами.
