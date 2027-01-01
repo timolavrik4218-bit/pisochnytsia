@@ -46,6 +46,8 @@ plugins/          плагіни: вбудовані (`BUILTIN` у `src/plugins/
 public/textures/  фототекстури
 server/           сервер кімнат для гри разом
 desktop/          програма для Windows (exe)
+android/          програма для Android (APK), без ключа підпису
+tools/            перевірка готового exe: відеокарта, DLSS, FPS, знімки
 ```
 
 Повний список функцій: `FEATURES.md`.

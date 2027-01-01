@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="app">Пісочниця</string>
+  <color name="back">#1b2430</color>
+  <color name="sky">#4a98d8</color>
+  <style name="Game" parent="@android:style/Theme.Material.NoActionBar">
+    <item name="android:windowBackground">@color/back</item>
+    <item name="android:windowFullscreen">true</item>
+  </style>
+</resources>

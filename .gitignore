@@ -3,3 +3,9 @@ dist/
 physx/work/
 desktop/dlss/work/
 desktop/dlss/bin/
+android/key.jks
+android/tmp/
+android/*.apk
+android/*.idsig
+exe-test/
+*.zip
